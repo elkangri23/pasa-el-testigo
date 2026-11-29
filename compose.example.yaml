@@ -1,0 +1,22 @@
+# EJEMPLO FICTICIO para desarrollo local. No usar en producción.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: relevame
+      POSTGRES_USER: usuario_ficticio
+      POSTGRES_PASSWORD: password-ficticio-solo-desarrollo
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.example
+    env_file:
+      - .env
+    depends_on:
+      - db
+volumes:
+  postgres-data:

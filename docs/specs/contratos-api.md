@@ -1,0 +1,38 @@
+# Contratos de la API
+
+Borrador de diseño para las rutas bajo `/api/v1`. Implementar y publicar OpenAPI operación por operación. Los nombres y códigos de esta tabla son propuestas. Las reglas de visibilidad y recepción proceden de la v1.2. [Dominio y permisos](../tecnica/dominio.md)
+
+| Método y ruta relativa | Autoridad y entrada mínima | Respuesta y efecto |
+|---|---|---|
+| POST /accounts y /accounts/verification | Pública, correo/contraseña o referencia de desafío y PIN | 202 al solicitar, 204 al verificar. Respuestas de solicitud genéricas. |
+| POST /sessions y DELETE /sessions/current | Credencial válida y factor cuando proceda, o sesión actual | Cookie de cuenta protegida o 204 al cerrar. |
+| POST /cards y PATCH /cards/{id} | Cuenta titular al crear. Titular/editor asignado al modificar. Tipo, nombre o cambios y revisión. | 201 con id y revisión inicial, 200 con revisión nueva, 409 si la revisión cambió. |
+| POST /handoffs | Titular, fichas, inicio, fin, zona y selecciones iniciales | 201 con borrador propio y revisión. Validar que las fichas son gestionables por ese creador. |
+| POST /handoffs/{id}/preview | Titular, destinatario, revisión y momento simulado | 200 con la proyección individual. La simulación de hora está limitada a vista previa del titular. |
+| POST /handoffs/{id}/publish | Titular, revisión vista y clave de idempotencia | 201 la primera vez, resultado previo en reintento idéntico. Guarda versiones e intenciones de correo. |
+| POST /invitations/challenge y /invitations/verify | Token opaco, y en verificación referencia de desafío y código | 202 genérico o sesión de invitación protegida tras verificar. El receptor no elige buzón. |
+| GET /invitation/view y GET /invitation/photos/{id} | Sesión de esa invitación | 200 con campos permitidos o bytes privados autorizados. Las variantes y miniaturas pasan la misma comprobación. |
+| POST /invitation/receipts | Sesión vigente y versión vista | 201 con fecha al confirmar, 200 con la misma recepción para un duplicado válido. 409 si debe revisar nueva versión. |
+| POST /invitations/{id}/replace o /revoke | Titular, correo nuevo y revisión si sustituye | 201 con nueva invitación o 204 al retirar. Invalidación efectiva al confirmar la operación. |
+| POST /cards/{id}/archive y DELETE /cards/{id} | Titular, revisión y confirmación de impacto para borrado | Archivo recuperable. Borrado deniega lecturas al confirmar y permite observar progreso de purga al titular. |
+| POST /exports y GET /exports/{id} | Titular, formato y alcance | 202 al iniciar. Solo titular vigente descarga contenido que siga autorizado. |
+| POST /account/closure | Titular reautenticado | 202 con fin del plazo de 30 días y retirada inmediata de sesiones/enlaces. |
+
+## Ejemplo de selección y vista
+
+Para un relevo ya preparado, A recibe alimentación y B recibe además un teléfono. Las dos respuestas a la consulta verificada, aquí abreviadas, muestran la diferencia. Las etiquetas para personas de prueba son ficticias.
+
+```json
+[
+  {"version":"a1","cards":[{"name":"Lilo","feeding":[{"quantity":80,"unit":"g"}]}],"receipt":"pending"},
+  {"version":"b1","cards":[{"name":"Lilo","feeding":[{"quantity":80,"unit":"g"}],"contact":{"label":"Veterinaria de ejemplo","phone":"TEL_FICTICIO"}}],"receipt":"pending"}
+]
+```
+
+Cada respuesta real entrega un solo objeto, el de la invitación en sesión. Un POST de recepción con `{"version":"a1"}` devuelve, por ejemplo, `{"version":"a1","receivedAt":"2026-12-03T17:30:00Z"}`. Antes de la hora de inicio un campo de acceso seleccionado puede tener un indicador de disponibilidad y su hora, nunca el valor protegido.
+
+## Errores y consistencia
+
+Usar código estable, mensaje reparable y campo opcional. Ejemplo de conflicto: `{"code":"VERSION_CHANGED","message":"Hay una actualización. Revísala antes de confirmar."}`. Reservar 401 para sesión ausente o expirada, 403 para operación de rol denegada, respuesta indistinguible para recurso privado ajeno o inexistente, 422 para datos inválidos y 429 con espera para límite. Una clave de idempotencia repetida con contenido distinto produce conflicto. Las respuestas privadas se sirven con caché desactivada. Filtrar errores, trazas y parámetros sensibles también en el proxy.
+
+**Ampliación por tarjeta.** T13 añade asignaciones por ficha, T19 operaciones de calendario y T23–T25 operaciones de métodos, sesiones y recuperación. Para cada una especificar autoridad, esquema de entrada y salida, conflictos, efectos de reintento y ejemplo negativo en OpenAPI antes de cerrar su tarjeta.

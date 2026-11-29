@@ -1,0 +1,121 @@
+# H2 · Familias y plantillas
+
+El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una, abre solo su sección y las referencias indicadas. El resultado esperado describe el comportamiento que debe poderse observar al cerrar la tarea.
+
+<a id="t13"></a>
+## T13 · Asignar permisos de colaboración
+
+**Entrada.** [T05](../entrega/tareas-h1.md#t05). [Spec de trabajo](../specs/fichas.md) · [v1.2 §3, 5](../../Pasa_el_Testigo_Especificacion.md) · [CU08](../producto/casos-de-uso.md#cu08).
+
+**Lectura específica.** [Dominio y permisos](../tecnica/dominio.md).
+
+**Entrega.** Permitir al creador asignar consulta o edición por ficha. Hacer cumplir ambos permisos en el servidor.
+
+**Aceptación.** Un editor actualiza la base y un lector solo consulta. Ninguno puede enviar esa actualización ni invitar.
+
+**Evidencia.** Matriz de tres cuentas y dos fichas.
+
+<a id="t14"></a>
+## T14 · Adjuntar y servir fotos autorizadas
+
+**Entrada.** [T07](../entrega/tareas-h1.md#t07), [T11](../entrega/tareas-h1.md#t11). [Spec de trabajo](../specs/fichas.md) · [v1.2 §4, 9](../../Pasa_el_Testigo_Especificacion.md) · [CU04](../producto/casos-de-uso.md#cu04) · [CU07](../producto/casos-de-uso.md#cu07).
+
+**Lectura específica.** [ADR-005](../adr/005-fotos.md).
+
+**Entrega.** Aplicar ADR-005 tras la elección de almacenamiento. Validar, sanear y asociar copias a versiones y campos.
+
+**Aceptación.** JPEG, PNG y WebP admitidos hasta el máximo de 5 MB. Una imagen inválida se rechaza. Una sesión retirada tampoco puede obtener la foto.
+
+**Evidencia.** Metadatos antes/después sin ubicación real y comprobación de retirada.
+
+<a id="t15"></a>
+## T15 · Completar persona adulta y mayor
+
+**Entrada.** [T05](../entrega/tareas-h1.md#t05), [T07](../entrega/tareas-h1.md#t07). [Spec de trabajo](../specs/fichas.md) · [v1.2 §4.1–4.2](../../Pasa_el_Testigo_Especificacion.md) · [CU09](../producto/casos-de-uso.md#cu09).
+
+**Entrega.** Implementar ambos formularios, apoyos y selección de salud. Reproducir los descriptores de los niveles desde la especificación.
+
+**Aceptación.** Cada dimensión del 1 al 5 muestra texto y nota. Desconocido y no aplica se distinguen del vacío. Un destinatario sin salud recibe únicamente sus bloques.
+
+**Evidencia.** Dos vistas de la misma ficha y una escala sin responder.
+
+<a id="t16"></a>
+## T16 · Preparar intercambio entre hogares
+
+**Entrada.** [T06](../entrega/tareas-h1.md#t06), [T15](../entrega/tareas-h2.md#t15). [Spec de trabajo](../specs/fichas.md) · [v1.2 §4.3](../../Pasa_el_Testigo_Especificacion.md) · [CU10](../producto/casos-de-uso.md#cu10).
+
+**Entrega.** Implementar ficha de niño y pertenencias de cada intercambio. Mantener colegio, rutinas y contactos reutilizables.
+
+**Aceptación.** Cambiar la mochila del segundo viernes conserva rutinas y deja intacta la lista del primero.
+
+**Evidencia.** Dos ocurrencias ficticias con listas distintas.
+
+<a id="t17"></a>
+## T17 · Completar plantas y espacios
+
+**Entrada.** [T07](../entrega/tareas-h1.md#t07), [T14](../entrega/tareas-h2.md#t14). [Spec de trabajo](../specs/fichas.md) · [v1.2 §4.5–4.7](../../Pasa_el_Testigo_Especificacion.md) · [CU04](../producto/casos-de-uso.md#cu04) · [CU11](../producto/casos-de-uso.md#cu11).
+
+**Entrega.** Crear cuidados por planta, zonas de vivienda, apertura y cierre de local y vínculos opcionales. Aplicar el filtro horario a llaves y códigos en campos y resúmenes.
+
+**Aceptación.** Compartir el balcón expone solo lo elegido. Un vínculo por sí solo no concede acceso. Al comenzar se habilita el dato de entrada seleccionado.
+
+**Evidencia.** Vista antes/durante y caso de enlace entre fichas.
+
+<a id="t18"></a>
+## T18 · Completar vehículo, objeto y Otro
+
+**Entrada.** [T06](../entrega/tareas-h1.md#t06), [T07](../entrega/tareas-h1.md#t07). [Spec de trabajo](../specs/fichas.md) · [v1.2 §4.8–4.10](../../Pasa_el_Testigo_Especificacion.md) · [CU12](../producto/casos-de-uso.md#cu12).
+
+**Entrega.** Seleccionar custodia o conducción en el relevo. Añadir pertenencias de préstamo, devolución y resumen de encargo libre.
+
+**Aceptación.** Solo quien conduce ve documentación seleccionada. Un objeto conserva componentes al crear otro préstamo. Otro funciona con título.
+
+**Evidencia.** Tres resúmenes y dos modos del mismo vehículo.
+
+<a id="t19"></a>
+## T19 · Calcular repeticiones y ampliar plazos
+
+**Entrada.** [T06](../entrega/tareas-h1.md#t06), [T11](../entrega/tareas-h1.md#t11). [Spec de trabajo](../specs/preparacion.md) · [v1.2 §5](../../Pasa_el_Testigo_Especificacion.md) · [CU13](../producto/casos-de-uso.md#cu13).
+
+**Lectura específica.** [ADR-006](../adr/006-calendario.md).
+
+**Entrega.** Implementar las cuatro pautas con fecha final, edición de esta o esta y futuras, zonas y ampliación previa al fin.
+
+**Aceptación.** Un paseo a las 09:00 conserva la hora local al cambiar de estación. Editar una ocurrencia mantiene las anteriores. Un relevo vencido no se amplía.
+
+**Evidencia.** Serie a ambos lados del cambio horario y excepción aislada.
+
+<a id="t20"></a>
+## T20 · Publicar cambios importantes
+
+**Entrada.** [T10](../entrega/tareas-h1.md#t10), [T13](../entrega/tareas-h2.md#t13). [Spec de trabajo](../specs/preparacion.md) · [v1.2 §3, 5, 9](../../Pasa_el_Testigo_Especificacion.md) · [CU08](../producto/casos-de-uso.md#cu08) · [CU14](../producto/casos-de-uso.md#cu14).
+
+**Lectura específica.** [ADR-002](../adr/002-versiones.md) · [ADR-008](../adr/008-avisos.md).
+
+**Entrega.** Comparar versiones por destinatario, publicar cambios expresos, avisar y solicitar nueva recepción si corresponde.
+
+**Aceptación.** Queda la fecha de recepción anterior. Solo el afectado ve el cambio autorizado y confirma la versión nueva.
+
+**Evidencia.** Dos versiones, dos invitaciones y un aviso depurado.
+
+<a id="t21"></a>
+## T21 · Archivar, recuperar y eliminar fichas
+
+**Entrada.** [T14](../entrega/tareas-h2.md#t14), [T20](../entrega/tareas-h2.md#t20). [Spec de trabajo](../specs/fichas.md) · [v1.2 §5, 9](../../Pasa_el_Testigo_Especificacion.md) · [CU15](../producto/casos-de-uso.md#cu15).
+
+**Entrega.** Mostrar impacto antes de borrar. Retirar ficha, historial y fotos asociadas. Mantener el acceso autorizado a las restantes.
+
+**Aceptación.** Archivar y recuperar conserva el relevo. Borrar la última ficha visible deja a ese destinatario sin contenido accesible.
+
+**Evidencia.** Casos de una y dos fichas y purga de foto.
+
+<a id="t22"></a>
+## T22 · Completar navegación y recordatorios
+
+**Entrada.** [T10](../entrega/tareas-h1.md#t10), [T19](../entrega/tareas-h2.md#t19). [Spec de trabajo](../specs/experiencia.md) · [v1.2 §7, 18](../../Pasa_el_Testigo_Especificacion.md) · [CU16](../producto/casos-de-uso.md#cu16).
+
+**Entrega.** Añadir Inicio, Fichas, Relevos y Cuenta, filtros, estados y recordatorios optativos. Completar campos de mascota de §4.4.
+
+**Aceptación.** Recordatorios empiezan desactivados. La persona puede activar y dejar de recibirlos. Avisos omiten contenido privado y se detienen al retirar acceso.
+
+**Evidencia.** Vistas vacía y poblada y recorrido de preferencias.

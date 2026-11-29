@@ -1,0 +1,30 @@
+# Locales y secretos
+.env
+.env.*
+!.env.example
+!.env.test.example
+
+# Claves, certificados y credenciales locales
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets/
+**/secrets/
+.credentials/
+
+# Despliegue privado de producción
+compose.prod.yml
+compose.prod.yaml
+compose.production.yml
+compose.production.yaml
+docker-compose.prod.yml
+docker-compose.prod.yaml
+docker-compose.production.yml
+docker-compose.production.yaml
+Dockerfile.prod
+Dockerfile.production
+docker/production/
+deploy/production/

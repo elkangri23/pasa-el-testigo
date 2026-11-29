@@ -1,0 +1,116 @@
+# H1 · MVP de Lilo
+
+El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una, abre solo su sección y las referencias indicadas. El resultado esperado describe el comportamiento que debe poderse observar al cerrar la tarea.
+
+<a id="t04"></a>
+## T04 · Registrar y verificar al creador
+
+**Entrada.** [T02](../entrega/tareas-h0.md#t02). [Spec de trabajo](../specs/cuentas.md) · [v1.2 §8–9](../../Pasa_el_Testigo_Especificacion.md) · [CU01](../producto/casos-de-uso.md#cu01).
+
+**Entrega.** Implementar contraseña, verificación de registro, sesión de cuenta y formulario. Usar buzón de desarrollo.
+
+**Aceptación.** PIN de 8 dígitos, 10 minutos, 5 intentos. El reenvío sustituye al anterior. Solo la cuenta verificada continúa.
+
+**Evidencia.** Casos de reenvío, expiración y acceso válido.
+
+<a id="t05"></a>
+## T05 · Guardar la ficha de Lilo
+
+**Entrada.** [T03](../entrega/tareas-h0.md#t03), [T04](../entrega/tareas-h1.md#t04). [Spec de trabajo](../specs/fichas.md) · [v1.2 §4, 4.4, 7](../../Pasa_el_Testigo_Especificacion.md) · [CU02](../producto/casos-de-uso.md#cu02).
+
+**Entrega.** Crear ficha desde categoría y nombre. Añadir alimentación, paseos, ubicación de correa y contactos opcionales en bloques con guardado automático.
+
+**Aceptación.** La ficha con solo nombre se recupera tras recargar. Dos tomas diferentes conservan cantidad, unidad y hora.
+
+**Evidencia.** Capturas de ficha mínima y ficha con dos tomas.
+
+<a id="t06"></a>
+## T06 · Preparar un relevo puntual
+
+**Entrada.** [T05](../entrega/tareas-h1.md#t05). [Spec de trabajo](../specs/preparacion.md) · [v1.2 §3, 5](../../Pasa_el_Testigo_Especificacion.md) · [CU03](../producto/casos-de-uso.md#cu03).
+
+**Lectura específica.** [ADR-006](../adr/006-calendario.md).
+
+**Entrega.** Guardar borrador con una o más fichas disponibles, inicio, fin, zona y notas del periodo. Admitir dos destinatarios independientes.
+
+**Aceptación.** Un fin anterior o igual al inicio se rechaza. Volver un paso conserva los cambios y la nota no altera la ficha base.
+
+**Evidencia.** Borrador reabierto y caso de intervalo inválido.
+
+<a id="t07"></a>
+## T07 · Seleccionar campos y previsualizar
+
+**Entrada.** [T06](../entrega/tareas-h1.md#t06). [Spec de trabajo](../specs/preparacion.md) · [v1.2 §4–5, 18](../../Pasa_el_Testigo_Especificacion.md) · [CU03](../producto/casos-de-uso.md#cu03) · [CU04](../producto/casos-de-uso.md#cu04).
+
+**Lectura específica.** [ADR-002](../adr/002-versiones.md) · [Contratos de API](../specs/contratos-api.md).
+
+**Entrega.** Construir selección por invitación y vista previa para antes/durante. Reutilizar la proyección del servidor en la consulta final.
+
+**Aceptación.** Dos vistas de Lilo difieren solo en campos elegidos. Un cambio base posterior al envío no altera lo entregado. Datos de entrada sintéticos se omiten antes de inicio.
+
+**Evidencia.** Comparación de los objetos proyectados con el mismo reloj.
+
+<a id="t08"></a>
+## T08 · Emitir invitaciones individuales
+
+**Entrada.** [T07](../entrega/tareas-h1.md#t07). [Spec de trabajo](../specs/preparacion.md) · [v1.2 §5, 9, 18](../../Pasa_el_Testigo_Especificacion.md) · [CU03](../producto/casos-de-uso.md#cu03) · [CU05](../producto/casos-de-uso.md#cu05).
+
+**Lectura específica.** [ADR-008](../adr/008-avisos.md).
+
+**Entrega.** Publicar versiones y encolar correos por destinatario. Añadir copiar enlace y compartir cuando el dispositivo lo admita.
+
+**Aceptación.** Repetir el envío tras perder su respuesta conserva la invitación lógica. Cada enlace lleva al correo asignado.
+
+**Evidencia.** Dos mensajes ficticios depurados y resultado del reintento.
+
+<a id="t09"></a>
+## T09 · Verificar el buzón del destinatario
+
+**Entrada.** [T08](../entrega/tareas-h1.md#t08). [Spec de trabajo](../specs/destinatario.md) · [v1.2 §5–6, 18](../../Pasa_el_Testigo_Especificacion.md) · [CU05](../producto/casos-de-uso.md#cu05).
+
+**Lectura específica.** [ADR-007](../adr/007-verificacion.md).
+
+**Entrega.** Resolver enlace, enviar código temporal al buzón asociado y crear sesión independiente. Configurar caducidad, intentos y reenvío según la política documentada.
+
+**Aceptación.** Un enlace solo no permite leer. Tras reenviar, el código anterior falla. Cerrar sesión o superar siete días de inactividad obliga a verificar.
+
+**Evidencia.** Secuencia con reloj controlado y dos navegadores.
+
+<a id="t10"></a>
+## T10 · Consultar y confirmar una versión
+
+**Entrada.** [T09](../entrega/tareas-h1.md#t09). [Spec de trabajo](../specs/destinatario.md) · [v1.2 §5–7, 18](../../Pasa_el_Testigo_Especificacion.md) · [CU06](../producto/casos-de-uso.md#cu06).
+
+**Lectura específica.** [Contratos de API](../specs/contratos-api.md).
+
+**Entrega.** Mostrar resumen filtrado, contacto externo y botón de recepción. Guardar invitación, versión y hora en el servidor.
+
+**Aceptación.** Leer mantiene pendiente. Dos pulsaciones para la misma versión devuelven la misma recepción. La otra persona sigue pendiente.
+
+**Evidencia.** Resumen móvil, confirmación única y estado del creador.
+
+<a id="t11"></a>
+## T11 · Corregir destinatario y terminar acceso
+
+**Entrada.** [T10](../entrega/tareas-h1.md#t10). [Spec de trabajo](../specs/destinatario.md) · [v1.2 §5–6, 14, 18](../../Pasa_el_Testigo_Especificacion.md) · [CU07](../producto/casos-de-uso.md#cu07).
+
+**Lectura específica.** [Dominio y permisos](../tecnica/dominio.md).
+
+**Entrega.** Implementar sustitución atómica, revocación individual y fin por reloj. Revalidar permiso en cada consulta.
+
+**Aceptación.** Con sesión abierta, el enlace antiguo deja de servir al confirmar el cambio. Al llegar al fin se corta el acceso incluso sin proceso programado. El otro destinatario sigue.
+
+**Evidencia.** Cronología por invitación y nueva verificación independiente.
+
+<a id="t12"></a>
+## T12 · Demostrar el MVP de Lilo
+
+**Entrada.** [T11](../entrega/tareas-h1.md#t11). [Spec de trabajo](../specs/experiencia.md) · [v1.2 §5–7, 14](../../Pasa_el_Testigo_Especificacion.md) · [CU02](../producto/casos-de-uso.md#cu02) · [CU03](../producto/casos-de-uso.md#cu03) · [CU05](../producto/casos-de-uso.md#cu05) · [CU06](../producto/casos-de-uso.md#cu06) · [CU07](../producto/casos-de-uso.md#cu07).
+
+**Lectura específica.** [Guion del MVP](../producto/mvp.md).
+
+**Entrega.** Recorrer en móvil y escritorio la demostración de MVP con los buzones ficticios. Corregir fallos del recorrido y guardar evidencia.
+
+**Aceptación.** Un lector puede repetir envío, verificación, confirmación y retirada siguiendo el guion de MVP.
+
+**Evidencia.** Acta de recorrido con versión, datos sintéticos y resultados.

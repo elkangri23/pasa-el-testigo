@@ -1,0 +1,84 @@
+# H3 · Cuenta y control de datos
+
+El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una, abre solo su sección y las referencias indicadas. El resultado esperado describe el comportamiento que debe poderse observar al cerrar la tarea.
+
+<a id="t23"></a>
+## T23 · Incorporar passkeys y Google
+
+**Entrada.** [T04](../entrega/tareas-h1.md#t04). [Spec de trabajo](../specs/cuentas.md) · [v1.2 §8](../../Pasa_el_Testigo_Especificacion.md) · [CU17](../producto/casos-de-uso.md#cu17).
+
+**Entrega.** Añadir alta, acceso y asociación con reautenticación. Conservar al menos un método válido de acceso.
+
+**Aceptación.** Una asociación requiere acreditar la cuenta. Una cuenta sin contraseña puede reautenticarse. Quitar el último método exige reemplazo.
+
+**Evidencia.** Matriz de asociación, acceso y retirada.
+
+<a id="t24"></a>
+## T24 · Activar TOTP y códigos de recuperación
+
+**Entrada.** [T04](../entrega/tareas-h1.md#t04). [Spec de trabajo](../specs/cuentas.md) · [v1.2 §8](../../Pasa_el_Testigo_Especificacion.md) · [CU17](../producto/casos-de-uso.md#cu17).
+
+**Entrega.** Exigir prueba del segundo factor al activarlo, entregar códigos de un uso y notificar cambios de seguridad.
+
+**Aceptación.** Usar un código de recuperación lo consume incluso si se repite la petición. Desactivar TOTP requiere autenticación reciente.
+
+**Evidencia.** Activación, uso único y aviso neutro.
+
+<a id="t25"></a>
+## T25 · Recuperar cuenta y cerrar sesiones
+
+**Entrada.** [T23](../entrega/tareas-h3.md#t23), [T24](../entrega/tareas-h3.md#t24). [Spec de trabajo](../specs/cuentas.md) · [v1.2 §8](../../Pasa_el_Testigo_Especificacion.md) · [CU17](../producto/casos-de-uso.md#cu17).
+
+**Entrega.** Restablecer por enlace de un uso, conservar MFA y cerrar otras sesiones. Permitir gestionar sesiones y cambiar correo o contraseña.
+
+**Aceptación.** Una sesión anterior pierde acceso en el servidor. Recuperar la contraseña mantiene el segundo factor. Los cambios generan aviso.
+
+**Evidencia.** Matriz antes/después con dos sesiones.
+
+<a id="t26"></a>
+## T26 · Exportar cuenta, ficha y relevo
+
+**Entrada.** [T14](../entrega/tareas-h2.md#t14), [T20](../entrega/tareas-h2.md#t20). [Spec de trabajo](../specs/datos-y-operacion.md) · [v1.2 §9, 18](../../Pasa_el_Testigo_Especificacion.md) · [CU18](../producto/casos-de-uso.md#cu18).
+
+**Entrega.** Exportar JSON con fotos y PDF legible de ficha o relevo, limitados a datos propios autorizados.
+
+**Aceptación.** Una cuenta distinta no puede obtener el resultado. Una ficha ya eliminada queda fuera también al descargar una exportación preparada.
+
+**Evidencia.** Inventario de contenido ficticio y PDF de ejemplo.
+
+<a id="t27"></a>
+## T27 · Cerrar cuenta y aplicar retención
+
+**Entrada.** [T11](../entrega/tareas-h1.md#t11), [T21](../entrega/tareas-h2.md#t21), [T25](../entrega/tareas-h3.md#t25), [T26](../entrega/tareas-h3.md#t26). [Spec de trabajo](../specs/datos-y-operacion.md) · [v1.2 §8–9, 18](../../Pasa_el_Testigo_Especificacion.md) · [CU19](../producto/casos-de-uso.md#cu19).
+
+**Lectura específica.** [Procedimiento de operación](../auditoria/operacion.md).
+
+**Entrega.** Implementar cierre cancelable, retirada inmediata, borrado de historial y registros, y circuito diferenciado de supresión.
+
+**Aceptación.** A los 30 días termina el periodo de cierre. Historial completado hasta 90 días. Registros técnicos con retención de 90 días. Cancelar no reactiva invitaciones antiguas en el diseño propuesto.
+
+**Evidencia.** Ensayo con reloj y registro de alcance saneado.
+
+<a id="t28"></a>
+## T28 · Denunciar, bloquear y limitar abuso
+
+**Entrada.** [T09](../entrega/tareas-h1.md#t09), [T11](../entrega/tareas-h1.md#t11). [Spec de trabajo](../specs/destinatario.md) · [v1.2 §9–10, 18](../../Pasa_el_Testigo_Especificacion.md) · [CU20](../producto/casos-de-uso.md#cu20).
+
+**Lectura específica.** [ADR-007](../adr/007-verificacion.md).
+
+**Entrega.** Aplicar límites configurables por operación, denuncia y bloqueo con acceso restringido a la gestión. Acordar el alcance del bloqueo antes del cierre de esta tarea.
+
+**Aceptación.** Superar un límite devuelve espera sin revelar una cuenta. Un usuario bloqueado no puede reanudar el contacto cubierto por la política elegida.
+
+**Evidencia.** Tabla de límites del entorno, bloqueo y recuperación tras espera.
+
+<a id="t29"></a>
+## T29 · Redactar landing, ayuda y controles de cookies
+
+**Entrada.** [T12](../entrega/tareas-h1.md#t12), [T22](../entrega/tareas-h2.md#t22). [Spec de trabajo](../specs/experiencia.md) · [v1.2 §1–2, 9–11, 13](../../Pasa_el_Testigo_Especificacion.md) · [CU21](../producto/casos-de-uso.md#cu21).
+
+**Entrega.** Crear landing, dos acciones principales, FAQ, ayuda, primera capa de privacidad y configuración de cookies basada en lo que se instala.
+
+**Aceptación.** Desde móvil se puede crear un relevo o abrir el recibido. Las cookies presentes se corresponden con el inventario. El canal de ayuda es accesible por teclado.
+
+**Evidencia.** Recorrido público e inventario en navegador limpio.

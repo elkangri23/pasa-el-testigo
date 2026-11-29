@@ -1,0 +1,276 @@
+# Casos de uso
+
+La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzones ficticios al reproducir los recorridos.
+
+<a id="cu01"></a>
+## CU01 · Registrar al creador
+
+**Quién y cuándo.** Creador con acceso al buzón.
+
+**Recorrido.** Elige correo y contraseña, verifica el código y abre su cuenta.
+
+**Variantes.** Al reenviar se invalida el código previo. Con el código caducado puede pedir otro.
+
+**Resultado observable.** Solo la cuenta verificada prepara fichas.
+
+[T01](../entrega/tareas-h0.md#t01) · [T02](../entrega/tareas-h0.md#t02) · [T04](../entrega/tareas-h1.md#t04)
+
+<a id="cu02"></a>
+## CU02 · Preparar a Lilo
+
+**Quién y cuándo.** Creador con sesión.
+
+**Recorrido.** Elige Mascota, guarda «Lilo» y añade dos tomas, paseo, correa y contacto.
+
+**Variantes.** Puede salir con solo el nombre y continuar más tarde. El guardado fallido mantiene el texto para reintentar.
+
+**Resultado observable.** La ficha sigue disponible para otro fin de semana.
+
+[T05](../entrega/tareas-h1.md#t05) · [T12](../entrega/tareas-h1.md#t12)
+
+<a id="cu03"></a>
+## CU03 · Preparar y enviar
+
+**Quién y cuándo.** Creador con fichas.
+
+**Recorrido.** Define periodo y zona, incluye fichas y notas, elige campos de cada persona, previsualiza y envía.
+
+**Variantes.** Si falta fin, corrige en el mismo paso. Si el correo falla después de publicar, puede reintentar el envío.
+
+**Resultado observable.** Dos enlaces independientes, con vistas que coinciden con la selección.
+
+[T06](../entrega/tareas-h1.md#t06) · [T07](../entrega/tareas-h1.md#t07) · [T08](../entrega/tareas-h1.md#t08) · [T12](../entrega/tareas-h1.md#t12) · [T32](../entrega/tareas-h4.md#t32)
+
+<a id="cu04"></a>
+## CU04 · Consultar antes del inicio
+
+**Quién y cuándo.** Destinatario verificado de vivienda y mascota.
+
+**Recorrido.** El jueves consulta la comida del viernes. La vista indica cuándo estará disponible la llave.
+
+**Variantes.** Otro destinatario solo tiene alimentación. La API omite el valor de la llave y toda sección sin permiso.
+
+**Resultado observable.** Desde el inicio exacto se puede consultar la ubicación autorizada de la llave.
+
+[T03](../entrega/tareas-h0.md#t03) · [T07](../entrega/tareas-h1.md#t07) · [T14](../entrega/tareas-h2.md#t14) · [T17](../entrega/tareas-h2.md#t17) · [T31](../entrega/tareas-h4.md#t31)
+
+<a id="cu05"></a>
+## CU05 · Verificar invitación
+
+**Quién y cuándo.** Destinatario con enlace y buzón.
+
+**Recorrido.** Abre el enlace, solicita el código al correo asociado y lo verifica en su navegador.
+
+**Variantes.** Reenviar el enlace a otra persona mantiene el buzón asignado. Una sesión caducada requiere nueva verificación.
+
+**Resultado observable.** Se crea sesión limitada a esa invitación.
+
+[T08](../entrega/tareas-h1.md#t08) · [T09](../entrega/tareas-h1.md#t09) · [T12](../entrega/tareas-h1.md#t12) · [T32](../entrega/tareas-h4.md#t32)
+
+<a id="cu06"></a>
+## CU06 · Confirmar recepción
+
+**Quién y cuándo.** Destinatario con sesión vigente.
+
+**Recorrido.** Consulta instrucciones, abre un contacto externo y pulsa «Confirmo que lo he recibido».
+
+**Variantes.** Si sale antes de pulsar, el creador sigue viendo pendiente. Repetir la acción conserva la fecha original.
+
+**Resultado observable.** El creador ve recepción de esa persona y versión.
+
+[T10](../entrega/tareas-h1.md#t10) · [T12](../entrega/tareas-h1.md#t12) · [T31](../entrega/tareas-h4.md#t31) · [T32](../entrega/tareas-h4.md#t32)
+
+<a id="cu07"></a>
+## CU07 · Corregir, revocar o vencer
+
+**Quién y cuándo.** Creador con dos invitaciones.
+
+**Recorrido.** Revisa los campos de la dirección errónea y la sustituye. La nueva persona verifica su correo.
+
+**Variantes.** La invitación antigua termina incluso en navegador recordado. Retirada manual o fin de plazo también cierran las consultas y fotos.
+
+**Resultado observable.** La otra persona conserva su acceso hasta su propio fin.
+
+[T11](../entrega/tareas-h1.md#t11) · [T12](../entrega/tareas-h1.md#t12) · [T14](../entrega/tareas-h2.md#t14) · [T31](../entrega/tareas-h4.md#t31)
+
+<a id="cu08"></a>
+## CU08 · Mantener una ficha en familia
+
+**Quién y cuándo.** Creador y colaborador asignado.
+
+**Recorrido.** El creador otorga edición. El familiar cambia el teléfono del veterinario. El creador revisa la nueva ficha.
+
+**Variantes.** Un colaborador de consulta solo puede leer. Editar la ficha base conserva la versión ya compartida.
+
+**Resultado observable.** El creador decide si publica la actualización.
+
+[T13](../entrega/tareas-h2.md#t13) · [T20](../entrega/tareas-h2.md#t20)
+
+<a id="cu09"></a>
+## CU09 · Compartir apoyos personales
+
+**Quién y cuándo.** Creador con ficha de adulto o mayor.
+
+**Recorrido.** Registra ayuda práctica y contacto. En mayor añade nivel y nota de movilidad, visión o audición. Asigna salud expresamente a quien la necesita.
+
+**Variantes.** Un control desconocido se distingue de un campo sin respuesta. Las dimensiones se muestran por separado.
+
+**Resultado observable.** La persona destinataria recibe el significado y la nota autorizados.
+
+[T15](../entrega/tareas-h2.md#t15)
+
+<a id="cu10"></a>
+## CU10 · Preparar el intercambio de un niño
+
+**Quién y cuándo.** Creador con ficha de niño.
+
+**Recorrido.** Añade rutina habitual y anota mochila, abrigo y cuaderno para el viernes.
+
+**Variantes.** El siguiente intercambio tiene otra lista. El destinatario lee las pertenencias como instrucciones.
+
+**Resultado observable.** Se conserva la rutina y cada entrega muestra sus propias pertenencias.
+
+[T16](../entrega/tareas-h2.md#t16)
+
+<a id="cu11"></a>
+## CU11 · Encargar plantas, vivienda o local
+
+**Quién y cuándo.** Creador con espacios.
+
+**Recorrido.** Asocia plantas al balcón, define cuidados por planta o apertura del local y comparte zonas concretas.
+
+**Variantes.** Una planta vinculada exige selección propia. Las zonas privadas siguen omitidas. Los códigos se desbloquean al inicio.
+
+**Resultado observable.** El resumen identifica cada lugar, cuidado y contacto autorizado.
+
+[T17](../entrega/tareas-h2.md#t17)
+
+<a id="cu12"></a>
+## CU12 · Prestar un vehículo u objeto
+
+**Quién y cuándo.** Creador que prepara préstamo.
+
+**Recorrido.** Indica conducción o custodia, recogida y devolución. Para un objeto selecciona piezas y cuidados. En Otro escribe un título y encargo.
+
+**Variantes.** Custodia omite la documentación a bordo. Un campo desconocido no afirma que un documento está presente.
+
+**Resultado observable.** Cada destinatario recibe el resumen que corresponde a su encargo.
+
+[T18](../entrega/tareas-h2.md#t18)
+
+<a id="cu13"></a>
+## CU13 · Repetir y ampliar
+
+**Quién y cuándo.** Creador con calendario.
+
+**Recorrido.** Programa un paseo semanal a las 09:00 en la zona del lugar, fija fin y cambia solo la próxima ocurrencia.
+
+**Variantes.** Puede elegir esta y futuras. Quien viaje ve ambas horas. La ampliación debe ocurrir antes del vencimiento.
+
+**Resultado observable.** Las ocurrencias conservan su hora local y las pasadas mantienen sus instrucciones.
+
+[T19](../entrega/tareas-h2.md#t19)
+
+<a id="cu14"></a>
+## CU14 · Comunicar un cambio importante
+
+**Quién y cuándo.** Creador con relevo activo.
+
+**Recorrido.** Publica una nueva instrucción importante. El destinatario afectado ve el cambio y confirma la nueva versión.
+
+**Variantes.** Un cambio base sin publicar no genera aviso. Una publicación de un campo invisible tampoco informa al otro receptor.
+
+**Resultado observable.** Cada recepción conserva fecha y versión.
+
+[T20](../entrega/tareas-h2.md#t20)
+
+<a id="cu15"></a>
+## CU15 · Ordenar o eliminar una ficha
+
+**Quién y cuándo.** Creador con relevo compuesto.
+
+**Recorrido.** Archiva y recupera una ficha. Para eliminar, revisa cuántos relevos afecta y confirma.
+
+**Variantes.** Cancelar conserva todo. El borrado retira también fotos y versiones históricas. Otras fichas autorizadas siguen accesibles.
+
+**Resultado observable.** Si era la única ficha, termina el acceso.
+
+[T21](../entrega/tareas-h2.md#t21)
+
+<a id="cu16"></a>
+## CU16 · Organizar el día
+
+**Quién y cuándo.** Creador en Inicio o destinatario con invitación.
+
+**Recorrido.** El creador consulta próximos relevos y confirmaciones. El destinatario puede activar un recordatorio y abrir el teléfono compartido.
+
+**Variantes.** Un panel vacío se omite. Los recordatorios empiezan apagados y se pueden desactivar.
+
+**Resultado observable.** Las acciones de contacto ocurren fuera de la aplicación.
+
+[T22](../entrega/tareas-h2.md#t22)
+
+<a id="cu17"></a>
+## CU17 · Proteger o recuperar la cuenta
+
+**Quién y cuándo.** Titular con un método configurado.
+
+**Recorrido.** Añade passkey, Google o TOTP, guarda códigos de recuperación y revisa sesiones. Restablece contraseña por correo si procede.
+
+**Variantes.** Una acción sensible exige autenticación reciente. El último método se reemplaza antes de retirarlo. La recuperación respeta MFA.
+
+**Resultado observable.** Cambios notificados y sesiones retiradas invalidadas en servidor.
+
+[T23](../entrega/tareas-h3.md#t23) · [T24](../entrega/tareas-h3.md#t24) · [T25](../entrega/tareas-h3.md#t25)
+
+<a id="cu18"></a>
+## CU18 · Exportar información propia
+
+**Quién y cuándo.** Creador autenticado.
+
+**Recorrido.** Solicita JSON con fotos o PDF legible de una ficha o relevo autorizado y descarga.
+
+**Variantes.** Si la ficha se elimina antes de descargar, el servicio vuelve a comprobar autorización y contenido.
+
+**Resultado observable.** El archivo descargado queda bajo control del titular.
+
+[T26](../entrega/tareas-h3.md#t26)
+
+<a id="cu19"></a>
+## CU19 · Cerrar cuenta y atender supresión
+
+**Quién y cuándo.** Titular reautenticado y responsable de instancia.
+
+**Recorrido.** El titular solicita cierre. Se retiran enlaces y sesiones y comienza la ventana cancelable de 30 días.
+
+**Variantes.** Una petición de supresión se tramita por su vía propia. Un historial eliminado antes del límite se retira de inmediato.
+
+**Resultado observable.** Vencido el plazo se completa el borrado y queda evidencia operativa mínima.
+
+[T27](../entrega/tareas-h3.md#t27) · [T30](../entrega/tareas-h4.md#t30) · [T31](../entrega/tareas-h4.md#t31) · [T33](../entrega/tareas-h4.md#t33)
+
+<a id="cu20"></a>
+## CU20 · Denunciar y bloquear
+
+**Quién y cuándo.** Persona afectada y responsable designado.
+
+**Recorrido.** Usa el canal de denuncia, identifica la invitación y solicita bloqueo. El responsable gestiona el caso con datos mínimos.
+
+**Variantes.** Un fallo de correo se trata por el circuito de envío. Los límites de abuso ofrecen espera y respuesta genérica.
+
+**Resultado observable.** La persona conoce el resultado del bloqueo según el alcance documentado.
+
+[T28](../entrega/tareas-h3.md#t28) · [T30](../entrega/tareas-h4.md#t30)
+
+<a id="cu21"></a>
+## CU21 · Entender el servicio
+
+**Quién y cuándo.** Visitante en móvil o escritorio.
+
+**Recorrido.** Lee cómo funciona, privacidad, FAQ y ayuda. Elige preparar su relevo o abrir el ya recibido.
+
+**Variantes.** Puede completar el recorrido por teclado, recuperar el foco tras un error y consultar las cookies necesarias.
+
+**Resultado observable.** La persona llega al flujo correcto y reconoce quién recibirá sus datos.
+
+[T29](../entrega/tareas-h3.md#t29) · [T31](../entrega/tareas-h4.md#t31) · [T33](../entrega/tareas-h4.md#t33)
