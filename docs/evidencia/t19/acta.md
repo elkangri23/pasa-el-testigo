@@ -1,6 +1,6 @@
 # Acta T19 · Repeticiones y ampliación de plazo
 
-**Estado:** implementada y verificada localmente; pendiente de integración de la PR.
+**Estado:** integrada en `main` mediante [PR #32](https://github.com/elkangri23/pasa-el-testigo/pull/32), commit `97f0338`.
 
 ## Resultado observado
 
