@@ -29,7 +29,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T23 · Incorporar passkeys y Google](tareas-h3.md#t23) | H3 | T04 | Hecha | [PR #41](https://github.com/elkangri23/pasa-el-testigo/pull/41), merge `c2d0829`; GitGuardian correcto; [acta T23](../evidencia/t23/acta.md). |
 | [T24 · Activar TOTP y códigos de recuperación](tareas-h3.md#t24) | H3 | T04, T23 | Hecha | [PR #43](https://github.com/elkangri23/pasa-el-testigo/pull/43), merge `1068ba6`; GitGuardian correcto; [acta T24](../evidencia/t24/acta.md). |
 | [T25 · Recuperar cuenta y cerrar sesiones](tareas-h3.md#t25) | H3 | T23, T24 | Hecha | [PR #45](https://github.com/elkangri23/pasa-el-testigo/pull/45), merge `78e3db9`; GitGuardian correcto; [acta T25](../evidencia/t25/acta.md). |
-| [T26 · Exportar cuenta, ficha y relevo](tareas-h3.md#t26) | H3 | T14, T20 | En revisión | Rama `feat/t26-exportaciones`; build, API local y `pnpm auth:verify` correctos. Pendiente PR, GitGuardian e integración. [Acta T26](../evidencia/t26/acta.md). |
+| [T26 · Exportar cuenta, ficha y relevo](tareas-h3.md#t26) | H3 | T14, T20 | Hecha | [PR #47](https://github.com/elkangri23/pasa-el-testigo/pull/47), merge `c1f5cc9`; GitGuardian correcto; [acta T26](../evidencia/t26/acta.md). |
 | [T27 · Cerrar cuenta y aplicar retención](tareas-h3.md#t27) | H3 | T11, T21, T25, T26 | Pendiente | — |
 | [T28 · Denunciar, bloquear y limitar abuso](tareas-h3.md#t28) | H3 | T09, T11 | Pendiente | — |
 | [T29 · Redactar landing, ayuda y controles de cookies](tareas-h3.md#t29) | H3 | T12, T22 | Pendiente | — |
