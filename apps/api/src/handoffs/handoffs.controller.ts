@@ -31,6 +31,12 @@ export class HandoffsController {
     return this.handoffs.list(readSessionCookie(cookieHeader));
   }
 
+  @Get("summary")
+  @Header("Cache-Control", "no-store")
+  summary(@Headers("cookie") cookieHeader?: string) {
+    return this.handoffs.listSummary(readSessionCookie(cookieHeader));
+  }
+
   @Post()
   @Header("Cache-Control", "no-store")
   create(@Headers("cookie") cookieHeader: string | undefined, @Body() body: HandoffInput) {

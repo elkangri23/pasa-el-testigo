@@ -230,11 +230,47 @@ export class InvitationsService {
     return { invitationId: session.invitation_id, expiresAt: session.expires_at };
   }
 
+  async setReminderPreference(token: string | null, enabledInput: unknown) {
+    if (typeof enabledInput !== "boolean") throw new BadRequestException("El recordatorio debe estar activado o desactivado.");
+    const session = await this.getSession(token);
+    const invitation = await this.database.pool.query<{ starts_at: Date; ends_at: Date; sent_at: Date | null }>(
+      `SELECT h.starts_at, h.ends_at, reminder.sent_at
+       FROM invitations i JOIN handoffs h ON h.id = i.handoff_id
+       LEFT JOIN invitation_reminders reminder ON reminder.invitation_id = i.id
+       WHERE i.id = $1 AND i.revoked_at IS NULL AND h.status = 'published' AND h.ends_at > clock_timestamp()`,
+      [session.invitationId]
+    );
+    const row = invitation.rows[0];
+    if (!row) throw new UnauthorizedException("La invitación ya no está disponible.");
+    if (enabledInput) {
+      if (row.sent_at) throw new ConflictException({ code: "REMINDER_ALREADY_SENT", message: "El recordatorio de este relevo ya se envió." });
+      if (row.starts_at.getTime() <= Date.now()) throw new ConflictException({ code: "REMINDER_TOO_LATE", message: "El recordatorio solo se puede activar antes del inicio." });
+      const saved = await this.database.pool.query<{ enabled: boolean; sent_at: Date | null }>(
+        `INSERT INTO invitation_reminders (invitation_id, enabled)
+         VALUES ($1, true)
+         ON CONFLICT (invitation_id) DO UPDATE SET enabled = true, attempts = 0,
+           available_at = now(), processing_started_at = NULL, error_code = NULL, updated_at = now()
+         WHERE invitation_reminders.sent_at IS NULL
+         RETURNING enabled, sent_at`, [session.invitationId]
+      );
+      if (!saved.rowCount) throw new ConflictException({ code: "REMINDER_ALREADY_SENT", message: "El recordatorio de este relevo ya se envió." });
+      return { enabled: saved.rows[0].enabled, sentAt: saved.rows[0].sent_at };
+    }
+    await this.database.pool.query(
+      `UPDATE invitation_reminders SET enabled = false, processing_started_at = NULL, error_code = NULL, updated_at = now()
+       WHERE invitation_id = $1 AND sent_at IS NULL`, [session.invitationId]
+    );
+    const saved = await this.database.pool.query<{ enabled: boolean; sent_at: Date | null }>(
+      "SELECT enabled, sent_at FROM invitation_reminders WHERE invitation_id = $1", [session.invitationId]
+    );
+    return saved.rowCount ? { enabled: saved.rows[0].enabled, sentAt: saved.rows[0].sent_at } : { enabled: false, sentAt: null };
+  }
+
   async getInvitationView(token: string | null) {
     if (!token) throw new UnauthorizedException("Verifica el correo para continuar.");
     const client = await this.database.pool.connect();
     let invitation: {
-      invitation_id: string; version: number; snapshot_ciphertext: string;
+      invitation_id: string; version: number; snapshot_ciphertext: string; reminder_enabled: boolean | null; reminder_sent_at: Date | null;
       starts_at: Date; ends_at: Date; time_zone: string; server_now: Date; received_at: Date | null;
       received_version: number | null; requires_receipt: boolean; session_id: string;
     };
@@ -242,11 +278,13 @@ export class InvitationsService {
       await client.query("BEGIN");
       const result = await client.query<typeof invitation>(
         `SELECT i.id AS invitation_id, i.version, v.snapshot_ciphertext, v.requires_receipt,
+                reminder.enabled AS reminder_enabled, reminder.sent_at AS reminder_sent_at,
                 h.starts_at, h.ends_at, h.time_zone, r.received_at, r.version AS received_version, s.id AS session_id
          FROM invitation_sessions s
          JOIN invitations i ON i.id = s.invitation_id
          JOIN handoffs h ON h.id = i.handoff_id
          JOIN invitation_versions v ON v.invitation_id = i.id AND v.version = i.version
+         LEFT JOIN invitation_reminders reminder ON reminder.invitation_id = i.id
          LEFT JOIN LATERAL (
            SELECT receipt.version, receipt.received_at FROM invitation_receipts receipt
            WHERE receipt.invitation_id = i.id AND receipt.version <= i.version
@@ -315,7 +353,8 @@ export class InvitationsService {
         requiresConfirmation: invitation.requires_receipt,
         previousVersion: invitation.received_version !== null && invitation.received_version !== invitation.version ? invitation.received_version : null,
         previousReceivedAt: invitation.received_version !== null && invitation.received_version !== invitation.version ? invitation.received_at : null
-      }
+      },
+      reminder: { enabled: invitation.reminder_enabled ?? false, sentAt: invitation.reminder_sent_at }
     };
   }
 

@@ -23,10 +23,21 @@ type InvitationView = {
   cards: RecipientCard[];
   changes: Array<{ label: string; important: boolean }>;
   receipt: { status: "pending" | "received"; receivedAt: string | null; requiresConfirmation?: boolean; previousVersion?: number | null; previousReceivedAt?: string | null };
+  reminder: { enabled: boolean; sentAt: string | null };
 };
 
 const fieldLabels: Record<string, string> = {
   name: "Nombre",
+  species: "Especie",
+  breed: "Raza",
+  "behavior.habits": "Comportamiento · hábitos",
+  "behavior.avoid": "Comportamiento · situaciones que conviene evitar",
+  "behavior.response": "Comportamiento · cómo actuar",
+  things: "Sus cosas y dónde encontrarlas",
+  "care.allergies": "Cuidados · alergias",
+  "care.instructions": "Cuidados · indicaciones",
+  "care.medications": "Cuidados · medicación indicada",
+  "care.emergency": "Cuidados · qué hacer ante una urgencia",
   preferredName: "Nombre preferido",
   "profile.routines": "Día a día · rutinas y actividades",
   "profile.supports": "Apoyos · ayuda y ayudas técnicas",
@@ -86,6 +97,7 @@ const structuredLabels: Record<string, string> = {
   amount: "Cantidad", unit: "Unidad", durationMinutes: "Duración (minutos)", day: "Día o franja",
   frequency: "Frecuencia", light: "Luz o ubicación especial", precautions: "Precauciones",
   supplies: "Dónde encontrar útiles", permission: "Acceso permitido", restrictions: "Restricciones",
+  habits: "Hábitos", avoid: "Situaciones que conviene evitar", response: "Cómo actuar", emergency: "Urgencia",
   address: "Dirección", arrival: "Indicaciones de llegada", vehicleType: "Tipo de vehículo", make: "Marca", model: "Modelo", plate: "Matrícula", mode: "Modo", pickup: "Recogida", return: "Devolución", condition: "Estado", mileage: "Kilometraje", accessories: "Accesorios", place: "Lugar", fuelOrCharge: "Combustible o carga", refueling: "Repostaje o recarga", registration: "Permiso de circulación", inspection: "Documentación de ITV", insurance: "Documentación del seguro", owner: "Persona propietaria", provider: "Seguro o asistencia", stayLocation: "Dónde debe permanecer", components: "Componentes", use: "Uso", list: "Lista", contacts: "Contactos"
 };
 
@@ -199,6 +211,24 @@ export function RecipientInvitation() {
     }
   }
 
+  async function setReminder(enabled: boolean) {
+    if (!view || busy) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(`${apiBase}/invitation/reminder`, {
+        method: "PUT", credentials: "include", cache: "no-store", referrerPolicy: "no-referrer",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled })
+      });
+      const result = await response.json().catch(() => ({})) as { enabled?: boolean; sentAt?: string | null; message?: string };
+      if (response.status === 401) { window.location.replace("/invitacion"); return; }
+      if (!response.ok || typeof result.enabled !== "boolean") throw new Error(result.message ?? "No se ha podido cambiar el recordatorio.");
+      setView((current) => current ? { ...current, reminder: { enabled: result.enabled as boolean, sentAt: result.sentAt ?? null } } : current);
+      setMessage(enabled ? "Te enviaremos un correo cuando empiece el relevo." : "Recordatorio desactivado.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se ha podido cambiar el recordatorio.");
+    } finally { setBusy(false); }
+  }
+
   async function closeSession() {
     if (busy) return;
     setBusy(true);
@@ -268,6 +298,14 @@ export function RecipientInvitation() {
           ? <p className="success-message">{view.receipt.requiresConfirmation === false ? "No hace falta confirmar esta actualización. " : ""}La versión {view.receipt.previousVersion ?? view.version} se recibió el {displayTime(view.receipt.receivedAt, view.timeZone)}.</p>
           : <><p className="field-help">{view.receipt.previousVersion && view.receipt.previousReceivedAt ? `La versión ${view.receipt.previousVersion} se recibió el ${displayTime(view.receipt.previousReceivedAt, view.timeZone)}. Confirma ahora la versión ${view.version}. ` : "La recepción solo se registra cuando pulsas el botón. "}No significa que hayas completado las instrucciones.</p><button className="primary-action" disabled={busy} onClick={() => void confirmReceipt()} type="button">{busy ? "Guardando…" : "Confirmo que he recibido esta versión"}</button></>}
       </section>
+      {view.moment === "before_start" ? <section className="editor-section reminder-section" aria-labelledby="reminder-title">
+        <h2 id="reminder-title">Recordatorio</h2>
+        {view.reminder.sentAt
+          ? <p className="field-help">El recordatorio ya se envió al comenzar el relevo.</p>
+          : <><p className="field-help">Opcional y desactivado inicialmente. Recibirás un correo en la hora de inicio. El mensaje no incluye datos de las instrucciones.</p>
+            <label className="reminder-control"><input type="checkbox" checked={view.reminder.enabled} disabled={busy} onChange={(event) => void setReminder(event.target.checked)} /> Enviarme un recordatorio por correo</label>
+            {view.reminder.enabled ? <button className="text-action" disabled={busy} onClick={() => void setReminder(false)} type="button">Dejar de recibir recordatorios</button> : null}</>}
+      </section> : null}
       <button className="secondary-action" disabled={busy} onClick={() => void closeSession()} type="button">Cerrar esta sesión</button>
     </main>
   );

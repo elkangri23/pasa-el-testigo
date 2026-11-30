@@ -5,6 +5,10 @@ export type PetFieldDefinition = { path: string; label: string; protectedUntilSt
 export const importantFieldPaths = new Set([
   "profile.health",
   "profile.emergency",
+  "care.allergies",
+  "care.instructions",
+  "care.medications",
+  "care.emergency",
   "profile.contact",
   "access.entryInstructions",
   "access.code",
@@ -22,6 +26,16 @@ const commonFields: PetFieldDefinition[] = [
 ];
 
 const petFields: PetFieldDefinition[] = [
+  { path: "species", label: "Identificación · especie", protectedUntilStart: false },
+  { path: "breed", label: "Identificación · raza", protectedUntilStart: false },
+  { path: "behavior.habits", label: "Comportamiento · hábitos", protectedUntilStart: false },
+  { path: "behavior.avoid", label: "Comportamiento · situaciones que evitar", protectedUntilStart: false },
+  { path: "behavior.response", label: "Comportamiento · cómo actuar", protectedUntilStart: false },
+  { path: "things", label: "Sus cosas y dónde encontrarlas", protectedUntilStart: false },
+  { path: "care.allergies", label: "Cuidados · alergias", protectedUntilStart: false },
+  { path: "care.instructions", label: "Cuidados · indicaciones", protectedUntilStart: false },
+  { path: "care.medications", label: "Cuidados · medicación indicada", protectedUntilStart: false },
+  { path: "care.emergency", label: "Cuidados · qué hacer ante una urgencia", protectedUntilStart: false },
   { path: "feeding.food", label: "Alimentación · comida", protectedUntilStart: false },
   { path: "feeding.quantity", label: "Alimentación · cantidad", protectedUntilStart: false },
   { path: "feeding.unit", label: "Alimentación · unidad", protectedUntilStart: false },

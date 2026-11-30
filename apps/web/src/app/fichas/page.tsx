@@ -13,6 +13,7 @@ export default function CardsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [typeFilter, setTypeFilter] = useState("all");
   const [pendingDelete, setPendingDelete] = useState<DeletionImpact | null>(null);
   const [busyCard, setBusyCard] = useState("");
 
@@ -76,7 +77,7 @@ export default function CardsPage() {
     } finally { setBusyCard(""); }
   }
 
-  const visibleCards = cards.filter((card) => Boolean(card.archivedAt) === showArchived);
+  const visibleCards = cards.filter((card) => Boolean(card.archivedAt) === showArchived && (typeFilter === "all" || card.category === typeFilter));
 
   return (
     <main className="workspace-page">
@@ -93,11 +94,16 @@ export default function CardsPage() {
           <button className={showArchived ? "secondary-action" : "primary-action"} type="button" aria-pressed={!showArchived} onClick={() => { setShowArchived(false); setPendingDelete(null); }}>Fichas activas</button>
           <button className={showArchived ? "primary-action" : "secondary-action"} type="button" aria-pressed={showArchived} onClick={() => { setShowArchived(true); setPendingDelete(null); }}>Archivadas</button>
         </div>
+        <label className="card-type-filter">Filtrar por tipo
+          <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+            <option value="all">Todos los tipos</option><option value="person">Personas</option><option value="pet">Mascotas</option><option value="space">Espacios</option><option value="item">Encargos y préstamos</option>
+          </select>
+        </label>
         {loading ? <p className="field-help">Cargando fichas…</p> : null}
         {!loading && visibleCards.length === 0 ? (
           <div className="empty-state">
-            <h2>{showArchived ? "No hay fichas archivadas" : cards.length ? "No hay fichas activas" : "Aún no tienes fichas"}</h2>
-            <p className="field-help">{showArchived ? "Las fichas que archives aparecerán aquí y podrás recuperarlas." : "Empieza con una ficha de mascota o persona. Puedes completar los bloques poco a poco."}</p>
+            <h2>{showArchived ? "No hay fichas archivadas" : typeFilter !== "all" ? `No hay fichas de ${typeFilter === "pet" ? "mascotas" : typeFilter === "person" ? "personas" : typeFilter === "space" ? "espacios" : "encargos y préstamos"}` : cards.length ? "No hay fichas activas" : "Aún no tienes fichas"}</h2>
+            <p className="field-help">{showArchived ? "Las fichas que archives aparecerán aquí y podrás recuperarlas." : typeFilter !== "all" ? "Prueba otra categoría o crea una ficha nueva para este tipo." : "Empieza con una ficha de mascota o persona. Puedes completar los bloques poco a poco."}</p>
             {!showArchived ? <Link className="primary-action" href="/fichas/nueva">Crear ficha</Link> : null}
           </div>
         ) : null}
