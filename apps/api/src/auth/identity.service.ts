@@ -111,7 +111,7 @@ export class IdentityService {
     });
   }
 
-  async completeGoogle(codeInput: unknown, stateInput: unknown, sessionToken: string | null): Promise<{ token?: string }> {
+  async completeGoogle(codeInput: unknown, stateInput: unknown, sessionToken: string | null): Promise<{ token?: string; mfaChallenge?: string }> {
     const client = this.googleClient();
     if (!client) throw new UnauthorizedException("No se ha podido completar el acceso con Google.");
     if (typeof codeInput !== "string" || codeInput.length > 4096 || typeof stateInput !== "string" || stateInput.length > 256) {
@@ -138,10 +138,20 @@ export class IdentityService {
     if (flow.purpose === "google_login") return this.loginWithGoogle(identity);
     const session = await this.requireFlowSession(flow, sessionToken);
     if (flow.purpose === "google_reauth") {
-      const linked = await this.database.pool.query("SELECT 1 FROM account_google_identities WHERE account_id = $1 AND subject = $2", [session.accountId, identity.subject]);
-      if (!linked.rowCount) throw new UnauthorizedException("No se ha podido reautenticar la cuenta.");
-      await this.database.pool.query("UPDATE account_sessions SET reauthenticated_at = now() WHERE id = $1", [session.sessionId]);
-      return {};
+      const client = await this.database.pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT id FROM accounts WHERE id = $1 FOR UPDATE", [session.accountId]);
+        const totp = await client.query("SELECT 1 FROM account_totp_factors WHERE account_id = $1 AND enabled_at IS NOT NULL", [session.accountId]);
+        if (totp.rowCount) throw new ConflictException("Usa un código TOTP o de recuperación para reautenticar esta cuenta.");
+        const linked = await client.query("SELECT 1 FROM account_google_identities WHERE account_id = $1 AND subject = $2 FOR UPDATE", [session.accountId, identity.subject]);
+        if (!linked.rowCount) throw new UnauthorizedException("No se ha podido reautenticar la cuenta.");
+        const updated = await client.query("UPDATE account_sessions SET reauthenticated_at = now() WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL AND expires_at > now() RETURNING id", [session.sessionId, session.accountId]);
+        if (!updated.rowCount) throw new UnauthorizedException("La sesión ya no está disponible.");
+        await client.query("COMMIT");
+        return {};
+      } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+      finally { client.release(); }
     }
     this.requireRecentAuthentication(session.reauthenticatedAt);
     const clientDb = await this.database.pool.connect();
@@ -165,7 +175,7 @@ export class IdentityService {
     }
   }
 
-  private async loginWithGoogle(identity: { subject: string; email: string }): Promise<{ token: string }> {
+  private async loginWithGoogle(identity: { subject: string; email: string }): Promise<{ token?: string; mfaChallenge?: string }> {
     const linked = await this.database.pool.query<{ account_id: string }>("SELECT account_id FROM account_google_identities WHERE subject = $1", [identity.subject]);
     let accountId = linked.rows[0]?.account_id;
     if (!accountId) {
@@ -187,7 +197,7 @@ export class IdentityService {
       } finally { client.release(); }
     }
     const session = await this.auth.createExternalSession(accountId, identity.subject);
-    return { token: session.token };
+    return session;
   }
 
   private async consumeGoogleFlow(state: string): Promise<AuthFlow> {
@@ -285,7 +295,7 @@ export class IdentityService {
     } finally { client.release(); }
   }
 
-  async verifyPasskeyAuthentication(flowIdInput: unknown, responseInput: unknown, token: string | null) {
+  async verifyPasskeyAuthentication(flowIdInput: unknown, responseInput: unknown, token: string | null): Promise<{ token?: string; expiresAt?: Date; mfaChallenge?: string }> {
     if (typeof flowIdInput !== "string" || !/^[0-9a-f-]{36}$/i.test(flowIdInput)) throw new UnauthorizedException("No se ha podido iniciar sesión con ese método.");
     const flowPurpose = await this.database.pool.query<{ purpose: PasskeyPurpose; account_id: string | null; session_id: string | null }>(
       "SELECT purpose, account_id, session_id FROM account_auth_flows WHERE id = $1 AND purpose IN ('passkey_login','passkey_reauth')", [flowIdInput]
@@ -328,6 +338,8 @@ export class IdentityService {
       if (!account.rowCount || !activePasskey.rowCount) throw new UnauthorizedException("No se ha podido iniciar sesión con ese método.");
       await client.query("UPDATE account_passkeys SET sign_count = GREATEST(sign_count, $2), last_used_at = now() WHERE id = $1 AND account_id = $3", [passkey.id, verification.authenticationInfo.newCounter, passkey.account_id]);
       if (summary.purpose === "passkey_reauth" && session) {
+        const totp = await client.query("SELECT 1 FROM account_totp_factors WHERE account_id = $1 AND enabled_at IS NOT NULL", [session.accountId]);
+        if (totp.rowCount) throw new ConflictException("Usa un código TOTP o de recuperación para reautenticar esta cuenta.");
         const updated = await client.query(
           `UPDATE account_sessions SET reauthenticated_at = now() WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL AND expires_at > now() RETURNING id`,
           [session.sessionId, session.accountId]

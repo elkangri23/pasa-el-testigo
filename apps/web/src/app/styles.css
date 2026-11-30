@@ -319,6 +319,45 @@ h1 {
   margin: 0;
 }
 
+.totp-panel,
+.totp-setup,
+.recovery-codes {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #d6ded8;
+  border-radius: 0.75rem;
+}
+
+.totp-panel h3,
+.recovery-codes h4 {
+  margin: 0;
+}
+
+.totp-secret,
+.totp-uri {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: 0.35rem;
+  padding: 0.65rem;
+  border-radius: 0.45rem;
+  background: #f0f5f1;
+  user-select: all;
+}
+
+.recovery-codes ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.recovery-codes li code {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
 .account-card {
   max-width: 38rem;
 }

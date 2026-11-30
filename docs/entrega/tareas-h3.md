@@ -16,13 +16,13 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 <a id="t24"></a>
 ## T24 · Activar TOTP y códigos de recuperación
 
-**Entrada.** [T04](../entrega/tareas-h1.md#t04). [Spec de trabajo](../specs/cuentas.md) · [v1.2 §8](../../Pasa_el_Testigo_Especificacion.md) · [CU17](../producto/casos-de-uso.md#cu17).
+**Entrada.** [T04](../entrega/tareas-h1.md#t04), [T23](../entrega/tareas-h3.md#t23). [Spec de trabajo](../specs/cuentas.md) · [v1.2 §8](../../Pasa_el_Testigo_Especificacion.md) · [CU17](../producto/casos-de-uso.md#cu17).
 
-**Entrega.** Exigir prueba del segundo factor al activarlo, entregar códigos de un uso y notificar cambios de seguridad.
+**Entrega.** Exigir TOTP en accesos de cuentas que lo activen, demostrar posesión al configurarlo, entregar códigos de recuperación de un uso y notificar cambios de seguridad.
 
-**Aceptación.** Usar un código de recuperación lo consume incluso si se repite la petición. Desactivar TOTP requiere autenticación reciente.
+**Aceptación.** El secreto pendiente caduca y nunca se persiste en claro. Activar exige validar un TOTP y entrega códigos de recuperación una sola vez; se persisten como HMAC. Contraseña, passkey y Google requieren un segundo paso con TOTP o código de recuperación si la cuenta lo tiene activo. Los desafíos caducan y se consumen una sola vez; intentos inválidos tienen límite. Un código TOTP no se reutiliza en el mismo contador y un código de recuperación concurrente solo puede consumirse una vez. Desactivar requiere sesión y reautenticación reciente, elimina el secreto y los códigos y manda un aviso neutro al correo verificado.
 
-**Evidencia.** Activación, uso único y aviso neutro.
+**Evidencia.** Activación, TOTP en acceso, uso único/replay de código y recuperación, retirada y aviso neutro. [ADR-016](../adr/016-totp-y-recuperacion.md).
 
 <a id="t25"></a>
 ## T25 · Recuperar cuenta y cerrar sesiones

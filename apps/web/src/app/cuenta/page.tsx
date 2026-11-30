@@ -9,6 +9,7 @@ type AuthMethods = {
   password: boolean; google: boolean; reauthenticationRequired: boolean;
   passkeys: Array<{ id: string; name: string; createdAt: string; lastUsedAt: string | null }>;
 };
+type TotpStatus = { enabled: boolean; recoveryCodesRemaining: number; reauthenticationRequired: boolean };
 
 async function errorMessage(response: Response, fallback: string): Promise<string> {
   const body = await response.json().catch(() => ({})) as { message?: string | string[] };
@@ -18,6 +19,10 @@ async function errorMessage(response: Response, fallback: string): Promise<strin
 export default function AccountPage() {
   const [email, setEmail] = useState("");
   const [methods, setMethods] = useState<AuthMethods | null>(null);
+  const [totp, setTotp] = useState<TotpStatus | null>(null);
+  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUrl: string; expiresInSeconds: number } | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [googleAvailable, setGoogleAvailable] = useState(false);
   const [password, setPassword] = useState("");
   const [passkeyName, setPasskeyName] = useState("");
@@ -27,10 +32,14 @@ export default function AccountPage() {
   const [notice, setNotice] = useState("");
 
   async function loadMethods() {
-    const response = await fetch(`${apiBase}/accounts/auth-methods`, { credentials: "include", cache: "no-store" });
-    if (response.status === 401) { window.location.replace("/acceso"); return; }
-    if (!response.ok) throw new Error("No se han podido consultar los métodos de acceso.");
+    const [response, totpResponse] = await Promise.all([
+      fetch(`${apiBase}/accounts/auth-methods`, { credentials: "include", cache: "no-store" }),
+      fetch(`${apiBase}/accounts/totp`, { credentials: "include", cache: "no-store" })
+    ]);
+    if (response.status === 401 || totpResponse.status === 401) { window.location.replace("/acceso"); return; }
+    if (!response.ok || !totpResponse.ok) throw new Error("No se han podido consultar los métodos de acceso.");
     setMethods(await response.json() as AuthMethods);
+    setTotp(await totpResponse.json() as TotpStatus);
   }
 
   useEffect(() => {
@@ -73,6 +82,18 @@ export default function AccountPage() {
     finally { setBusy(""); }
   }
 
+  async function reauthenticateWithTotp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy("reauth"); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/accounts/reauth/totp`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: totpCode })
+      });
+      if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido reautenticar con TOTP."));
+      setTotpCode(""); await loadMethods(); setNotice("Cuenta reautenticada. Ya puedes gestionar métodos durante cinco minutos.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido reautenticar con TOTP."); }
+    finally { setBusy(""); }
+  }
+
   async function reauthenticateWithPasskey() {
     setBusy("reauth"); setError(""); setNotice("");
     try {
@@ -103,6 +124,41 @@ export default function AccountPage() {
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido guardar la passkey."));
       setPasskeyName(""); await loadMethods(); setNotice("Passkey añadida a tu cuenta.");
     } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido añadir la passkey."); }
+    finally { setBusy(""); }
+  }
+
+  async function beginTotpSetup() {
+    setBusy("totp"); setError(""); setNotice(""); setRecoveryCodes([]);
+    try {
+      const response = await fetch(`${apiBase}/accounts/totp/setup`, { method: "POST", credentials: "include", cache: "no-store" });
+      if (!response.ok) throw new Error(await errorMessage(response, "Reautentícate antes de configurar el segundo factor."));
+      setTotpSetup(await response.json() as { secret: string; otpauthUrl: string; expiresInSeconds: number });
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido iniciar la configuración TOTP."); }
+    finally { setBusy(""); }
+  }
+
+  async function enableTotp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy("totp"); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/accounts/totp/enable`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: totpCode })
+      });
+      if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido activar el segundo factor."));
+      const result = await response.json() as { recoveryCodes: string[] };
+      setRecoveryCodes(result.recoveryCodes); setTotpSetup(null); setTotpCode("");
+      await loadMethods(); setNotice("Segundo factor activado. Guarda ahora los códigos de recuperación.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido activar el segundo factor."); }
+    finally { setBusy(""); }
+  }
+
+  async function disableTotp() {
+    if (!window.confirm("¿Quieres desactivar el segundo factor? Se eliminarán los códigos de recuperación.")) return;
+    setBusy("totp"); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/accounts/totp`, { method: "DELETE", credentials: "include" });
+      if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido desactivar el segundo factor."));
+      setRecoveryCodes([]); await loadMethods(); setNotice("Segundo factor desactivado. Hemos enviado un aviso a tu correo.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido desactivar el segundo factor."); }
     finally { setBusy(""); }
   }
 
@@ -139,18 +195,45 @@ export default function AccountPage() {
           </ul>
           {methods.reauthenticationRequired ? <div className="reauth-box">
             <h3>Confirma que eres tú</h3>
+            {totp?.enabled ? <form className="auth-form" onSubmit={(event) => void reauthenticateWithTotp(event)}>
+              <label htmlFor="reauth-totp-code">Código TOTP o de recuperación</label><input id="reauth-totp-code" autoComplete="one-time-code" autoCapitalize="characters" maxLength={32} required value={totpCode} onChange={(event) => setTotpCode(event.target.value)} />
+              <button className="secondary-action" disabled={busy !== ""} type="submit">{busy === "reauth" ? "Comprobando…" : "Reautenticar"}</button>
+            </form> : <>
             {methods.password ? <form className="auth-form" onSubmit={(event) => void reauthenticateWithPassword(event)}>
               <label htmlFor="reauth-password">Contraseña</label><input id="reauth-password" autoComplete="current-password" required type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
               <button className="secondary-action" disabled={busy !== ""} type="submit">{busy === "reauth" ? "Comprobando…" : "Reautenticar"}</button>
             </form> : null}
             {methods.passkeys.length ? <button className="secondary-action" disabled={busy !== ""} onClick={() => void reauthenticateWithPasskey()} type="button">Reautenticar con passkey</button> : null}
             {methods.google ? <a className="secondary-action" href={`${apiBase}/accounts/google/start?intent=reauth`}>Reautenticar con Google</a> : null}
+            </>}
           </div> : null}
           <div className="actions account-method-actions">
             {methods.passkeys.length < 8 ? <><label className="passkey-name">Nombre de esta passkey<input maxLength={64} value={passkeyName} onChange={(event) => setPasskeyName(event.target.value)} placeholder="Ej. Portátil personal" /></label><button className="secondary-action" disabled={busy !== "" || methods.reauthenticationRequired} onClick={() => void addPasskey()} type="button">{busy === "passkey" ? "Esperando al autenticador…" : "Añadir passkey"}</button></> : null}
             {!methods.google && googleAvailable ? <a className="secondary-action" href={`${apiBase}/accounts/google/start?intent=link`}>Vincular Google</a> : null}
           </div>
           {methods.reauthenticationRequired ? <p className="field-help">{methodCount <= 1 ? "Después de reautenticar, añade otro método antes de retirar el actual." : "Reautentícate para añadir o retirar métodos."}</p> : null}
+          {totp ? <section className="totp-panel" aria-labelledby="totp-title">
+            <h3 id="totp-title">Segundo factor</h3>
+            <p className="field-help">{totp.enabled ? `Activo · ${totp.recoveryCodesRemaining} códigos de recuperación disponibles.` : "Protege el acceso con una aplicación autenticadora."}</p>
+            {!totp.enabled ? <button className="secondary-action" disabled={busy !== "" || totp.reauthenticationRequired} onClick={() => void beginTotpSetup()} type="button">Configurar TOTP</button> : <button className="text-action danger-action" disabled={busy !== "" || totp.reauthenticationRequired} onClick={() => void disableTotp()} type="button">Desactivar segundo factor</button>}
+            {totp.reauthenticationRequired ? <p className="field-help">Reautentícate para cambiar el segundo factor.</p> : null}
+            {totpSetup ? <div className="totp-setup">
+              <p>En tu aplicación autenticadora, añade esta cuenta con la clave o con el URI de configuración. La clave caduca en diez minutos.</p>
+              <label>Clave de configuración<code className="totp-secret">{totpSetup.secret}</code></label>
+              <details><summary>Mostrar URI para importar</summary><code className="totp-uri">{totpSetup.otpauthUrl}</code></details>
+              <form className="auth-form" onSubmit={(event) => void enableTotp(event)}>
+                <label htmlFor="totp-enable-code">Código de seis dígitos</label>
+                <input id="totp-enable-code" autoComplete="one-time-code" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" required value={totpCode} onChange={(event) => setTotpCode(event.target.value)} />
+                <button className="secondary-action" disabled={busy !== ""} type="submit">{busy === "totp" ? "Comprobando…" : "Activar y generar códigos"}</button>
+              </form>
+            </div> : null}
+            {recoveryCodes.length ? <div className="recovery-codes" role="status">
+              <h4>Guarda estos códigos ahora</h4>
+              <p>Se muestran una sola vez. Cada código sirve para un único acceso.</p>
+              <ul>{recoveryCodes.map((code) => <li key={code}><code>{code}</code></li>)}</ul>
+              <button className="secondary-action" onClick={() => setRecoveryCodes([])} type="button">Ya los he guardado</button>
+            </div> : null}
+          </section> : null}
         </section> : null}
 
         {error ? <p className="form-error" role="alert">{error}</p> : null}

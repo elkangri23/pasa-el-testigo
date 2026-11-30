@@ -13,7 +13,7 @@ import {
   Res
 } from "@nestjs/common";
 import type { Response } from "express";
-import { readSessionCookie, sessionCookieName } from "./session-cookie";
+import { mfaChallengeCookieName, readMfaChallengeCookie, readSessionCookie, sessionCookieName } from "./session-cookie";
 import {
   AuthService,
   RegistrationRequest,
@@ -21,6 +21,7 @@ import {
   SessionRequest
 } from "./auth.service";
 import { IdentityService } from "./identity.service";
+import { TotpService } from "./totp.service";
 
 const cookiePath = "/api/v1";
 const sessionDurationMs = 30 * 24 * 60 * 60 * 1000;
@@ -35,9 +36,21 @@ function setSessionCookie(response: Response, token: string): void {
   });
 }
 
+function setMfaChallengeCookie(response: Response, token: string): void {
+  response.cookie(mfaChallengeCookieName, token, {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: cookiePath, maxAge: 5 * 60 * 1000
+  });
+}
+
+function clearMfaChallengeCookie(response: Response): void {
+  response.clearCookie(mfaChallengeCookieName, {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: cookiePath
+  });
+}
+
 @Controller()
 export class AuthController {
-  constructor(private readonly auth: AuthService, private readonly identities: IdentityService) {}
+  constructor(private readonly auth: AuthService, private readonly identities: IdentityService, private readonly totp: TotpService) {}
 
   @Post("accounts")
   @HttpCode(HttpStatus.ACCEPTED)
@@ -63,9 +76,47 @@ export class AuthController {
   async createSession(
     @Body() body: SessionRequest,
     @Res({ passthrough: true }) response: Response
-  ): Promise<void> {
-    const { token } = await this.auth.signIn(body ?? {} as SessionRequest);
+  ) {
+    const result = await this.auth.signIn(body ?? {} as SessionRequest);
+    if (result.mfaChallenge) {
+      setMfaChallengeCookie(response, result.mfaChallenge);
+      response.status(HttpStatus.ACCEPTED);
+      return { mfaRequired: true };
+    }
+    if (result.token) setSessionCookie(response, result.token);
+  }
+
+  @Post("accounts/mfa/verify")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header("Cache-Control", "no-store")
+  async verifyMfa(@Body() body: { code?: unknown }, @Headers("cookie") cookieHeader: string | undefined, @Res({ passthrough: true }) response: Response) {
+    const { token } = await this.auth.completeMfaLogin(readMfaChallengeCookie(cookieHeader), body?.code);
+    clearMfaChallengeCookie(response);
     setSessionCookie(response, token);
+  }
+
+  @Get("accounts/totp")
+  @Header("Cache-Control", "no-store")
+  async getTotpStatus(@Headers("cookie") cookieHeader?: string) {
+    return this.totp.getStatus(await this.auth.getSessionContext(readSessionCookie(cookieHeader)));
+  }
+
+  @Post("accounts/totp/setup")
+  @Header("Cache-Control", "no-store")
+  async beginTotpSetup(@Headers("cookie") cookieHeader?: string) {
+    return this.totp.beginSetup(await this.auth.getSessionContext(readSessionCookie(cookieHeader)));
+  }
+
+  @Post("accounts/totp/enable")
+  @Header("Cache-Control", "no-store")
+  async enableTotp(@Body() body: { code?: unknown }, @Headers("cookie") cookieHeader?: string) {
+    return this.totp.enable(await this.auth.getSessionContext(readSessionCookie(cookieHeader)), body?.code);
+  }
+
+  @Delete("accounts/totp")
+  @Header("Cache-Control", "no-store")
+  async disableTotp(@Headers("cookie") cookieHeader?: string) {
+    return this.totp.disable(await this.auth.getSessionContext(readSessionCookie(cookieHeader)));
   }
 
   @Post("accounts/reauth/password")
@@ -73,6 +124,13 @@ export class AuthController {
   @Header("Cache-Control", "no-store")
   async reauthenticateWithPassword(@Body() body: { password?: unknown }, @Headers("cookie") cookieHeader?: string): Promise<void> {
     await this.auth.reauthenticateWithPassword(readSessionCookie(cookieHeader), body?.password);
+  }
+
+  @Post("accounts/reauth/totp")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header("Cache-Control", "no-store")
+  async reauthenticateWithTotp(@Body() body: { code?: unknown }, @Headers("cookie") cookieHeader?: string): Promise<void> {
+    await this.auth.reauthenticateWithTotp(readSessionCookie(cookieHeader), body?.code);
   }
 
   @Get("accounts/auth-methods")
@@ -111,7 +169,8 @@ export class AuthController {
     try {
       const result = await this.identities.completeGoogle(code, state, readSessionCookie(cookieHeader));
       if (result.token) setSessionCookie(response, result.token);
-      return response.redirect(303, `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}${result.token ? "/inicio?auth=google" : "/cuenta?auth=updated"}`);
+      if (result.mfaChallenge) setMfaChallengeCookie(response, result.mfaChallenge);
+      return response.redirect(303, `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}${result.mfaChallenge ? "/acceso?mfa=required" : result.token ? "/inicio?auth=google" : "/cuenta?auth=updated"}`);
     } catch {
       const destination = readSessionCookie(cookieHeader) ? "/cuenta?authError=google" : "/acceso?authError=google";
       return response.redirect(303, `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}${destination}`);
@@ -129,6 +188,7 @@ export class AuthController {
   @Header("Cache-Control", "no-store")
   async verifyPasskeyLogin(@Body() body: { flowId?: unknown; response?: unknown }, @Res({ passthrough: true }) response: Response, @Headers("cookie") cookieHeader?: string) {
     const result = await this.identities.verifyPasskeyAuthentication(body?.flowId, body?.response, readSessionCookie(cookieHeader));
+    if (result.mfaChallenge) { setMfaChallengeCookie(response, result.mfaChallenge); response.status(HttpStatus.ACCEPTED); return { mfaRequired: true }; }
     if (result.token) setSessionCookie(response, result.token);
     return { authenticated: true };
   }
@@ -190,5 +250,6 @@ export class AuthController {
       sameSite: "lax",
       path: cookiePath
     });
+    clearMfaChallengeCookie(response);
   }
 }
