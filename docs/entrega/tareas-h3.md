@@ -7,11 +7,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrada.** [T04](../entrega/tareas-h1.md#t04). [Spec de trabajo](../specs/cuentas.md) · [v1.2 §8](../../Pasa_el_Testigo_Especificacion.md) · [CU17](../producto/casos-de-uso.md#cu17).
 
-**Entrega.** Añadir alta, acceso y asociación con reautenticación. Conservar al menos un método válido de acceso.
+**Entrega.** Añadir passkeys descubribles y Google OIDC para alta y acceso. Permitir asociar y retirar métodos desde la cuenta mediante reautenticación reciente. Conservar al menos un método válido de acceso.
 
-**Aceptación.** Una asociación requiere acreditar la cuenta. Una cuenta sin contraseña puede reautenticarse. Quitar el último método exige reemplazo.
+**Aceptación.** Passkey valida desafío de un uso, origen y RP ID; la privada nunca sale del autenticador. Google valida firma, emisor, audiencia, `nonce`, caducidad y correo verificado. Una cuenta nueva de Google requiere email verificado; una coincidencia de correo no vincula una cuenta existente. Asociar o retirar requiere una reautenticación de menos de cinco minutos con método ya configurado. Una cuenta sin contraseña puede reautenticarse con passkey o Google. El servidor impide retirar el último método, incluso ante solicitudes simultáneas.
 
-**Evidencia.** Matriz de asociación, acceso y retirada.
+**Evidencia.** Matriz de acceso, asociación y retirada; rechazo de replay y pruebas de colisión de correo. [ADR-015](../adr/015-passkeys-y-google.md).
 
 <a id="t24"></a>
 ## T24 · Activar TOTP y códigos de recuperación

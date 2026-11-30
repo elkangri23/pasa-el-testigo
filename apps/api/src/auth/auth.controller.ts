@@ -7,7 +7,9 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
+  Query,
   Res
 } from "@nestjs/common";
 import type { Response } from "express";
@@ -18,6 +20,7 @@ import {
   RegistrationVerification,
   SessionRequest
 } from "./auth.service";
+import { IdentityService } from "./identity.service";
 
 const cookiePath = "/api/v1";
 const sessionDurationMs = 30 * 24 * 60 * 60 * 1000;
@@ -34,7 +37,7 @@ function setSessionCookie(response: Response, token: string): void {
 
 @Controller()
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: AuthService, private readonly identities: IdentityService) {}
 
   @Post("accounts")
   @HttpCode(HttpStatus.ACCEPTED)
@@ -63,6 +66,109 @@ export class AuthController {
   ): Promise<void> {
     const { token } = await this.auth.signIn(body ?? {} as SessionRequest);
     setSessionCookie(response, token);
+  }
+
+  @Post("accounts/reauth/password")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header("Cache-Control", "no-store")
+  async reauthenticateWithPassword(@Body() body: { password?: unknown }, @Headers("cookie") cookieHeader?: string): Promise<void> {
+    await this.auth.reauthenticateWithPassword(readSessionCookie(cookieHeader), body?.password);
+  }
+
+  @Get("accounts/auth-methods")
+  @Header("Cache-Control", "no-store")
+  getAuthMethods(@Headers("cookie") cookieHeader?: string) {
+    return this.identities.getMethods(readSessionCookie(cookieHeader));
+  }
+
+  @Get("accounts/google/availability")
+  @Header("Cache-Control", "no-store")
+  getGoogleAvailability() {
+    return this.identities.googleAvailable();
+  }
+
+  @Get("accounts/google/start")
+  @Header("Cache-Control", "no-store")
+  @Header("Referrer-Policy", "no-referrer")
+  async startGoogle(@Query("intent") intent: string, @Headers("cookie") cookieHeader: string | undefined, @Res() response: Response) {
+    try {
+      return response.redirect(302, await this.identities.beginGoogle(intent, readSessionCookie(cookieHeader)));
+    } catch {
+      const destination = intent === "link" || intent === "reauth" ? "/cuenta?authError=google" : "/acceso?authError=google";
+      return response.redirect(303, `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}${destination}`);
+    }
+  }
+
+  @Get("accounts/google/callback")
+  @Header("Cache-Control", "no-store")
+  @Header("Referrer-Policy", "no-referrer")
+  async completeGoogle(
+    @Query("code") code: string | undefined,
+    @Query("state") state: string | undefined,
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Res() response: Response
+  ) {
+    try {
+      const result = await this.identities.completeGoogle(code, state, readSessionCookie(cookieHeader));
+      if (result.token) setSessionCookie(response, result.token);
+      return response.redirect(303, `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}${result.token ? "/inicio?auth=google" : "/cuenta?auth=updated"}`);
+    } catch {
+      const destination = readSessionCookie(cookieHeader) ? "/cuenta?authError=google" : "/acceso?authError=google";
+      return response.redirect(303, `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}${destination}`);
+    }
+  }
+
+  @Post("accounts/passkeys/login/options")
+  @Header("Cache-Control", "no-store")
+  beginPasskeyLogin() {
+    return this.identities.beginPasskeyLogin();
+  }
+
+  @Post("accounts/passkeys/login/verify")
+  @HttpCode(HttpStatus.OK)
+  @Header("Cache-Control", "no-store")
+  async verifyPasskeyLogin(@Body() body: { flowId?: unknown; response?: unknown }, @Res({ passthrough: true }) response: Response, @Headers("cookie") cookieHeader?: string) {
+    const result = await this.identities.verifyPasskeyAuthentication(body?.flowId, body?.response, readSessionCookie(cookieHeader));
+    if (result.token) setSessionCookie(response, result.token);
+    return { authenticated: true };
+  }
+
+  @Post("accounts/passkeys/register/options")
+  @Header("Cache-Control", "no-store")
+  beginPasskeyRegistration(@Headers("cookie") cookieHeader?: string) {
+    return this.identities.beginPasskeyRegistration(readSessionCookie(cookieHeader));
+  }
+
+  @Post("accounts/passkeys/register/verify")
+  @HttpCode(HttpStatus.CREATED)
+  @Header("Cache-Control", "no-store")
+  verifyPasskeyRegistration(@Body() body: { flowId?: unknown; response?: unknown; name?: unknown }, @Headers("cookie") cookieHeader?: string) {
+    return this.identities.verifyPasskeyRegistration(readSessionCookie(cookieHeader), body?.flowId, body?.response, body?.name);
+  }
+
+  @Post("accounts/passkeys/reauth/options")
+  @Header("Cache-Control", "no-store")
+  beginPasskeyReauthentication(@Headers("cookie") cookieHeader?: string) {
+    return this.identities.beginPasskeyReauthentication(readSessionCookie(cookieHeader));
+  }
+
+  @Post("accounts/passkeys/reauth/verify")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header("Cache-Control", "no-store")
+  async verifyPasskeyReauthentication(@Body() body: { flowId?: unknown; response?: unknown }, @Headers("cookie") cookieHeader?: string) {
+    await this.identities.verifyPasskeyAuthentication(body?.flowId, body?.response, readSessionCookie(cookieHeader));
+  }
+
+  @Delete("accounts/passkeys/:id")
+  @Header("Cache-Control", "no-store")
+  removePasskey(@Param("id") id: string, @Headers("cookie") cookieHeader?: string) {
+    return this.identities.removePasskey(readSessionCookie(cookieHeader), id);
+  }
+
+  @Delete("accounts/google")
+  @Header("Cache-Control", "no-store")
+  removeGoogle(@Headers("cookie") cookieHeader?: string) {
+    return this.identities.removeGoogle(readSessionCookie(cookieHeader));
   }
 
   @Get("sessions/current")

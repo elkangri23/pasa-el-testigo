@@ -290,15 +290,60 @@ export class AuthService {
   }
 
   async getSession(token: string | null): Promise<{ id: string; email: string }> {
+    const session = await this.getSessionContext(token);
+    return { id: session.accountId, email: session.email };
+  }
+
+  async getSessionContext(token: string | null): Promise<{ accountId: string; sessionId: string; email: string; reauthenticatedAt: Date | null }> {
     if (!token) throw new UnauthorizedException("Inicia sesión para continuar.");
-    const session = await this.database.pool.query<{ id: string; email: string }>(
-      `SELECT a.id, a.email
+    const session = await this.database.pool.query<{ account_id: string; session_id: string; email: string; reauthenticated_at: Date | null }>(
+      `SELECT a.id AS account_id, s.id AS session_id, a.email, s.reauthenticated_at
        FROM account_sessions s JOIN accounts a ON a.id = s.account_id
        WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
       [opaqueTokenHash(token)]
     );
     if (!session.rowCount) throw new UnauthorizedException("La sesión ha caducado. Inicia sesión otra vez.");
-    return session.rows[0];
+    const row = session.rows[0];
+    return { accountId: row.account_id, sessionId: row.session_id, email: row.email, reauthenticatedAt: row.reauthenticated_at };
+  }
+
+  async reauthenticateWithPassword(token: string | null, passwordInput: unknown): Promise<void> {
+    const session = await this.getSessionContext(token);
+    const password = typeof passwordInput === "string" && passwordInput.length <= 256 ? passwordInput : "";
+    const account = await this.database.pool.query<{ password_hash: string | null }>(
+      "SELECT password_hash FROM accounts WHERE id = $1", [session.accountId]
+    );
+    const hash = account.rows[0]?.password_hash ?? await this.dummyPasswordHash;
+    const matches = await argon2Verify({ password: password || "invalid-password", hash });
+    if (!account.rows[0]?.password_hash || !matches) throw new UnauthorizedException("No se ha podido reautenticar la cuenta.");
+    await this.database.pool.query(
+      "UPDATE account_sessions SET reauthenticated_at = now() WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()",
+      [session.sessionId]
+    );
+  }
+
+  async createExternalSession(accountId: string, googleSubject?: string): Promise<{ token: string; expiresAt: Date }> {
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const account = await client.query("SELECT id FROM accounts WHERE id = $1 AND verified_at IS NOT NULL FOR UPDATE", [accountId]);
+      if (!account.rowCount) throw new UnauthorizedException("No se ha podido iniciar sesión con ese método.");
+      if (googleSubject) {
+        const identity = await client.query(
+          "SELECT 1 FROM account_google_identities WHERE account_id = $1 AND subject = $2 FOR UPDATE",
+          [accountId, googleSubject]
+        );
+        if (!identity.rowCount) throw new UnauthorizedException("No se ha podido iniciar sesión con ese método.");
+      }
+      const session = await this.createSession(client, accountId);
+      await client.query("COMMIT");
+      return session;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async revokeSession(token: string | null): Promise<void> {
@@ -316,7 +361,7 @@ export class AuthService {
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + this.sessionDurationMs);
     await client.query(
-      "INSERT INTO account_sessions (account_id, token_hash, expires_at) VALUES ($1, $2, $3)",
+      "INSERT INTO account_sessions (account_id, token_hash, expires_at, reauthenticated_at) VALUES ($1, $2, $3, now())",
       [accountId, opaqueTokenHash(token), expiresAt]
     );
     return { token, expiresAt };

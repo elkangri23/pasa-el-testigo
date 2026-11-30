@@ -247,6 +247,82 @@ h1 {
   margin-top: 1rem;
 }
 
+.auth-alternatives,
+.account-method-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.auth-alternatives > *,
+.account-method-actions > * {
+  flex: 1 1 12rem;
+  justify-content: center;
+}
+
+.passkey-name {
+  flex: 1 1 100%;
+}
+
+.account-security {
+  display: grid;
+  gap: 0.85rem;
+  margin: 1.25rem 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid #d6ded8;
+}
+
+.account-security h2,
+.reauth-box h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.auth-method-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-method-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem;
+  border: 1px solid #d6ded8;
+  border-radius: 0.75rem;
+}
+
+.auth-method-list li > span:first-child {
+  flex: 1 1 9rem;
+  font-weight: 650;
+}
+
+.auth-method-list small {
+  color: #60736d;
+}
+
+.reauth-box {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #d6ded8;
+  border-radius: 0.85rem;
+  background: #f6f8f4;
+}
+
+.reauth-box .auth-form {
+  margin: 0;
+}
+
+.account-card {
+  max-width: 38rem;
+}
+
 .workspace-page {
   width: min(100% - 2rem, 54rem);
   margin: 0 auto;

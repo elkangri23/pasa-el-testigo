@@ -26,7 +26,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T20 · Publicar cambios importantes](tareas-h2.md#t20) | H2 | T10, T13 | Hecha | [PR #34](https://github.com/elkangri23/pasa-el-testigo/pull/34), merge `04bf53c`; [acta T20](../evidencia/t20/acta.md). |
 | [T21 · Archivar, recuperar y eliminar fichas](tareas-h2.md#t21) | H2 | T14, T20 | Hecha | [PR #36](https://github.com/elkangri23/pasa-el-testigo/pull/36), merge `151b1f4`; [acta T21](../evidencia/t21/acta.md). |
 | [T22 · Completar navegación y recordatorios](tareas-h2.md#t22) | H2 | T10, T19 | Hecha | [PR #38](https://github.com/elkangri23/pasa-el-testigo/pull/38), merge `f743928`; compilación, recorrido integrado y GitGuardian correctos; [acta T22](../evidencia/t22/acta.md). |
-| [T23 · Incorporar passkeys y Google](tareas-h3.md#t23) | H3 | T04 | Pendiente | — |
+| [T23 · Incorporar passkeys y Google](tareas-h3.md#t23) | H3 | T04 | En curso | Rama `feat/t23-passkeys-google-v2`; reautenticación reciente, passkeys y Google OIDC con identidad vinculada por `sub`. |
 | [T24 · Activar TOTP y códigos de recuperación](tareas-h3.md#t24) | H3 | T04 | Pendiente | — |
 | [T25 · Recuperar cuenta y cerrar sesiones](tareas-h3.md#t25) | H3 | T23, T24 | Pendiente | — |
 | [T26 · Exportar cuenta, ficha y relevo](tareas-h3.md#t26) | H3 | T14, T20 | Pendiente | — |
