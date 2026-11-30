@@ -113,4 +113,4 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Un lector puede repetir envío, verificación, confirmación y retirada siguiendo el guion de MVP.
 
-**Evidencia.** Acta de recorrido con versión, datos sintéticos y resultados.
+**Evidencia.** [Acta T12](../evidencia/t12/acta.md): recorrido completado el 30 de noviembre de 2026 en móvil (390 × 844) y escritorio con cuentas y buzones sintéticos. Se verificaron campos separados, envío individual, verificación, recepción, sustitución/versionado, revocación de sesiones y vencimiento; Lilo siguió disponible al titular. La prueba descubrió y corrigió la pérdida del token en la ruta de verificación de Next.js. No se adjuntan PNG: el navegador de pruebas bloqueó su escritura en las rutas permitidas; el acta deja pasos y resultados reproducibles. `pnpm build`, `pnpm auth:verify` y `git diff --check` pasan en la rama de T12.
