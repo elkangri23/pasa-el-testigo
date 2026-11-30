@@ -1,6 +1,8 @@
 # Acta T25 · Recuperación de cuenta y sesiones
 
-**Estado:** implementación verificada en `feat/t25-recuperar-sesion`; pendiente de PR, GitGuardian y merge.
+**Estado:** integrada en `main` mediante la [PR #45](https://github.com/elkangri23/pasa-el-testigo/pull/45). Commit funcional: `2e2580d`; merge: `78e3db9`.
+
+**Control del repositorio:** GitGuardian terminó con «No secrets detected» en el commit integrado. El primer escaneo de la PR señaló una contraseña sintética de prueba formada parcialmente con un prefijo literal; se cambió por generación íntegra mediante `randomBytes`, se repitió `pnpm auth:verify` y el escaneo final pasó. No se expuso ninguna credencial real.
 
 **ADR:** [ADR-017 · Recuperación de cuenta y sesiones](../../adr/017-recuperacion-y-sesiones.md).
 
