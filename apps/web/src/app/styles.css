@@ -548,6 +548,17 @@ h1 {
   margin: 0;
 }
 
+.shared-review {
+  border-top: 1px solid var(--line, #d7ddd9);
+  padding-top: 0.75rem;
+}
+
+.shared-review ul {
+  margin: 0.45rem 0 0;
+  padding-left: 1.2rem;
+  line-height: 1.5;
+}
+
 .invitation-link-label {
   display: grid;
   gap: 0.4rem;

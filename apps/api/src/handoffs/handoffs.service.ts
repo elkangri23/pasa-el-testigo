@@ -12,6 +12,7 @@ import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
 import {
   availablePetFields,
+  petFields,
   projectSnapshot,
   validateSelectedFields
 } from "./handoff-projection";
@@ -603,6 +604,197 @@ export class HandoffsService {
     return this.readPublication(account.id, id);
   }
 
+  async replaceRecipient(token: string | null, handoffId: string, invitationId: string, input: unknown) {
+    const account = await this.auth.getSession(token);
+    const replacement = normalizeRecipients([input])[0];
+    const client = await this.database.pool.connect();
+    let retryCurrentDelivery = false;
+    try {
+      await client.query("BEGIN");
+      const handoffResult = await client.query<{ status: string; ends_at: Date }>(
+        "SELECT status, ends_at FROM handoffs WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+        [handoffId, account.id]
+      );
+      const handoff = handoffResult.rows[0];
+      if (!handoff || handoff.status !== "published") throw new NotFoundException("No se ha encontrado esta publicación.");
+      const timeCheck = await client.query<{ active: boolean }>(
+        "SELECT $1::timestamptz > clock_timestamp() AS active",
+        [handoff.ends_at]
+      );
+      if (!timeCheck.rows[0]?.active) {
+        throw new ConflictException({ code: "HANDOFF_EXPIRED", message: "El relevo ya ha terminado y no admite cambios de destinatario." });
+      }
+
+      const invitationResult = await client.query<{
+        id: string; recipient_id: string; version: number; revoked_at: Date | null;
+        name_ciphertext: string; email_ciphertext: string; snapshot_ciphertext: string;
+      }>(
+        `SELECT i.id, i.recipient_id, i.version, i.revoked_at,
+                r.name_ciphertext, r.email_ciphertext, v.snapshot_ciphertext
+         FROM invitations i
+         JOIN handoff_recipients r ON r.id = i.recipient_id
+         JOIN invitation_versions v ON v.invitation_id = i.id AND v.version = i.version
+         WHERE i.id = $1 AND i.handoff_id = $2
+         FOR UPDATE OF i, r`,
+        [invitationId, handoffId]
+      );
+      const invitation = invitationResult.rows[0];
+      if (!invitation) throw new NotFoundException("No se ha encontrado esta invitación.");
+      if (invitation.revoked_at) {
+        throw new ConflictException({ code: "INVITATION_REVOKED", message: "La invitación ya está retirada." });
+      }
+
+      const currentEmail = this.encryption.decrypt(
+        invitation.email_ciphertext,
+        `handoffs:${handoffId}:recipients:${invitation.recipient_id}:email`
+      );
+      const currentName = this.encryption.decrypt(
+        invitation.name_ciphertext,
+        `handoffs:${handoffId}:recipients:${invitation.recipient_id}:name`
+      );
+      const otherRecipients = await client.query<{ id: string; email_ciphertext: string }>(
+        `SELECT r.id, r.email_ciphertext FROM handoff_recipients r
+         JOIN invitations i ON i.recipient_id = r.id
+         WHERE i.handoff_id = $1 AND i.id <> $2 AND i.revoked_at IS NULL
+         FOR UPDATE OF i, r`,
+        [handoffId, invitationId]
+      );
+      const emailAlreadyAssigned = otherRecipients.rows.some((recipient) =>
+        this.encryption.decrypt(
+          recipient.email_ciphertext,
+          `handoffs:${handoffId}:recipients:${recipient.id}:email`
+        ) === replacement.email
+      );
+      if (emailAlreadyAssigned) throw new BadRequestException("Ese correo ya pertenece a otro destinatario de este relevo.");
+
+      const nameCiphertext = this.encryption.encrypt(
+        replacement.name,
+        `handoffs:${handoffId}:recipients:${invitation.recipient_id}:name`
+      );
+      if (currentEmail === replacement.email) {
+        if (currentName !== replacement.name) {
+          await client.query(
+            "UPDATE handoff_recipients SET name_ciphertext = $1 WHERE id = $2",
+            [nameCiphertext, invitation.recipient_id]
+          );
+        }
+        await client.query(
+          `UPDATE invitation_outbox SET available_at = now()
+           WHERE invitation_id = $1 AND version = $2 AND status IN ('queued', 'failed') AND attempts < 5`,
+          [invitationId, invitation.version]
+        );
+        retryCurrentDelivery = true;
+      } else {
+        let snapshot: string;
+        try {
+          snapshot = this.encryption.decrypt(
+            invitation.snapshot_ciphertext,
+            `invitations:${invitationId}:versions:${invitation.version}:snapshot`
+          );
+        } catch {
+          throw new InternalServerErrorException("No se ha podido preparar la nueva versión de la invitación.");
+        }
+        const nextVersion = invitation.version + 1;
+        const newToken = randomBytes(32).toString("base64url");
+        const snapshotCiphertext = this.encryption.encrypt(
+          snapshot,
+          `invitations:${invitationId}:versions:${nextVersion}:snapshot`
+        );
+        await client.query(
+          `INSERT INTO invitation_versions (invitation_id, version, snapshot_ciphertext)
+           VALUES ($1, $2, $3)`,
+          [invitationId, nextVersion, snapshotCiphertext]
+        );
+        await client.query(
+          `UPDATE handoff_recipients SET name_ciphertext = $1, email_ciphertext = $2 WHERE id = $3`,
+          [nameCiphertext, this.encryption.encrypt(
+            replacement.email,
+            `handoffs:${handoffId}:recipients:${invitation.recipient_id}:email`
+          ), invitation.recipient_id]
+        );
+        await client.query(
+          `UPDATE invitations SET version = $1, token_hash = $2, token_ciphertext = $3,
+             failed_verification_attempts = 0
+           WHERE id = $4 AND revoked_at IS NULL`,
+          [nextVersion, createHash("sha256").update(newToken, "utf8").digest("hex"),
+            this.encryption.encrypt(newToken, `invitations:${invitationId}:token`), invitationId]
+        );
+        await client.query(
+          "UPDATE invitation_sessions SET revoked_at = clock_timestamp() WHERE invitation_id = $1 AND revoked_at IS NULL",
+          [invitationId]
+        );
+        await client.query(
+          "UPDATE invitation_challenges SET used_at = clock_timestamp() WHERE invitation_id = $1 AND used_at IS NULL",
+          [invitationId]
+        );
+        await client.query(
+          `INSERT INTO invitation_outbox (invitation_id, version)
+           VALUES ($1, $2) ON CONFLICT (invitation_id, version) DO NOTHING`,
+          [invitationId, nextVersion]
+        );
+        retryCurrentDelivery = true;
+      }
+      const stillActive = await client.query<{ active: boolean }>(
+        "SELECT ends_at > clock_timestamp() AS active FROM handoffs WHERE id = $1",
+        [handoffId]
+      );
+      if (!stillActive.rows[0]?.active) {
+        throw new ConflictException({ code: "HANDOFF_EXPIRED", message: "El relevo ya ha terminado y no admite cambios de destinatario." });
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido cambiar el destinatario.");
+    } finally {
+      client.release();
+    }
+
+    if (retryCurrentDelivery) await this.dispatchInvitation(invitationId);
+    return this.readPublication(account.id, handoffId);
+  }
+
+  async revokeInvitation(token: string | null, handoffId: string, invitationId: string): Promise<void> {
+    const account = await this.auth.getSession(token);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const handoff = await client.query(
+        "SELECT id FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'published' FOR UPDATE",
+        [handoffId, account.id]
+      );
+      if (!handoff.rowCount) throw new NotFoundException("No se ha encontrado esta publicación.");
+      const invitation = await client.query<{ revoked_at: Date | null }>(
+        "SELECT revoked_at FROM invitations WHERE id = $1 AND handoff_id = $2 FOR UPDATE",
+        [invitationId, handoffId]
+      );
+      if (!invitation.rowCount) throw new NotFoundException("No se ha encontrado esta invitación.");
+      if (!invitation.rows[0].revoked_at) {
+        await client.query("UPDATE invitations SET revoked_at = clock_timestamp() WHERE id = $1", [invitationId]);
+        await client.query(
+          "UPDATE invitation_sessions SET revoked_at = clock_timestamp() WHERE invitation_id = $1 AND revoked_at IS NULL",
+          [invitationId]
+        );
+        await client.query(
+          "UPDATE invitation_challenges SET used_at = clock_timestamp() WHERE invitation_id = $1 AND used_at IS NULL",
+          [invitationId]
+        );
+        await client.query(
+          `UPDATE invitation_outbox SET status = 'failed', error_code = 'INVITATION_REVOKED', processing_started_at = NULL
+           WHERE invitation_id = $1 AND status IN ('queued', 'failed')`,
+          [invitationId]
+        );
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido retirar la invitación.");
+    } finally {
+      client.release();
+    }
+  }
+
   private async dispatchInvitation(invitationId: string): Promise<void> {
     const client = await this.database.pool.connect();
     let job: { id: string; invitation_id: string } | undefined;
@@ -614,6 +806,8 @@ export class HandoffsService {
            WHERE invitation_id = $1 AND attempts < 5 AND (
              (status IN ('queued', 'failed') AND available_at <= now()) OR
              (status = 'sending' AND processing_started_at < now() - interval '2 minutes')
+           ) AND EXISTS (
+             SELECT 1 FROM invitations i WHERE i.id = invitation_outbox.invitation_id AND i.revoked_at IS NULL
            )
            ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1
          )
@@ -674,13 +868,18 @@ export class HandoffsService {
       invitation_id: string; token_ciphertext: string; recipient_id: string; name_ciphertext: string;
       email_ciphertext: string; handoff_id: string; status: string; attempts: number; sent_at: Date | null;
       version: number; received_at: Date | null;
+      snapshot_ciphertext: string; revoked_at: Date | null; ends_at: Date; access_status: "active" | "revoked" | "expired";
     }>(
       `SELECT i.id AS invitation_id, i.token_ciphertext, i.version, receipt.received_at,
-              r.id AS recipient_id,
+              i.revoked_at, h.ends_at,
+              CASE WHEN i.revoked_at IS NOT NULL THEN 'revoked'
+                   WHEN h.ends_at <= now() THEN 'expired' ELSE 'active' END AS access_status,
+              v.snapshot_ciphertext, r.id AS recipient_id,
               r.name_ciphertext, r.email_ciphertext, i.handoff_id, o.status, o.attempts, o.sent_at
        FROM invitations i
        JOIN handoffs h ON h.id = i.handoff_id AND h.owner_id = $2 AND h.status = 'published'
        JOIN handoff_recipients r ON r.id = i.recipient_id
+       JOIN invitation_versions v ON v.invitation_id = i.id AND v.version = i.version
        JOIN invitation_outbox o ON o.invitation_id = i.id AND o.version = i.version
        LEFT JOIN invitation_receipts receipt ON receipt.invitation_id = i.id AND receipt.version = i.version
        WHERE i.handoff_id = $1 ORDER BY r.position`,
@@ -691,13 +890,30 @@ export class HandoffsService {
       handoffId,
       published: true,
       invitations: result.rows.map((row) => {
-        const invitationToken = this.encryption.decrypt(row.token_ciphertext, `invitations:${row.invitation_id}:token`);
+        const invitationToken = row.access_status === "active"
+          ? this.encryption.decrypt(row.token_ciphertext, `invitations:${row.invitation_id}:token`)
+          : null;
+        let snapshot: { cards?: Array<{ payload?: Record<string, unknown>; selectedFields?: string[] }> };
+        try {
+          snapshot = JSON.parse(this.encryption.decrypt(
+            row.snapshot_ciphertext,
+            `invitations:${row.invitation_id}:versions:${row.version}:snapshot`
+          )) as typeof snapshot;
+        } catch {
+          throw new InternalServerErrorException("No se ha podido leer el resumen de la invitación.");
+        }
+        const labels = new Map(petFields.map((field) => [field.path, field.label]));
         return {
           id: row.invitation_id,
           recipientId: row.recipient_id,
           recipientName: this.encryption.decrypt(row.name_ciphertext, `handoffs:${handoffId}:recipients:${row.recipient_id}:name`),
           recipientEmail: this.encryption.decrypt(row.email_ciphertext, `handoffs:${handoffId}:recipients:${row.recipient_id}:email`),
-          url: this.invitationMailer.invitationUrl(invitationToken),
+          url: invitationToken ? this.invitationMailer.invitationUrl(invitationToken) : null,
+          access: { status: row.access_status },
+          shared: (snapshot.cards ?? []).map((card) => ({
+            cardName: typeof card.payload?.name === "string" ? card.payload.name : "Ficha compartida",
+            fields: (card.selectedFields ?? []).map((path) => labels.get(path) ?? path)
+          })),
           delivery: { status: row.status, attempts: row.attempts, sentAt: row.sent_at },
           receipt: {
             version: row.version,

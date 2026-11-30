@@ -5,6 +5,7 @@ import {
   Get,
   Header,
   Headers,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -46,6 +47,32 @@ export class HandoffsController {
   @Header("Cache-Control", "no-store")
   getPublication(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
     return this.handoffs.getPublication(readSessionCookie(cookieHeader), handoffId(id));
+  }
+
+  @Post(":id/invitations/:invitationId/replace")
+  @Header("Cache-Control", "no-store")
+  replaceRecipient(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Param("invitationId") invitationId: string,
+    @Body() body: { recipient: unknown }
+  ) {
+    return this.handoffs.replaceRecipient(
+      readSessionCookie(cookieHeader), handoffId(id), handoffId(invitationId), body?.recipient
+    );
+  }
+
+  @Post(":id/invitations/:invitationId/revoke")
+  @HttpCode(204)
+  @Header("Cache-Control", "no-store")
+  async revokeInvitation(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Param("invitationId") invitationId: string
+  ): Promise<void> {
+    await this.handoffs.revokeInvitation(
+      readSessionCookie(cookieHeader), handoffId(id), handoffId(invitationId)
+    );
   }
 
   @Get(":id/fields")

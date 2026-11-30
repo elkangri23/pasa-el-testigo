@@ -7,7 +7,7 @@ Diseño lógico propuesto a partir de §§3–6, 8–9 y 18. Los nombres de las 
 | Cuenta y credencial | Una cuenta puede tener varios métodos de acceso y sesiones revocables. Su estado condiciona todas las operaciones de titular. |
 | Ficha y asignación | Una ficha tiene un creador, un tipo y una revisión. Una asignación une cuenta y ficha con consulta o edición. Archivar afecta a la lista habitual. |
 | Relevo y ocurrencia | Un relevo pertenece al creador. Su regla de calendario y zona generan periodos concretos con inicio, fin y notas de la ocasión. Un relevo puntual tiene una ocurrencia. |
-| Invitación | Vincula una persona, su correo y el periodo autorizado. Propuesta para series: una invitación por destinatario y ocurrencia. Resolver la experiencia de envío de una serie en ADR-006 antes de T19. |
+| Invitación | Vincula una persona, su correo y el periodo autorizado. Corregir el correo crea una versión nueva bajo el mismo ID, rota el token y retira las sesiones previas; una revocación individual conserva la cronología pero niega consultas futuras. Propuesta para series: una invitación por destinatario y ocurrencia. Resolver la experiencia de envío de una serie en ADR-006 antes de T19. |
 | Selección por destinatario | Una fila por destinatario y ficha con las rutas de campo permitidas. Nunca hereda campos de otra invitación. |
 | Previsualización | Copia cifrada de la proyección seleccionada, asociada a destinatario, versión del borrador y revisiones de ficha. T08 la publica sin volver a leer la ficha viva. |
 | Versión compartida | Pertenece a una invitación. Guarda la selección publicada y los valores de ese momento. Cada bloque conserva referencia a la ficha de origen para poder eliminarlo también del historial. |
@@ -47,7 +47,8 @@ Ejemplo: a las 17:00 un mismo relevo está activo, A ha recibido la versión 2 y
 ## Límites y concurrencia
 
 - Intervalo propuesto cerrado al inicio y abierto al fin. Si coinciden fin y confirmación, la transacción vuelve a comprobar la hora del servidor y deniega la confirmación vencida.
-- Al sustituir, retirar la invitación antigua, invalidar sesiones, crear invitación y encolar aviso en la misma operación lógica. Un fallo de transporte posterior se reintenta sobre la nueva invitación.
+- Al sustituir, rotar el token, actualizar la identidad cifrada, crear la versión y encolar aviso en la misma transacción; revocar sesiones y desafíos anteriores antes del commit. El nuevo destinatario verifica el buzón de forma independiente. Un fallo de transporte posterior se reintenta sobre la versión vigente. Al retirar, guardar la fecha de revocación y cortar sesiones/desafíos en la transacción; el estado de envío no puede reclamar invitaciones retiradas.
+- Comparar el fin del relevo con el reloj de base de datos en cada lectura/confirmación/descarga y dentro de la operación de sustitución. Los procesos programados pueden limpiar datos vencidos, pero no conceden ni deniegan por sí mismos el acceso.
 - La publicación compara la revisión previsualizada con la actual. Si cambió la selección, volver a previsualizar. Si se confirma una versión desplazada, devolver conflicto y mostrar el cambio.
 - El borrado primero corta acceso a ficha y fotos. La eliminación física pendiente se reintenta hasta completar también versiones históricas y archivos derivados. Mantener trazabilidad del trabajo mediante identificadores operativos mínimos.
 - Evaluar autorización a la hora de servir cada recurso. Las tareas programadas limpian datos vencidos y envían avisos. La disponibilidad del programador no decide si una sesión puede leer.

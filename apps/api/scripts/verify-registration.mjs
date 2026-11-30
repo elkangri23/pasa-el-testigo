@@ -525,7 +525,7 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   assert.equal((await verifyInvitationCode(secondToken, browserOneChallenge.challengeId, browserOneCode)).status, 400);
 
   const firstViewResponse = await invitationRequest("/invitation/view", "GET", browserOneCookie);
-  assert.equal(firstViewResponse.status, 200);
+  assert.equal(firstViewResponse.status, 200, await firstViewResponse.clone().text());
   const firstView = await firstViewResponse.json();
   assert.equal(firstView.version, 1);
   assert.equal(firstView.moment, "before_start");
@@ -622,6 +622,91 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   }
   await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE id = $1", [secondResend.challengeId]);
   assert.equal((await requestInvitationChallenge(secondToken)).status, 429);
+
+  const replacementEmail = "corregida-" + randomUUID() + "@example.invalid";
+  syntheticEmails.push(replacementEmail);
+  await pool.query(
+    "UPDATE invitation_sessions SET last_seen_at = clock_timestamp(), expires_at = clock_timestamp() + interval '7 days' WHERE token_hash = $1 AND revoked_at IS NULL",
+    [createHash("sha256").update(browserTwoToken, "utf8").digest("hex")]
+  );
+  assert.equal((await invitationRequest("/invitation/view", "GET", browserTwoCookie)).status, 200);
+  const replaceResponse = await invitationRequest(
+    `/handoffs/${encodeURIComponent(handoffId)}/invitations/${encodeURIComponent(first.id)}/replace`,
+    "POST", ownerCookie, { recipient: { name: "Ana Corregida", email: replacementEmail } }
+  );
+  assert.ok([200, 201].includes(replaceResponse.status));
+  const replacedPublication = await replaceResponse.json();
+  const replacedFirst = replacedPublication.invitations.find((invite) => invite.id === first.id);
+  assert.equal(replacedFirst.recipientEmail, replacementEmail);
+  assert.equal(replacedFirst.recipientName, "Ana Corregida");
+  assert.equal(replacedFirst.receipt.version, 2);
+  assert.equal(replacedFirst.receipt.status, "pending");
+  assert.equal(replacedFirst.access.status, "active");
+  assert.ok(replacedFirst.url);
+  assert.notEqual(replacedFirst.url, first.url);
+  assert.deepEqual(replacedFirst.shared, first.shared);
+  const duplicateRecipientEmail = await invitationRequest(
+    `/handoffs/${encodeURIComponent(handoffId)}/invitations/${encodeURIComponent(first.id)}/replace`,
+    "POST", ownerCookie, { recipient: { name: "Ana Corregida", email: replacementEmail } }
+  );
+  assert.equal(duplicateRecipientEmail.status, 201);
+  assert.equal((await duplicateRecipientEmail.json()).invitations.find((invite) => invite.id === first.id).receipt.version, 2);
+  const emailAlreadyUsed = await invitationRequest(
+    `/handoffs/${encodeURIComponent(handoffId)}/invitations/${encodeURIComponent(first.id)}/replace`,
+    "POST", ownerCookie, { recipient: { name: "Luis Ejemplo", email: emails[1] } }
+  );
+  assert.equal(emailAlreadyUsed.status, 400);
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM invitation_receipts WHERE invitation_id = $1 AND version = 1", [first.id])).rows[0].count, 1);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserOneCookie } })).status, 401);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserTwoCookie } })).status, 401);
+  assert.equal((await invitationRequest("/invitation/view", "GET", browserTwoCookie)).status, 401);
+
+  const replacementToken = replacedFirst.url.split("/").at(-1);
+  const replacementMail = await getLatestMessage(replacementEmail, "Tienes una invitación de cuidado");
+  assert.ok(replacementMail.Text.includes(replacedFirst.url));
+  assert.equal(replacementMail.Text.includes("Lilo"), false);
+  const challengesBeforeOldLink = await pool.query("SELECT count(*)::int AS count FROM invitation_challenges WHERE invitation_id = $1", [first.id]);
+  assert.equal((await requestInvitationChallenge(firstToken)).status, 202);
+  const challengesAfterOldLink = await pool.query("SELECT count(*)::int AS count FROM invitation_challenges WHERE invitation_id = $1", [first.id]);
+  assert.equal(challengesAfterOldLink.rows[0].count, challengesBeforeOldLink.rows[0].count);
+
+  const replacementChallengeResponse = await requestInvitationChallenge(replacementToken);
+  assert.equal(replacementChallengeResponse.status, 202);
+  const replacementChallenge = await replacementChallengeResponse.json();
+  const replacementCode = await getLatestCode(replacementEmail, "Código para verificar una invitación");
+  const replacementVerification = await verifyInvitationCode(replacementToken, replacementChallenge.challengeId, replacementCode);
+  assert.equal(replacementVerification.status, 204);
+  const replacementCookie = replacementVerification.headers.get("set-cookie")?.split(";")[0];
+  const replacementViewResponse = await invitationRequest("/invitation/view", "GET", replacementCookie);
+  assert.equal(replacementViewResponse.status, 200);
+  const replacementView = await replacementViewResponse.json();
+  assert.equal(replacementView.version, 2);
+  assert.equal(replacementView.receipt.status, "pending");
+  assert.equal(replacementView.cards[0].payload.name, "Lilo actualizada");
+  assert.equal((await invitationRequest("/invitation/view", "GET", secondCookie)).status, 200);
+
+  const revokeResponse = await invitationRequest(
+    `/handoffs/${encodeURIComponent(handoffId)}/invitations/${encodeURIComponent(second.id)}/revoke`,
+    "POST", ownerCookie
+  );
+  assert.equal(revokeResponse.status, 204);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: secondCookie } })).status, 401);
+  assert.equal((await invitationRequest("/invitation/view", "GET", secondCookie)).status, 401);
+  assert.equal((await invitationRequest("/invitation/view", "GET", replacementCookie)).status, 200);
+  const revokedPublicationResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(handoffId)}/publication`, { headers: { Cookie: ownerCookie } });
+  assert.equal(revokedPublicationResponse.status, 200);
+  const revokedPublication = await revokedPublicationResponse.json();
+  assert.deepEqual(revokedPublication.invitations.map((invite) => invite.access.status), ["active", "revoked"]);
+  assert.equal(revokedPublication.invitations[1].url, null);
+
+  await pool.query("UPDATE handoffs SET ends_at = clock_timestamp() - interval '1 second' WHERE id = $1", [handoffId]);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: replacementCookie } })).status, 401);
+  assert.equal((await invitationRequest("/invitation/view", "GET", replacementCookie)).status, 401);
+  const expiredPublicationResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(handoffId)}/publication`, { headers: { Cookie: ownerCookie } });
+  assert.equal(expiredPublicationResponse.status, 200);
+  const expiredPublication = await expiredPublicationResponse.json();
+  assert.deepEqual(expiredPublication.invitations.map((invite) => invite.access.status), ["expired", "revoked"]);
+  assert.equal(expiredPublication.invitations[0].url, null);
 }
 
 try {
@@ -723,7 +808,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, encrypted publication, recipient verification, filtered views, protected field timing, idempotent per-version receipts, and independent recipient status verified.\n"
+    "Registration, encrypted publication, recipient verification, filtered views, protected field timing, per-version receipts, recipient replacement/revocation, and clock-based expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");
