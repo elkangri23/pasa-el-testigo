@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { AuthService } from "../auth/auth.service";
 import { FieldEncryption } from "../crypto/field-encryption";
@@ -483,17 +483,18 @@ export class CardsService {
 
   constructor(private readonly database: DatabaseService, private readonly auth: AuthService, private readonly photos: PhotoStorageService) {}
 
-  async list(token: string | null) {
+  async list(token: string | null, includeArchived = false) {
     const account = await this.requireAccount(token);
     const result = await this.database.pool.query<{
-      id: string; category: CardCategory; subtype: string; payload_ciphertext: string; revision: number; updated_at: Date; owner_id: string; permission: string | null;
+      id: string; category: CardCategory; subtype: string; payload_ciphertext: string; revision: number; updated_at: Date; owner_id: string; permission: string | null; archived_at: Date | null;
     }>(
-      `SELECT c.id, c.category, c.subtype, c.payload_ciphertext, c.revision, c.updated_at, c.owner_id, cc.permission
+      `SELECT c.id, c.category, c.subtype, c.payload_ciphertext, c.revision, c.updated_at, c.owner_id, cc.permission, c.archived_at
        FROM cards c
        LEFT JOIN card_collaborators cc ON cc.card_id = c.id AND cc.account_id = $1
-       WHERE c.archived_at IS NULL AND (c.owner_id = $1 OR cc.account_id = $1)
+       WHERE (c.archived_at IS NULL AND (c.owner_id = $1 OR cc.account_id = $1))
+          OR ($2 AND c.owner_id = $1 AND c.archived_at IS NOT NULL)
        ORDER BY c.updated_at DESC, c.id`,
-      [account.id]
+      [account.id, includeArchived]
     );
     return result.rows.map((row) => ({
       id: row.id,
@@ -502,8 +503,143 @@ export class CardsService {
       name: fromCiphertext(this.encryption, row.id, row.payload_ciphertext, row.subtype).name,
       revision: row.revision,
       updatedAt: row.updated_at,
-      permission: row.owner_id === account.id ? "owner" : row.permission
+      permission: row.owner_id === account.id ? "owner" : row.permission,
+      archivedAt: row.archived_at
     }));
+  }
+
+  async archive(token: string | null, id: string) {
+    const account = await this.requireAccount(token);
+    const result = await this.database.pool.query(
+      `UPDATE cards SET archived_at = clock_timestamp(), updated_at = clock_timestamp()
+       WHERE id = $1 AND owner_id = $2 AND archived_at IS NULL RETURNING id`, [id, account.id]
+    );
+    if (!result.rowCount) {
+      const existing = await this.database.pool.query("SELECT 1 FROM cards WHERE id = $1 AND owner_id = $2 AND archived_at IS NOT NULL", [id, account.id]);
+      if (!existing.rowCount) throw new NotFoundException("No se ha encontrado esta ficha.");
+    }
+    return { id, archived: true };
+  }
+
+  async restore(token: string | null, id: string) {
+    const account = await this.requireAccount(token);
+    const result = await this.database.pool.query(
+      `UPDATE cards SET archived_at = NULL, updated_at = clock_timestamp()
+       WHERE id = $1 AND owner_id = $2 AND archived_at IS NOT NULL RETURNING id`, [id, account.id]
+    );
+    if (!result.rowCount) {
+      const existing = await this.database.pool.query("SELECT 1 FROM cards WHERE id = $1 AND owner_id = $2 AND archived_at IS NULL", [id, account.id]);
+      if (!existing.rowCount) throw new NotFoundException("No se ha encontrado esta ficha.");
+    }
+    return { id, archived: false };
+  }
+
+  async deletionImpact(token: string | null, id: string) {
+    const account = await this.requireAccount(token);
+    const card = await this.database.pool.query<{ revision: number }>("SELECT revision FROM cards WHERE id = $1 AND owner_id = $2", [id, account.id]);
+    if (!card.rowCount) throw new NotFoundException("No se ha encontrado esta ficha.");
+    const impact = await this.measureDeletionImpact(id);
+    const data = { id, revision: card.rows[0].revision, ...impact };
+    return { ...data, impactToken: this.encryption.keyedDigest(JSON.stringify(data), "card-deletion-impact") };
+  }
+
+  async delete(token: string | null, id: string, input: { revision?: unknown; impactToken?: unknown }) {
+    const account = await this.requireAccount(token);
+    if (!Number.isSafeInteger(input.revision) || typeof input.impactToken !== "string") {
+      throw new BadRequestException("Revisa primero el impacto antes de eliminar la ficha.");
+    }
+    const client = await this.database.pool.connect();
+    let photoIds: string[] = [];
+    try {
+      await client.query("BEGIN");
+      const locked = await client.query<{ revision: number; subtype: string; payload_ciphertext: string }>(
+        "SELECT revision, subtype, payload_ciphertext FROM cards WHERE id = $1 AND owner_id = $2 FOR UPDATE", [id, account.id]
+      );
+      if (!locked.rowCount) throw new NotFoundException("No se ha encontrado esta ficha.");
+      if (locked.rows[0].revision !== input.revision) {
+        throw new ConflictException({ code: "CARD_DELETE_PREVIEW_STALE", message: "La ficha cambió. Revisa de nuevo el impacto antes de eliminarla." });
+      }
+      const impact = await this.measureDeletionImpact(id, client);
+      const impactData = { id, revision: locked.rows[0].revision, ...impact };
+      const expectedToken = this.encryption.keyedDigest(JSON.stringify(impactData), "card-deletion-impact");
+      if (expectedToken !== input.impactToken) {
+        throw new ConflictException({ code: "CARD_DELETE_PREVIEW_STALE", message: "Los relevos afectados cambiaron. Revisa de nuevo el impacto antes de eliminarla." });
+      }
+
+      const linked = await client.query<{ id: string; subtype: string; payload_ciphertext: string }>(
+        "SELECT id, subtype, payload_ciphertext FROM cards WHERE owner_id = $1 AND subtype = 'home' AND id <> $2 FOR UPDATE", [account.id, id]
+      );
+      for (const home of linked.rows) {
+        const payload = JSON.parse(this.encryption.decrypt(home.payload_ciphertext, `cards:${home.id}:payload`)) as Record<string, unknown>;
+        if (Array.isArray(payload.linkedCards) && payload.linkedCards.includes(id)) {
+          payload.linkedCards = payload.linkedCards.filter((linkedId) => linkedId !== id);
+          await client.query("UPDATE cards SET payload_ciphertext = $1, revision = revision + 1, updated_at = clock_timestamp() WHERE id = $2",
+            [this.encryption.encrypt(JSON.stringify(payload), `cards:${home.id}:payload`), home.id]);
+        }
+      }
+
+      const invitations = await client.query<{ id: string; version: number; revoked_at: Date | null }>(
+        `SELECT i.id, i.version, i.revoked_at
+         FROM handoff_cards hc JOIN invitations i ON i.handoff_id = hc.handoff_id
+         WHERE hc.card_id = $1 ORDER BY i.id FOR UPDATE OF i`, [id]
+      );
+      await client.query("DELETE FROM handoff_previews p USING handoff_cards hc WHERE p.handoff_id = hc.handoff_id AND hc.card_id = $1", [id]);
+      await client.query(
+        `UPDATE handoffs SET revision = revision + 1, updated_at = clock_timestamp()
+         WHERE status = 'draft' AND id IN (SELECT handoff_id FROM handoff_cards WHERE card_id = $1)`, [id]
+      );
+      for (const invitation of invitations.rows) {
+        const versions = await client.query<{ version: number; snapshot_ciphertext: string }>(
+          "SELECT version, snapshot_ciphertext FROM invitation_versions WHERE invitation_id = $1 ORDER BY version FOR UPDATE", [invitation.id]
+        );
+        let currentHasCards = false;
+        for (const version of versions.rows) {
+          const context = `invitations:${invitation.id}:versions:${version.version}:snapshot`;
+          const snapshot = JSON.parse(this.encryption.decrypt(version.snapshot_ciphertext, context)) as { cards?: Array<Record<string, unknown>> };
+          const cards = Array.isArray(snapshot.cards) ? snapshot.cards.filter((item) => item.id !== id) : [];
+          if (version.version === invitation.version) currentHasCards = cards.length > 0;
+          if (cards.length === 0) {
+            await client.query("DELETE FROM invitation_versions WHERE invitation_id = $1 AND version = $2", [invitation.id, version.version]);
+          } else {
+            await client.query("UPDATE invitation_versions SET snapshot_ciphertext = $1 WHERE invitation_id = $2 AND version = $3",
+              [this.encryption.encrypt(JSON.stringify({ ...snapshot, cards }), context), invitation.id, version.version]);
+          }
+        }
+        await client.query("DELETE FROM invitation_version_changes WHERE invitation_id = $1", [invitation.id]);
+        if (!currentHasCards && !invitation.revoked_at) {
+          await client.query("UPDATE invitations SET revoked_at = clock_timestamp() WHERE id = $1", [invitation.id]);
+          await client.query("UPDATE invitation_sessions SET revoked_at = clock_timestamp() WHERE invitation_id = $1 AND revoked_at IS NULL", [invitation.id]);
+          await client.query("UPDATE invitation_challenges SET used_at = clock_timestamp() WHERE invitation_id = $1 AND used_at IS NULL", [invitation.id]);
+          await client.query("DELETE FROM invitation_versions WHERE invitation_id = $1", [invitation.id]);
+        }
+      }
+      const photos = await client.query<{ id: string }>("SELECT id FROM photos WHERE card_id = $1", [id]);
+      photoIds = photos.rows.map((photo) => photo.id);
+      await client.query("DELETE FROM cards WHERE id = $1 AND owner_id = $2", [id, account.id]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido eliminar la ficha.");
+    } finally {
+      client.release();
+    }
+    await this.photos.removeStoredFiles(photoIds);
+    return { id, deleted: true, removedPhotos: photoIds.length };
+  }
+
+  private async measureDeletionImpact(id: string, client: import("pg").Pool | import("pg").PoolClient = this.database.pool): Promise<{ handoffs: number; activeInvitations: number; hasPhoto: boolean }> {
+    const result = await client.query<{ handoffs: number; activeInvitations: number; hasPhoto: boolean }>(
+      `SELECT count(DISTINCT h.id)::int AS handoffs,
+         count(DISTINCT i.id) FILTER (WHERE i.revoked_at IS NULL AND h.status = 'published' AND h.ends_at > clock_timestamp()
+           AND EXISTS (SELECT 1 FROM handoff_recipient_selections s JOIN handoff_recipients r ON r.id = s.recipient_id
+             WHERE r.handoff_id = h.id AND s.recipient_id = i.recipient_id AND s.card_id = $1))::int AS "activeInvitations",
+         EXISTS (SELECT 1 FROM card_photos cp WHERE cp.card_id = $1) AS "hasPhoto"
+       FROM handoff_cards hc JOIN handoffs h ON h.id = hc.handoff_id
+       LEFT JOIN invitations i ON i.handoff_id = h.id
+       WHERE hc.card_id = $1`, [id]
+    );
+    return result.rows[0];
   }
 
   async get(token: string | null, id: string) {

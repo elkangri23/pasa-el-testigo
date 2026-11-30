@@ -800,6 +800,124 @@ async function verifyPersonNonApplicable(cookie, olderCardId) {
   assert.equal(missing.payload.profile.functioning.hearing.meaning, "");
 }
 
+async function verifyCardArchiveAndDeletion(cookie) {
+  async function createDog(name) {
+    const response = await fetch(apiBase + "/cards", {
+      method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ subtype: "dog", payload: { name, feeding: [], walks: [], veterinarians: {} } })
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    return response.json();
+  }
+  const erased = await createDog("Ficha que se eliminará");
+  const retained = await createDog("Ficha que debe continuar disponible");
+  const photoBytes = await sharp({ create: { width: 8, height: 6, channels: 3, background: { r: 40, g: 120, b: 90 } } }).png().toBuffer();
+  const photoForm = new FormData();
+  photoForm.append("photo", new Blob([photoBytes], { type: "image/png" }), "synthetic.png");
+  const photoResponse = await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}/photo`, { method: "POST", headers: { Cookie: cookie }, body: photoForm });
+  assert.equal(photoResponse.status, 201, await photoResponse.clone().text());
+  const photo = await photoResponse.json();
+  photoIdsForCleanup.add(photo.id);
+  const encryptedPhotoPath = resolve(photoDirectory, photo.id + ".enc");
+  await readFile(encryptedPhotoPath);
+
+  const recipientEmail = "borrado-" + randomUUID() + "@example.invalid";
+  syntheticEmails.push(recipientEmail);
+  const draftResponse = await fetch(apiBase + "/handoffs", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      cardIds: [erased.id, retained.id], startLocal: "2026-12-05T10:00", endLocal: "2026-12-06T10:00", timeZone: "Europe/Madrid",
+      note: "Relevo sintético para comprobar el borrado", recipients: [{ name: "Persona de prueba", email: recipientEmail }]
+    })
+  });
+  assert.equal(draftResponse.status, 201, await draftResponse.clone().text());
+  const draft = await draftResponse.json();
+  const saveSelections = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/selections`, {
+    method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: draft.revision, selections: [{ recipientId: draft.recipients[0].id, cards: [erased, retained].map((card) => ({ cardId: card.id, fields: ["name"] })) }] })
+  });
+  assert.equal(saveSelections.status, 200, await saveSelections.clone().text());
+  const selected = await saveSelections.json();
+  const preview = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/preview`, {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: selected.revision, recipientId: draft.recipients[0].id })
+  });
+  assert.equal(preview.status, 201, await preview.clone().text());
+  const publish = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/publish`, {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, "Idempotency-Key": randomUUID() },
+    body: JSON.stringify({ revision: selected.revision })
+  });
+  assert.equal(publish.status, 201, await publish.clone().text());
+  const invitation = (await publish.json()).invitations[0];
+  const token = invitation.url.split("/").at(-1);
+  const challengeResponse = await requestInvitationChallenge(token);
+  assert.equal(challengeResponse.status, 202);
+  const challenge = await challengeResponse.json();
+  const code = await getLatestCode(recipientEmail, "Código para verificar una invitación");
+  const verified = await verifyInvitationCode(token, challenge.challengeId, code);
+  assert.equal(verified.status, 204);
+  const recipientCookie = verified.headers.get("set-cookie")?.split(";")[0];
+  assert.match(recipientCookie ?? "", /^pasa_invitacion=/);
+  const firstView = await invitationRequest("/invitation/view", "GET", recipientCookie);
+  assert.equal(firstView.status, 200);
+  assert.equal((await firstView.json()).cards.length, 2);
+
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}/archive`, { method: "POST", headers: { Cookie: cookie } })).status, 201);
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, { headers: { Cookie: cookie } })).status, 404);
+  const archivedList = await fetch(apiBase + "/cards?includeArchived=true", { headers: { Cookie: cookie } });
+  assert.equal(archivedList.status, 200);
+  assert.ok((await archivedList.json()).some((card) => card.id === erased.id && card.archivedAt));
+  assert.equal((await invitationRequest("/invitation/view", "GET", recipientCookie)).status, 200);
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}/restore`, { method: "POST", headers: { Cookie: cookie } })).status, 201);
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, { headers: { Cookie: cookie } })).status, 200);
+
+  const impactResponse = await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}/deletion-impact`, { headers: { Cookie: cookie } });
+  assert.equal(impactResponse.status, 200, await impactResponse.clone().text());
+  const impact = await impactResponse.json();
+  assert.equal(impact.handoffs, 1);
+  assert.equal(impact.activeInvitations, 1);
+  assert.equal(impact.hasPhoto, true);
+  const changed = await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, { headers: { Cookie: cookie } }).then((response) => response.json());
+  const revisionUpdate = await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: changed.revision, payload: { ...changed.payload, name: "Ficha corregida antes de borrar" } })
+  });
+  assert.equal(revisionUpdate.status, 200);
+  const staleDelete = await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, {
+    method: "DELETE", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: impact.revision, impactToken: impact.impactToken })
+  });
+  assert.equal(staleDelete.status, 409);
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, { headers: { Cookie: cookie } })).status, 200);
+
+  const freshImpact = await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}/deletion-impact`, { headers: { Cookie: cookie } }).then((response) => response.json());
+  const deletion = await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, {
+    method: "DELETE", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: freshImpact.revision, impactToken: freshImpact.impactToken })
+  });
+  assert.equal(deletion.status, 200, await deletion.clone().text());
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, { headers: { Cookie: cookie } })).status, 404);
+  const afterFirstDeletion = await invitationRequest("/invitation/view", "GET", recipientCookie);
+  assert.equal(afterFirstDeletion.status, 200, await afterFirstDeletion.clone().text());
+  const preservedView = await afterFirstDeletion.json();
+  assert.equal(preservedView.cards.length, 1);
+  assert.equal(preservedView.cards[0].id, retained.id);
+  assert.equal(preservedView.cards[0].payload.name, "Ficha que debe continuar disponible");
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM photos WHERE id = $1", [photo.id])).rows[0].count, 0);
+  await assert.rejects(readFile(encryptedPhotoPath), { code: "ENOENT" });
+
+  const retainedImpact = await fetch(apiBase + `/cards/${encodeURIComponent(retained.id)}/deletion-impact`, { headers: { Cookie: cookie } }).then((response) => response.json());
+  assert.equal(retainedImpact.handoffs, 1);
+  const finalDeletion = await fetch(apiBase + `/cards/${encodeURIComponent(retained.id)}`, {
+    method: "DELETE", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: retainedImpact.revision, impactToken: retainedImpact.impactToken })
+  });
+  assert.equal(finalDeletion.status, 200, await finalDeletion.clone().text());
+  assert.equal((await invitationRequest("/invitation/view", "GET", recipientCookie)).status, 401);
+  const deletedInvitationRows = await pool.query("SELECT count(*)::int AS count FROM invitation_versions WHERE invitation_id = $1", [invitation.id]);
+  assert.equal(deletedInvitationRows.rows[0].count, 0);
+}
+
 async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
   const inviteEmails = ["ana-" + randomUUID() + "@example.invalid", "luis-" + randomUUID() + "@example.invalid"];
   syntheticEmails.push(...inviteEmails);
@@ -1553,6 +1671,7 @@ try {
   await verifyHandoffs(initialCookie, cardFixture.cardId, cardFixture.otherCookie, cardFixture.photoId);
   await verifyPersonHandoff(initialCookie, personFixture.olderCardId);
   await verifyPersonNonApplicable(initialCookie, personFixture.olderCardId);
+  await verifyCardArchiveAndDeletion(initialCookie);
 
   const storedAccount = await pool.query(
     "SELECT password_hash FROM accounts WHERE email = $1",
@@ -1622,7 +1741,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, collaboration, reusable cards, independent recurring occurrences, future-change propagation, vehicle and object loans, encrypted previews, important change publication, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
+    "Registration, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");

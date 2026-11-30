@@ -296,6 +296,63 @@ h1 {
   font-size: 1.75rem;
 }
 
+.card-entry {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.card-management,
+.card-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.card-management {
+  padding-left: 1rem;
+}
+
+.card-management button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.archived-card .card-link {
+  background: #f2f1ec;
+}
+
+.delete-impact {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid #d59b80;
+  border-radius: 0.75rem;
+  background: #fff8f3;
+}
+
+.delete-impact h3,
+.delete-impact p,
+.delete-impact ul {
+  margin: 0;
+}
+
+.delete-impact ul {
+  padding-left: 1.25rem;
+}
+
+.danger-button {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid #8b2518;
+  border-radius: 0.45rem;
+  background: #8b2518;
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
 .workspace-content > .primary-action {
   justify-self: start;
 }

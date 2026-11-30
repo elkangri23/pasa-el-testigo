@@ -189,9 +189,9 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Quién y cuándo.** Creador con relevo compuesto.
 
-**Recorrido.** Archiva y recupera una ficha. Para eliminar, revisa cuántos relevos afecta y confirma.
+**Recorrido.** Archiva y recupera una ficha; los relevos ya preparados y publicados se mantienen. Para eliminar definitivamente, revisa el número de relevos, destinatarios con acceso vigente y si se retirará una foto; confirma con esa vista de impacto actual.
 
-**Variantes.** Cancelar conserva todo. El borrado retira también fotos y versiones históricas. Otras fichas autorizadas siguen accesibles.
+**Variantes.** Cancelar conserva todo. Si el impacto cambia desde la revisión, se recalcula y no se elimina. El borrado retira vistas previas, fotos y versiones históricas que contenían la ficha. Si una invitación incluye otras fichas, conserva esas fichas; si no queda ninguna, revoca invitación y sesiones.
 
 **Resultado observable.** Si era la única ficha, termina el acceso.
 

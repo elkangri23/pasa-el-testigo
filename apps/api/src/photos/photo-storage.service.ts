@@ -167,6 +167,10 @@ export class PhotoStorageService {
     return { metadata, bytes: await this.readStored(metadata) };
   }
 
+  async removeStoredFiles(photoIds: string[]): Promise<void> {
+    await Promise.all(photoIds.map((photoId) => rm(this.filePath(photoId), { force: true }).catch(() => {})));
+  }
+
   private async readStored(metadata: PhotoMetadata): Promise<Buffer> {
     try {
       const encrypted = await readFile(this.filePath(metadata.id));
