@@ -34,6 +34,8 @@ export class InvitationsService {
   ) {}
 
   async requestChallenge(tokenInput: unknown): Promise<{ challengeId: string; message: string }> {
+    const cooldownSeconds = positiveInteger("ABUSE_INVITATION_COOLDOWN_SECONDS", 60, 1, 3600);
+    const dailyLimit = positiveInteger("ABUSE_INVITATION_EMAIL_DAILY_LIMIT", 5, 1, 100);
     const challengeId = randomUUID();
     if (typeof tokenInput !== "string" || !invitationTokenPattern.test(tokenInput)) {
       return { challengeId, message: genericChallengeMessage };
@@ -66,9 +68,9 @@ export class InvitationsService {
         "SELECT sent_at FROM invitation_challenges WHERE invitation_id = $1 FOR UPDATE",
         [invitation.id]
       );
-      if (previous.rowCount && Date.now() - previous.rows[0].sent_at.getTime() < 60_000) {
+      if (previous.rowCount && Date.now() - previous.rows[0].sent_at.getTime() < cooldownSeconds * 1000) {
         await client.query("ROLLBACK");
-        throw new HttpException("Espera un minuto antes de solicitar otro código.", 429);
+        throw new HttpException(`Espera ${cooldownSeconds} segundos antes de solicitar otro código.`, 429);
       }
       const failed = await client.query<{ failed_verification_attempts: number }>(
         "SELECT failed_verification_attempts FROM invitations WHERE id = $1",
@@ -99,9 +101,9 @@ export class InvitationsService {
              ELSE invitation_challenge_email_limits.send_count + 1 END,
            updated_at = now()
          WHERE invitation_challenge_email_limits.window_started_at <= now() - interval '24 hours'
-            OR invitation_challenge_email_limits.send_count < 5
+            OR invitation_challenge_email_limits.send_count < $2
          RETURNING email_digest`,
-        [emailDigest]
+        [emailDigest, dailyLimit]
       );
       if (!emailLimit.rowCount) {
         await client.query("ROLLBACK");
@@ -175,7 +177,7 @@ export class InvitationsService {
         "SELECT failed_verification_attempts FROM invitations WHERE id = $1",
         [invitation.id]
       );
-      if (!challenge || !challenge.active || challenge.attempts >= 5 || invitationAttempts.rows[0].failed_verification_attempts >= 10) {
+      if (!challenge || !challenge.active || challenge.attempts >= positiveInteger("ABUSE_INVITATION_CHALLENGE_ATTEMPTS", 5, 1, 20) || invitationAttempts.rows[0].failed_verification_attempts >= positiveInteger("ABUSE_INVITATION_FAILURES_LIMIT", 10, 1, 50)) {
         throw new BadRequestException(invalidChallengeMessage);
       }
 
@@ -450,4 +452,156 @@ export class InvitationsService {
       [tokenDigest(token)]
     );
   }
+
+  async reportInvitationAbuse(token: string | null, input: { category?: unknown; details?: unknown }) {
+    const categories = new Set(["no-solicitada", "contenido-inadecuado", "suplantacion", "otro"]);
+    if (typeof input?.category !== "string" || !categories.has(input.category)) {
+      throw new BadRequestException("Selecciona un motivo válido para la denuncia.");
+    }
+    const details = typeof input.details === "string" ? input.details.trim() : "";
+    if (details.length > 1000) throw new BadRequestException("La explicación no puede superar los 1000 caracteres.");
+    const session = await this.getSession(token);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const invitation = await this.getAbuseContext(client, session.invitationId, token);
+      await this.enforceAbuseLimit(client, "abuse_report", invitation.email, positiveInteger("ABUSE_REPORTS_PER_EMAIL_DAILY", 3, 1, 100));
+      const reportId = randomUUID();
+      await client.query(
+        `INSERT INTO abuse_reports (id, invitation_id, category, details_ciphertext)
+         VALUES ($1, $2, $3, $4) ON CONFLICT (invitation_id) DO NOTHING`,
+        [reportId, invitation.id, input.category, details ? this.encryption.encrypt(details, `abuse_reports:${reportId}:details`) : null]
+      );
+      await this.revokeReportedInvitation(client, invitation.id);
+      await client.query("COMMIT");
+      return { message: "Hemos recibido la denuncia y retirado esta invitación." };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido tramitar la denuncia.");
+    } finally {
+      client.release();
+    }
+  }
+
+  async blockInvitationSender(token: string | null) {
+    const session = await this.getSession(token);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const invitation = await this.getAbuseContext(client, session.invitationId, token, false);
+      await this.enforceAbuseLimit(client, "sender_block", invitation.email, positiveInteger("ABUSE_BLOCKS_PER_EMAIL_DAILY", 5, 1, 100));
+      await this.lockRecipientContact(client, invitation.owner_id, invitation.email);
+      const currentInvitation = await this.getAbuseContext(client, session.invitationId, token);
+      const keyId = this.encryption.activeKeyId;
+      const emailDigest = this.encryption.keyedDigest(currentInvitation.email.trim().toLowerCase(), "recipient-sender-block", keyId);
+      await client.query(
+        `INSERT INTO recipient_sender_blocks (owner_account_id, recipient_email_digest, key_id, expires_at)
+         VALUES ($1, $2, $3, clock_timestamp() + interval '90 days')
+         ON CONFLICT (owner_account_id, recipient_email_digest) DO UPDATE
+         SET key_id = EXCLUDED.key_id, created_at = clock_timestamp(), expires_at = clock_timestamp() + interval '90 days'`,
+        [currentInvitation.owner_id, emailDigest, keyId]
+      );
+      const activeInvitations = await client.query<{
+        id: string; handoff_id: string; recipient_id: string; email_ciphertext: string;
+      }>(
+        `SELECT i.id, i.handoff_id, i.recipient_id, r.email_ciphertext
+         FROM invitations i JOIN handoffs h ON h.id = i.handoff_id
+         JOIN handoff_recipients r ON r.id = i.recipient_id
+         WHERE h.owner_id = $1 AND i.revoked_at IS NULL
+           AND h.status = 'published' AND h.ends_at > clock_timestamp()
+        `, [currentInvitation.owner_id]
+      );
+      for (const activeInvitation of activeInvitations.rows) {
+        const activeEmail = this.encryption.decrypt(
+          activeInvitation.email_ciphertext,
+          `handoffs:${activeInvitation.handoff_id}:recipients:${activeInvitation.recipient_id}:email`
+        );
+        if (activeEmail.trim().toLowerCase() === currentInvitation.email.trim().toLowerCase()) {
+          await this.revokeReportedInvitation(client, activeInvitation.id);
+        }
+      }
+      await client.query("COMMIT");
+      return { message: "Hemos bloqueado futuras invitaciones de este remitente durante 90 días y retirado esta invitación." };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido bloquear al remitente.");
+    } finally {
+      client.release();
+    }
+  }
+
+  private async getAbuseContext(client: import("pg").PoolClient, invitationId: string, token: string | null, forUpdate = true) {
+    if (!token) throw new UnauthorizedException("Verifica el correo para continuar.");
+    const result = await client.query<{
+      id: string; handoff_id: string; recipient_id: string; owner_id: string; email_ciphertext: string;
+    }>(
+      `SELECT i.id, i.handoff_id, i.recipient_id, h.owner_id, r.email_ciphertext
+       FROM invitation_sessions s JOIN invitations i ON i.id = s.invitation_id
+       JOIN handoffs h ON h.id = i.handoff_id JOIN handoff_recipients r ON r.id = i.recipient_id
+       WHERE s.token_hash = $1 AND s.invitation_id = $2 AND s.revoked_at IS NULL
+         AND s.expires_at > clock_timestamp() AND s.last_seen_at > clock_timestamp() - interval '7 days'
+         AND i.revoked_at IS NULL AND h.status = 'published' AND h.ends_at > clock_timestamp()
+       ${forUpdate ? "FOR UPDATE OF s, i, h" : ""}`,
+      [tokenDigest(token), invitationId]
+    );
+    const row = result.rows[0];
+    if (!row) throw new UnauthorizedException("Esta invitación ya no está disponible.");
+    return {
+      ...row,
+      email: this.encryption.decrypt(row.email_ciphertext, `handoffs:${row.handoff_id}:recipients:${row.recipient_id}:email`)
+    };
+  }
+
+  private async enforceAbuseLimit(client: import("pg").PoolClient, operation: "abuse_report" | "sender_block", email: string, limit: number) {
+    const subject = this.encryption.keyedDigest(email.trim().toLowerCase(), `abuse-rate:${operation}`);
+    const result = await client.query(
+      `INSERT INTO abuse_rate_limits (operation, subject_digest, window_date, request_count)
+       VALUES ($1, $2, (clock_timestamp() AT TIME ZONE 'UTC')::date, 1)
+       ON CONFLICT (operation, subject_digest, window_date) DO UPDATE
+       SET request_count = abuse_rate_limits.request_count + 1, updated_at = clock_timestamp()
+       WHERE abuse_rate_limits.request_count < $3
+       RETURNING request_count`,
+      [operation, subject, limit]
+    );
+    if (!result.rowCount) {
+      const retry = await client.query<{ seconds: number }>(
+        `SELECT GREATEST(1, CEIL(EXTRACT(EPOCH FROM (
+           date_trunc('day', clock_timestamp() AT TIME ZONE 'UTC') + interval '1 day'
+           - (clock_timestamp() AT TIME ZONE 'UTC')
+         )))::int) AS seconds`
+      );
+      throw new HttpException({
+        message: "Has alcanzado el límite temporal. Inténtalo más tarde.",
+        retryAfterSeconds: retry.rows[0]?.seconds ?? 86400
+      }, 429);
+    }
+  }
+
+  private async lockRecipientContact(client: import("pg").PoolClient, ownerId: string, email: string) {
+    const lockKey = createHash("sha256").update(`${ownerId}:${email.trim().toLowerCase()}`, "utf8").digest("hex");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [lockKey]);
+  }
+
+  private async revokeReportedInvitation(client: import("pg").PoolClient, invitationId: string) {
+    await client.query("UPDATE invitations SET revoked_at = COALESCE(revoked_at, clock_timestamp()) WHERE id = $1", [invitationId]);
+    await client.query("UPDATE invitation_sessions SET revoked_at = clock_timestamp() WHERE invitation_id = $1 AND revoked_at IS NULL", [invitationId]);
+    await client.query("UPDATE invitation_challenges SET used_at = clock_timestamp() WHERE invitation_id = $1 AND used_at IS NULL", [invitationId]);
+    await client.query(
+      `UPDATE invitation_outbox SET status = 'failed', error_code = 'INVITATION_REVOKED', processing_started_at = NULL
+       WHERE invitation_id = $1 AND status IN ('queued', 'failed')`, [invitationId]
+    );
+    await client.query("UPDATE invitation_reminders SET enabled = false, updated_at = clock_timestamp() WHERE invitation_id = $1 AND sent_at IS NULL", [invitationId]);
+  }
+}
+
+function positiveInteger(name: string, fallback: number, minimum: number, maximum: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+    throw new Error(`${name} must be an integer between ${minimum} and ${maximum}.`);
+  }
+  return parsed;
 }

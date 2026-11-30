@@ -25,6 +25,10 @@ export class FieldEncryption {
     return this.keyring.activeKeyId;
   }
 
+  keyIds(): string[] {
+    return Object.keys(this.keyring.keys);
+  }
+
   static fromEnvironment(environment: NodeJS.ProcessEnv = process.env): FieldEncryption {
     const activeKeyId = environment.APP_ACTIVE_ENCRYPTION_KEY_ID;
     const keysJson = environment.APP_ENCRYPTION_KEYS_JSON;

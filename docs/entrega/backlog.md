@@ -31,7 +31,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T25 · Recuperar cuenta y cerrar sesiones](tareas-h3.md#t25) | H3 | T23, T24 | Hecha | [PR #45](https://github.com/elkangri23/pasa-el-testigo/pull/45), merge `78e3db9`; GitGuardian correcto; [acta T25](../evidencia/t25/acta.md). |
 | [T26 · Exportar cuenta, ficha y relevo](tareas-h3.md#t26) | H3 | T14, T20 | Hecha | [PR #47](https://github.com/elkangri23/pasa-el-testigo/pull/47), merge `c1f5cc9`; GitGuardian correcto; [acta T26](../evidencia/t26/acta.md). |
 | [T27 · Cerrar cuenta y aplicar retención](tareas-h3.md#t27) | H3 | T11, T21, T25, T26 | Hecha | [PR #49](https://github.com/elkangri23/pasa-el-testigo/pull/49), merge `2b80db9`; GitGuardian correcto. [Acta T27](../evidencia/t27/acta.md). |
-| [T28 · Denunciar, bloquear y limitar abuso](tareas-h3.md#t28) | H3 | T09, T11 | Pendiente | — |
+| [T28 · Denunciar, bloquear y limitar abuso](tareas-h3.md#t28) | H3 | T09, T11 | En revisión | Rama `feat/t28-abuso-denuncias`; ADR-020, límites configurables, denuncia cifrada, bloqueo de 90 días con revocación y pruebas de publicación, `429` y retención correctas. Pendiente PR, GitGuardian e integración. [Acta T28](../evidencia/t28/acta.md). |
 | [T29 · Redactar landing, ayuda y controles de cookies](tareas-h3.md#t29) | H3 | T12, T22 | Pendiente | — |
 | [T30 · Preparar operación y despliegue](tareas-h4.md#t30) | H4 | T03, T14, T27, T28 | Pendiente | — |
 | [T31 · Auditar producto, privacidad, seguridad y accesibilidad](tareas-h4.md#t31) | H4 | T12, T15, T16, T17, T18, T19, T20, T21, T22, T25, T26, T27, T28, T29, T30 | Pendiente | — |

@@ -155,6 +155,8 @@ export function RecipientInvitation() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [reportCategory, setReportCategory] = useState("no-solicitada");
+  const [reportDetails, setReportDetails] = useState("");
 
   const loadView = useCallback(async () => {
     const response = await fetch(`${apiBase}/invitation/view`, {
@@ -243,6 +245,26 @@ export function RecipientInvitation() {
     }
   }
 
+  async function submitAbuseAction(path: "report" | "block", body?: Record<string, string>) {
+    if (busy) return;
+    if (path === "block" && !window.confirm("Se retirará esta invitación y se bloquearán durante 90 días las futuras invitaciones de este remitente a tu correo verificado. ¿Continuar?")) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(`${apiBase}/invitation/abuse/${path}`, {
+        method: "POST", credentials: "include", cache: "no-store", referrerPolicy: "no-referrer",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {})
+      });
+      const result = await response.json().catch(() => ({})) as { message?: string; retryAfterSeconds?: number };
+      if (response.status === 401) { window.location.replace("/invitacion"); return; }
+      if (response.status === 429) throw new Error(result.message ?? "Has alcanzado el límite temporal. Inténtalo más tarde.");
+      if (!response.ok) throw new Error(result.message ?? "No se ha podido tramitar la solicitud.");
+      setMessage(result.message ?? "Solicitud recibida.");
+      window.setTimeout(() => window.location.replace("/invitacion"), 1200);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se ha podido tramitar la solicitud.");
+    } finally { setBusy(false); }
+  }
+
   if (loading) return <main className="workspace-page"><p className="field-help" role="status">Cargando la invitación…</p></main>;
   if (!view) return <main className="workspace-page"><p className="form-error" role="alert">{error || "No se ha podido abrir la invitación."}</p><Link className="secondary-action" href="/invitacion">Volver a verificar</Link></main>;
 
@@ -306,6 +328,21 @@ export function RecipientInvitation() {
             <label className="reminder-control"><input type="checkbox" checked={view.reminder.enabled} disabled={busy} onChange={(event) => void setReminder(event.target.checked)} /> Enviarme un recordatorio por correo</label>
             {view.reminder.enabled ? <button className="text-action" disabled={busy} onClick={() => void setReminder(false)} type="button">Dejar de recibir recordatorios</button> : null}</>}
       </section> : null}
+      <section className="editor-section" aria-labelledby="safety-title">
+        <h2 id="safety-title">Seguridad y ayuda</h2>
+        <p className="field-help">Si no esperabas esta invitación o te preocupa su contenido, puedes denunciarla y retirarla. También puedes bloquear durante 90 días futuras invitaciones de este remitente a tu correo verificado.</p>
+        <label htmlFor="report-category">Motivo de la denuncia</label>
+        <select id="report-category" value={reportCategory} disabled={busy} onChange={(event) => setReportCategory(event.target.value)}>
+          <option value="no-solicitada">No esperaba esta invitación</option>
+          <option value="contenido-inadecuado">Contenido inadecuado</option>
+          <option value="suplantacion">Suplantación</option>
+          <option value="otro">Otro motivo</option>
+        </select>
+        <label htmlFor="report-details">Explicación opcional (máximo 1000 caracteres)</label>
+        <textarea id="report-details" maxLength={1000} value={reportDetails} disabled={busy} onChange={(event) => setReportDetails(event.target.value)} />
+        <button className="secondary-action" disabled={busy} onClick={() => void submitAbuseAction("report", { category: reportCategory, details: reportDetails })} type="button">Denunciar y retirar esta invitación</button>
+        <button className="text-action" disabled={busy} onClick={() => void submitAbuseAction("block")} type="button">Bloquear futuras invitaciones de este remitente</button>
+      </section>
       <button className="secondary-action" disabled={busy} onClick={() => void closeSession()} type="button">Cerrar esta sesión</button>
     </main>
   );
