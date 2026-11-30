@@ -13,6 +13,10 @@
     "build": "pnpm --filter @relevame/contracts build && pnpm --filter @relevame/web build && pnpm --filter @relevame/api build",
     "build:contracts": "pnpm --filter @relevame/contracts build",
     "db:migrate": "pnpm --filter @relevame/api migrate",
+    "keys:generate": "node scripts/generate-local-encryption-key.mjs",
+    "keys:add": "node scripts/add-local-encryption-key.mjs",
+    "crypto:verify": "pnpm --filter @relevame/contracts build && pnpm --filter @relevame/api build && node apps/api/scripts/verify-encryption.mjs",
+    "crypto:rotate": "pnpm --filter @relevame/contracts build && pnpm --filter @relevame/api build && node apps/api/scripts/rotate-sensitive-values.mjs",
     "start:web": "pnpm --filter @relevame/web start",
     "start:api": "pnpm --filter @relevame/api start"
   }

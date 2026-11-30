@@ -1,0 +1,134 @@
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+
+interface EncryptedEnvelope {
+  version: 1;
+  algorithm: "A256GCM";
+  keyId: string;
+  nonce: string;
+  tag: string;
+  ciphertext: string;
+}
+
+export interface EncryptionKeyring {
+  activeKeyId: string;
+  keys: Record<string, Buffer>;
+}
+
+export class FieldEncryption {
+  constructor(private readonly keyring: EncryptionKeyring) {
+    if (!keyring.keys[keyring.activeKeyId]) {
+      throw new Error("The active encryption key is not available.");
+    }
+  }
+
+  static fromEnvironment(environment: NodeJS.ProcessEnv = process.env): FieldEncryption {
+    const activeKeyId = environment.APP_ACTIVE_ENCRYPTION_KEY_ID;
+    const keysJson = environment.APP_ENCRYPTION_KEYS_JSON;
+
+    if (!activeKeyId || !keysJson) {
+      throw new Error("Application encryption keys are not configured.");
+    }
+
+    let encodedKeys: Record<string, string>;
+
+    try {
+      encodedKeys = JSON.parse(keysJson) as Record<string, string>;
+    } catch {
+      throw new Error("The application encryption key set is invalid.");
+    }
+
+    const keys = Object.fromEntries(
+      Object.entries(encodedKeys).map(([keyId, encodedKey]) => {
+        const key = Buffer.from(encodedKey, "base64");
+
+        if (key.length !== 32 || key.toString("base64") !== encodedKey) {
+          throw new Error("An application encryption key must be 32 bytes encoded as Base64.");
+        }
+
+        return [keyId, key];
+      })
+    );
+
+    return new FieldEncryption({ activeKeyId, keys });
+  }
+
+  encrypt(plaintext: string, context: string): string {
+    const nonce = randomBytes(12);
+    const key = this.keyring.keys[this.keyring.activeKeyId];
+    const cipher = createCipheriv("aes-256-gcm", key, nonce);
+    cipher.setAAD(Buffer.from(context, "utf8"));
+    const ciphertext = Buffer.concat([
+      cipher.update(plaintext, "utf8"),
+      cipher.final()
+    ]);
+    const envelope: EncryptedEnvelope = {
+      version: 1,
+      algorithm: "A256GCM",
+      keyId: this.keyring.activeKeyId,
+      nonce: nonce.toString("base64url"),
+      tag: cipher.getAuthTag().toString("base64url"),
+      ciphertext: ciphertext.toString("base64url")
+    };
+
+    return Buffer.from(JSON.stringify(envelope), "utf8").toString("base64url");
+  }
+
+  decrypt(encryptedValue: string, context: string): string {
+    const envelope = this.parseEnvelope(encryptedValue);
+    const key = this.keyring.keys[envelope.keyId];
+
+    if (!key) {
+      throw new Error("The encryption key for this value is unavailable.");
+    }
+
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      key,
+      Buffer.from(envelope.nonce, "base64url")
+    );
+    decipher.setAAD(Buffer.from(context, "utf8"));
+    decipher.setAuthTag(Buffer.from(envelope.tag, "base64url"));
+
+    return Buffer.concat([
+      decipher.update(Buffer.from(envelope.ciphertext, "base64url")),
+      decipher.final()
+    ]).toString("utf8");
+  }
+
+  rotate(encryptedValue: string, context: string): string {
+    const envelope = this.parseEnvelope(encryptedValue);
+
+    if (envelope.keyId === this.keyring.activeKeyId) {
+      return encryptedValue;
+    }
+
+    return this.encrypt(this.decrypt(encryptedValue, context), context);
+  }
+
+  keyId(encryptedValue: string): string {
+    return this.parseEnvelope(encryptedValue).keyId;
+  }
+
+  private parseEnvelope(encryptedValue: string): EncryptedEnvelope {
+    try {
+      const envelope = JSON.parse(
+        Buffer.from(encryptedValue, "base64url").toString("utf8")
+      ) as EncryptedEnvelope;
+
+      if (
+        envelope.version !== 1 ||
+        envelope.algorithm !== "A256GCM" ||
+        typeof envelope.keyId !== "string" ||
+        typeof envelope.nonce !== "string" ||
+        typeof envelope.tag !== "string" ||
+        typeof envelope.ciphertext !== "string"
+      ) {
+        throw new Error("invalid");
+      }
+
+      return envelope;
+    } catch {
+      throw new Error("The encrypted value has an unsupported format.");
+    }
+  }
+}

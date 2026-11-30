@@ -13,7 +13,7 @@
 | Dockerfile/Compose de ejemplo | Repositorio | Sí | Configuración de desarrollo y credenciales ficticias |
 | Dockerfile/YAML/Compose de producción | Ubicación privada de despliegue, fuera del repositorio | No | Referencias a archivos privados o secretos del entorno, nunca valores en el archivo versionado |
 
-La lista de exclusión está en [`.gitignore`](../../.gitignore). El Compose de ejemplo usa la plantilla local `.env`. Las plantillas muestran el formato de variables y ayudan a construir un despliegue autoalojado. Sus contraseñas, claves, tokens, IDs de cliente y dominios son deliberadamente inválidos.
+La lista de exclusión está en [`.gitignore`](../../.gitignore). El Compose de ejemplo usa la plantilla local `.env`. Las plantillas muestran el formato de variables y ayudan a construir un despliegue autoalojado. Sus contraseñas, claves, tokens, IDs de cliente y dominios son deliberadamente inválidos. `pnpm keys:generate` crea la primera clave local directamente en `.env`; `pnpm keys:add` añade otra sin activarla ni imprimirla. No se debe sustituir el marcador de la plantilla por una clave real.
 
 ## Reglas para desarrollo y pruebas
 

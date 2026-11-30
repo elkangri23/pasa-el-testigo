@@ -6,6 +6,8 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "migrate": "node scripts/migrate.mjs",
+    "crypto:verify": "node scripts/verify-encryption.mjs",
+    "crypto:rotate": "node scripts/rotate-sensitive-values.mjs",
     "start": "node dist/main.js"
   },
   "dependencies": {
