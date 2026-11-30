@@ -2,6 +2,8 @@
 
 **Precondición.** Existe una invitación individual vigente. El enlace identifica la invitación. El código temporal acredita el buzón asociado. El destinatario consulta por navegador sin registro ni instalación. [v1.2 §§5–7 y 18](../../Pasa_el_Testigo_Especificacion.md)
 
+`POST /invitations/challenge` acepta el token del enlace y devuelve el mismo mensaje genérico si es válido o desconocido; nunca acepta un correo indicado por el cliente. Si está vigente, remite un código de 8 cifras al buzón cifrado asignado. Caduca en 10 minutos; permite 5 intentos por desafío, 10 fallidos acumulados por invitación, espera 60 segundos entre envíos y 5 envíos por buzón en 24 horas. Reenviar invalida el desafío anterior. `POST /invitations/verify` consume el código una vez y emite una cookie `HttpOnly` de sesión de invitación, distinta a la cuenta del titular. Cada solicitud posterior renueva la expiración hasta 7 días desde la última actividad. `DELETE /invitation/session` revoca la sesión en el servidor.
+
 | Momento | Comportamiento del servicio | Qué ve la persona |
 |---|---|---|
 | Antes de verificar | Ofrecer código únicamente al buzón asignado. Controlar reenvíos e intentos por propósito. | Pantalla breve de verificación y recuperación si caducó el código. |

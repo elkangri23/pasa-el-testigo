@@ -14,6 +14,15 @@ export class InvitationMailer {
     });
   }
 
+  async sendVerificationCode(email: string, code: string): Promise<void> {
+    await this.transport.sendMail({
+      from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>",
+      to: email,
+      subject: "Código para verificar una invitación de cuidado",
+      text: `Tu código temporal es ${code}. Caduca en 10 minutos. Si no has iniciado esta verificación, puedes ignorar este correo.`
+    });
+  }
+
   invitationUrl(token: string): string {
     const configured = process.env.PUBLIC_APP_URL ?? process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000";
     const base = new URL(configured);

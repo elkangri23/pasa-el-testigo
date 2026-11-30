@@ -30,27 +30,29 @@ async function requestCode(email) {
   return body.challengeId;
 }
 
-async function getLatestCode(email) {
-  const message = await getLatestMessage(email);
+async function getLatestCode(email, subject = "") {
+  const message = await getLatestMessage(email, subject);
   const code = /\b(\d{8})\b/.exec(message.Text ?? "")?.[1];
   if (!code) throw new Error("The local mailbox message did not contain a verification code.");
   return code;
 }
 
-async function getLatestMessage(email) {
+async function getLatestMessage(email, subject = "") {
   const deadline = Date.now() + 10000;
   while (Date.now() < deadline) {
     const response = await fetch(mailpitBase + "/messages?start=0&limit=50");
     assert.equal(response.status, 200);
     const mailbox = await response.json();
-    const matching = mailbox.messages.find((message) =>
+    const matching = mailbox.messages.filter((message) =>
       message.To?.some((recipient) => recipient.Address?.toLowerCase() === email)
     );
-    if (matching) {
+    for (const candidate of matching) {
+      const matching = candidate;
       messages.add(matching.ID);
       const messageResponse = await fetch(mailpitBase + "/message/" + encodeURIComponent(matching.ID));
       assert.equal(messageResponse.status, 200);
-      return await messageResponse.json();
+      const message = await messageResponse.json();
+      if (!subject || message.Subject?.includes(subject)) return message;
     }
     await new Promise((resolveWait) => setTimeout(resolveWait, 100));
   }
@@ -75,6 +77,22 @@ async function sessionRequest(path, method, cookie) {
   return fetch(apiBase + path, {
     method,
     headers: cookie ? { Cookie: cookie } : undefined
+  });
+}
+
+async function requestInvitationChallenge(token, email) {
+  return fetch(apiBase + "/invitations/challenge", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, ...(email ? { email } : {}) })
+  });
+}
+
+async function verifyInvitationCode(token, challengeId, code) {
+  return fetch(apiBase + "/invitations/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, challengeId, code })
   });
 }
 
@@ -418,6 +436,8 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.equal(retriedPublication.invitations[0].delivery.status, "sent");
   assert.ok((await getLatestMessage(inviteEmails[0])).Text.includes(publication.invitations[0].url));
 
+  await verifyInvitationAccess(publication.invitations, inviteEmails);
+
   for (const method of ["PATCH", "PUT", "POST"]) {
     const preflight = await fetch(apiBase + "/handoffs", {
       method: "OPTIONS",
@@ -432,6 +452,113 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
     assert.match(preflight.headers.get("access-control-allow-methods") ?? "", new RegExp(`\\b${method}\\b`));
     if (method === "POST") assert.match(preflight.headers.get("access-control-allow-headers") ?? "", /idempotency-key/i);
   }
+}
+
+async function verifyInvitationAccess(invitations, emails) {
+  const [first, second] = invitations;
+  const firstToken = first.url.split("/").at(-1);
+  const secondToken = second.url.split("/").at(-1);
+  const generic = "Si el enlace es válido, enviaremos un código al buzón asociado. Revisa también la carpeta de correo no deseado.";
+  const invalidLink = await requestInvitationChallenge(randomBytes(32).toString("base64url"));
+  assert.equal(invalidLink.status, 202);
+  assert.equal((await invalidLink.json()).message, generic);
+
+  const challengeResponse = await requestInvitationChallenge(firstToken, emails[1]);
+  assert.equal(challengeResponse.status, 202);
+  const challenge = await challengeResponse.json();
+  assert.equal(challenge.message, generic);
+  const firstCode = await getLatestCode(emails[0], "Código para verificar una invitación");
+  const firstMail = await getLatestMessage(emails[0], "Código para verificar una invitación");
+  assert.ok(firstMail.To.some((recipient) => recipient.Address?.toLowerCase() === emails[0]));
+  assert.equal(firstMail.To.some((recipient) => recipient.Address?.toLowerCase() === emails[1]), false);
+  assert.ok(firstMail.Text.includes(firstCode));
+  assert.equal(firstMail.Text.includes("Lilo"), false);
+  assert.equal(firstMail.Text.includes("Nota privada"), false);
+  const storedChallenge = await pool.query("SELECT code_digest FROM invitation_challenges WHERE id = $1", [challenge.challengeId]);
+  assert.equal(storedChallenge.rowCount, 1);
+  assert.notEqual(storedChallenge.rows[0].code_digest.trim(), firstCode);
+  assert.equal((await requestInvitationChallenge(firstToken)).status, 429);
+  await pool.query("UPDATE invitation_challenges SET expires_at = now() - interval '1 second' WHERE id = $1", [challenge.challengeId]);
+  assert.equal((await verifyInvitationCode(firstToken, challenge.challengeId, firstCode)).status, 400);
+
+  await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE id = $1", [challenge.challengeId]);
+  const resendResponse = await requestInvitationChallenge(firstToken);
+  assert.equal(resendResponse.status, 202);
+  const resend = await resendResponse.json();
+  assert.notEqual(resend.challengeId, challenge.challengeId);
+  const resendCode = await getLatestCode(emails[0], "Código para verificar una invitación");
+  assert.equal((await verifyInvitationCode(firstToken, challenge.challengeId, firstCode)).status, 400);
+  const wrongCode = resendCode === "00000000" ? "00000001" : "00000000";
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    assert.equal((await verifyInvitationCode(firstToken, resend.challengeId, wrongCode)).status, 400);
+  }
+  assert.equal((await verifyInvitationCode(firstToken, resend.challengeId, resendCode)).status, 400);
+
+  await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE id = $1", [resend.challengeId]);
+  const browserOneChallengeResponse = await requestInvitationChallenge(firstToken);
+  assert.equal(browserOneChallengeResponse.status, 202);
+  const browserOneChallenge = await browserOneChallengeResponse.json();
+  const browserOneCode = await getLatestCode(emails[0], "Código para verificar una invitación");
+  const browserOneVerification = await verifyInvitationCode(firstToken, browserOneChallenge.challengeId, browserOneCode);
+  assert.equal(browserOneVerification.status, 204);
+  assert.equal((await verifyInvitationCode(firstToken, browserOneChallenge.challengeId, browserOneCode)).status, 400);
+  const browserOneCookie = browserOneVerification.headers.get("set-cookie")?.split(";")[0];
+  assert.match(browserOneCookie ?? "", /^pasa_invitacion=/);
+  assert.match(browserOneVerification.headers.get("set-cookie") ?? "", /HttpOnly/i);
+  assert.match(browserOneVerification.headers.get("set-cookie") ?? "", /SameSite=Lax/i);
+  const browserOneToken = decodeURIComponent(browserOneCookie.slice("pasa_invitacion=".length));
+  const browserOneSession = await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserOneCookie } });
+  assert.equal(browserOneSession.status, 200);
+  assert.equal((await browserOneSession.json()).invitationId, first.id);
+  assert.equal((await fetch(apiBase + "/invitation/session")).status, 401);
+  assert.equal((await verifyInvitationCode(secondToken, browserOneChallenge.challengeId, browserOneCode)).status, 400);
+
+  await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE id = $1", [browserOneChallenge.challengeId]);
+  const browserTwoChallengeResponse = await requestInvitationChallenge(firstToken);
+  assert.equal(browserTwoChallengeResponse.status, 202);
+  const browserTwoChallenge = await browserTwoChallengeResponse.json();
+  const browserTwoCode = await getLatestCode(emails[0], "Código para verificar una invitación");
+  const browserTwoVerification = await verifyInvitationCode(firstToken, browserTwoChallenge.challengeId, browserTwoCode);
+  assert.equal(browserTwoVerification.status, 204);
+  const browserTwoCookie = browserTwoVerification.headers.get("set-cookie")?.split(";")[0];
+  const browserTwoToken = decodeURIComponent(browserTwoCookie.slice("pasa_invitacion=".length));
+  assert.notEqual(browserTwoToken, browserOneToken);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserOneCookie } })).status, 200);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserTwoCookie } })).status, 200);
+
+  assert.equal((await fetch(apiBase + "/invitation/session", { method: "DELETE", headers: { Cookie: browserOneCookie } })).status, 204);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserOneCookie } })).status, 401);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserTwoCookie } })).status, 200);
+  await pool.query(
+    "UPDATE invitation_sessions SET last_seen_at = now() - interval '7 days 1 second', expires_at = now() + interval '1 day' WHERE token_hash = $1",
+    [createHash("sha256").update(browserTwoToken, "utf8").digest("hex")]
+  );
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserTwoCookie } })).status, 401);
+
+  await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE invitation_id = $1", [first.id]);
+  assert.equal((await requestInvitationChallenge(firstToken)).status, 202);
+  await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE invitation_id = $1", [first.id]);
+  assert.equal((await requestInvitationChallenge(firstToken)).status, 429);
+
+  const secondChallengeResponse = await requestInvitationChallenge(secondToken);
+  assert.equal(secondChallengeResponse.status, 202);
+  const secondChallenge = await secondChallengeResponse.json();
+  const secondCode = await getLatestCode(emails[1], "Código para verificar una invitación");
+  const wrongSecondCode = secondCode === "00000000" ? "00000001" : "00000000";
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    assert.equal((await verifyInvitationCode(secondToken, secondChallenge.challengeId, wrongSecondCode)).status, 400);
+  }
+  await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE id = $1", [secondChallenge.challengeId]);
+  const secondResendResponse = await requestInvitationChallenge(secondToken);
+  assert.equal(secondResendResponse.status, 202);
+  const secondResend = await secondResendResponse.json();
+  const secondResendCode = await getLatestCode(emails[1], "Código para verificar una invitación");
+  assert.notEqual(secondResendCode, "");
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    assert.equal((await verifyInvitationCode(secondToken, secondResend.challengeId, wrongSecondCode)).status, 400);
+  }
+  await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE id = $1", [secondResend.challengeId]);
+  assert.equal((await requestInvitationChallenge(secondToken)).status, 429);
 }
 
 try {
@@ -533,10 +660,10 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, cards, drafts, previews and publication verified: individual opaque links, encrypted versions, generic email, idempotent retries, time-gated fields, calendar validation and recipient isolation.\n"
+    "Registration, encrypted cards, handoff publication, recipient email verification, one-time codes, isolated sessions, throttling, and invitation boundaries verified.\n"
   );
 } catch (error) {
-  process.stderr.write("Registration verification failed. Check the API, database and local mailbox.\n");
+  process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");
   if (process.env.VERIFY_DEBUG === "1") process.stderr.write(String(error?.stack ?? error) + "\n");
   process.exitCode = 1;
 } finally {

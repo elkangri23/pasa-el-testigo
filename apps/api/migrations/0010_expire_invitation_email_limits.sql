@@ -1,0 +1,2 @@
+CREATE INDEX invitation_challenge_email_limits_window_idx
+  ON invitation_challenge_email_limits (window_started_at);
