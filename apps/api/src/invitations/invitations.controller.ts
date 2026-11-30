@@ -71,6 +71,20 @@ export class InvitationsController {
     return this.invitations.setReminderPreference(readInvitationSessionCookie(cookieHeader), body?.enabled);
   }
 
+  @Post("invitation/abuse/report")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Header("Cache-Control", "no-store")
+  reportAbuse(@Headers("cookie") cookieHeader: string | undefined, @Body() body: { category?: unknown; details?: unknown }) {
+    return this.invitations.reportInvitationAbuse(readInvitationSessionCookie(cookieHeader), body ?? {});
+  }
+
+  @Post("invitation/abuse/block")
+  @HttpCode(HttpStatus.OK)
+  @Header("Cache-Control", "no-store")
+  blockSender(@Headers("cookie") cookieHeader: string | undefined) {
+    return this.invitations.blockInvitationSender(readInvitationSessionCookie(cookieHeader));
+  }
+
   @Get("invitation/photos/:photoId")
   @Header("Cache-Control", "no-store")
   async getInvitationPhoto(

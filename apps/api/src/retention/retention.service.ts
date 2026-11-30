@@ -102,6 +102,12 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
       SELECT id FROM invitation_sessions WHERE expires_at <= clock_timestamp() - interval '90 days' OR revoked_at <= clock_timestamp() - interval '90 days' ORDER BY expires_at, id LIMIT 500 FOR UPDATE SKIP LOCKED)`);
     await this.database.pool.query(`DELETE FROM invitation_challenge_email_limits WHERE email_digest IN (
       SELECT email_digest FROM invitation_challenge_email_limits WHERE updated_at <= clock_timestamp() - interval '90 days' ORDER BY updated_at, email_digest LIMIT 500 FOR UPDATE SKIP LOCKED)`);
+    await this.database.pool.query(`DELETE FROM abuse_reports WHERE id IN (
+      SELECT id FROM abuse_reports WHERE expires_at <= clock_timestamp() ORDER BY expires_at, id LIMIT 500 FOR UPDATE SKIP LOCKED)`);
+    await this.database.pool.query(`DELETE FROM recipient_sender_blocks WHERE (owner_account_id, recipient_email_digest) IN (
+      SELECT owner_account_id, recipient_email_digest FROM recipient_sender_blocks WHERE expires_at <= clock_timestamp() ORDER BY expires_at, owner_account_id LIMIT 500 FOR UPDATE SKIP LOCKED)`);
+    await this.database.pool.query(`DELETE FROM abuse_rate_limits WHERE (operation, subject_digest, window_date) IN (
+      SELECT operation, subject_digest, window_date FROM abuse_rate_limits WHERE window_date < (clock_timestamp() AT TIME ZONE 'UTC')::date - 90 ORDER BY window_date, operation LIMIT 500 FOR UPDATE SKIP LOCKED)`);
   }
 
   private async purgePhotoFiles(): Promise<void> {

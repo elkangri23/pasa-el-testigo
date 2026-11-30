@@ -9,6 +9,7 @@
     "crypto:verify": "node scripts/verify-encryption.mjs",
     "crypto:rotate": "node scripts/rotate-sensitive-values.mjs",
     "auth:verify": "node scripts/verify-registration.mjs",
+    "abuse:reports": "node scripts/read-abuse-reports.mjs",
     "photos:prune": "node scripts/prune-orphan-photos.mjs",
     "start": "node dist/main.js"
   },

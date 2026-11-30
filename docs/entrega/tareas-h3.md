@@ -66,11 +66,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [ADR-007](../adr/007-verificacion.md).
 
-**Entrega.** Aplicar límites configurables por operación, denuncia y bloqueo con acceso restringido a la gestión. Acordar el alcance del bloqueo antes del cierre de esta tarea.
+**Entrega.** Aplicar límites configurables por operación, denuncia cifrada y bloqueo con acceso restringido a la gestión. El bloqueo dura 90 días para futuras invitaciones de la misma cuenta al correo verificado, retira la invitación actual y no revela al remitente qué buzón lo activó. Los informes solo se consultan mediante acceso operativo autorizado a PostgreSQL, no por una ruta pública; se eliminan a los 180 días. La política queda fijada en [ADR-020](../adr/020-denuncias-bloqueo-y-limites.md).
 
 **Aceptación.** Superar un límite devuelve espera sin revelar una cuenta. Un usuario bloqueado no puede reanudar el contacto cubierto por la política elegida.
 
-**Evidencia.** Tabla de límites del entorno, bloqueo y recuperación tras espera.
+**Evidencia.** Tabla de límites del entorno, denuncia con texto cifrado, revocación, conflicto de publicación/sustitución bloqueada, respuesta `429` y retención automática.
 
 <a id="t29"></a>
 ## T29 · Redactar landing, ayuda y controles de cookies

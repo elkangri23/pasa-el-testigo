@@ -22,6 +22,7 @@ const addresses = Array.from({ length: 7 }, () => "t04-" + randomUUID() + "@exam
 const syntheticEmails = [...addresses];
 const messages = new Set();
 const photoIdsForCleanup = new Set();
+const abuseInvitationIdsForCleanup = new Set();
 const syntheticCandidate = "Relevo-" + randomBytes(48).toString("base64url") + "!1";
 
 function codeForTotp(secret, counter = Math.floor(Date.now() / 30_000)) {
@@ -48,6 +49,14 @@ function encodeBase32ForTest(bytes) {
   return output;
 }
 function syntheticPassword() { return randomBytes(48).toString("base64url") + "!a1"; }
+function keyedDigestForTest(value, purpose) {
+  const keyId = process.env.APP_ACTIVE_ENCRYPTION_KEY_ID;
+  const keys = JSON.parse(process.env.APP_ENCRYPTION_KEYS_JSON ?? "{}");
+  const key = Buffer.from(keys[keyId] ?? "", "base64");
+  assert.equal(key.length, 32, "The local abuse verification requires the configured synthetic encryption key.");
+  const purposeKey = createHmac("sha256", key).update("pasa-el-testigo:key-derivation:v1:" + purpose, "utf8").digest();
+  return createHmac("sha256", purposeKey).update(value, "utf8").digest("hex");
+}
 assert.equal(codeForTotp(encodeBase32ForTest(Buffer.from("1234567890".repeat(2))), 1), "287082");
 
 function cookiePair(response, name) {
@@ -1924,6 +1933,51 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   const creatorHistory = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/publication`, "GET", ownerCookie).then((response) => response.json());
   assert.deepEqual(creatorHistory.invitations.find((invite) => invite.id === first.id).receipt.history.map((receipt) => receipt.version), [1, 3]);
 
+  const abuseLimit = Number(process.env.ABUSE_REPORTS_PER_EMAIL_DAILY ?? 3);
+  const secondEmailDigest = keyedDigestForTest(emails[1].trim().toLowerCase(), "abuse-rate:abuse_report");
+  await pool.query(
+    `INSERT INTO abuse_rate_limits (operation, subject_digest, window_date, request_count)
+     VALUES ('abuse_report', $1, (clock_timestamp() AT TIME ZONE 'UTC')::date, $2)`,
+    [secondEmailDigest, abuseLimit]
+  );
+  const rateLimitedReport = await invitationRequest("/invitation/abuse/report", "POST", secondCookie, { category: "otro" });
+  assert.equal(rateLimitedReport.status, 429);
+  const rateLimitedBody = await rateLimitedReport.json();
+  assert.ok(rateLimitedBody.retryAfterSeconds > 0 && rateLimitedBody.retryAfterSeconds <= 86400);
+
+  const blockResponse = await invitationRequest("/invitation/abuse/block", "POST", secondCookie, {});
+  assert.equal(blockResponse.status, 200);
+  assert.match((await blockResponse.json()).message, /90 días/);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: secondCookie } })).status, 401);
+  const blockedReplacement = await invitationRequest(
+    `/handoffs/${encodeURIComponent(handoffId)}/invitations/${encodeURIComponent(first.id)}/replace`,
+    "POST", ownerCookie, { recipient: { name: "Ana Corregida", email: emails[1] } }
+  );
+  assert.equal(blockedReplacement.status, 409);
+  assert.equal((await blockedReplacement.json()).code, "RECIPIENT_BLOCKED");
+  const savedBlock = await pool.query(
+    `SELECT b.recipient_email_digest, b.expires_at > clock_timestamp() AS active
+     FROM recipient_sender_blocks b JOIN handoffs h ON h.owner_id = b.owner_account_id
+     WHERE h.id = $1`, [handoffId]
+  );
+  assert.equal(savedBlock.rowCount, 1);
+  assert.equal(savedBlock.rows[0].active, true);
+  assert.equal(savedBlock.rows[0].recipient_email_digest.trim().includes(emails[1]), false);
+
+  const reportDetails = "Invitación sintética no solicitada";
+  abuseInvitationIdsForCleanup.add(first.id);
+  const abuseReport = await invitationRequest("/invitation/abuse/report", "POST", replacementCookie, {
+    category: "no-solicitada", details: reportDetails
+  });
+  assert.equal(abuseReport.status, 202);
+  assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: replacementCookie } })).status, 401);
+  const storedReport = await pool.query("SELECT category, details_ciphertext, expires_at > clock_timestamp() AS active FROM abuse_reports WHERE invitation_id = $1", [first.id]);
+  assert.equal(storedReport.rowCount, 1);
+  assert.equal(storedReport.rows[0].category, "no-solicitada");
+  assert.equal(storedReport.rows[0].active, true);
+  assert.ok(storedReport.rows[0].details_ciphertext);
+  assert.equal(storedReport.rows[0].details_ciphertext.includes(reportDetails), false);
+
   const revokeResponse = await invitationRequest(
     `/handoffs/${encodeURIComponent(handoffId)}/invitations/${encodeURIComponent(second.id)}/revoke`,
     "POST", ownerCookie
@@ -1931,11 +1985,11 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   assert.equal(revokeResponse.status, 204);
   assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: secondCookie } })).status, 401);
   assert.equal((await invitationRequest("/invitation/view", "GET", secondCookie)).status, 401);
-  assert.equal((await invitationRequest("/invitation/view", "GET", replacementCookie)).status, 200);
+  assert.equal((await invitationRequest("/invitation/view", "GET", replacementCookie)).status, 401);
   const revokedPublicationResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(handoffId)}/publication`, { headers: { Cookie: ownerCookie } });
   assert.equal(revokedPublicationResponse.status, 200);
   const revokedPublication = await revokedPublicationResponse.json();
-  assert.deepEqual(revokedPublication.invitations.map((invite) => invite.access.status), ["active", "revoked"]);
+  assert.deepEqual(revokedPublication.invitations.map((invite) => invite.access.status), ["revoked", "revoked"]);
   assert.equal(revokedPublication.invitations[1].url, null);
 
   await pool.query("UPDATE handoffs SET ends_at = clock_timestamp() - interval '1 second' WHERE id = $1", [handoffId]);
@@ -1947,7 +2001,7 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   const expiredPublicationResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(handoffId)}/publication`, { headers: { Cookie: ownerCookie } });
   assert.equal(expiredPublicationResponse.status, 200);
   const expiredPublication = await expiredPublicationResponse.json();
-  assert.deepEqual(expiredPublication.invitations.map((invite) => invite.access.status), ["expired", "revoked"]);
+  assert.deepEqual(expiredPublication.invitations.map((invite) => invite.access.status), ["revoked", "revoked"]);
   assert.equal(expiredPublication.invitations[0].url, null);
 }
 
@@ -2226,6 +2280,21 @@ try {
   await mkdir(blockedPhotoPath, { recursive: true });
   await writeFile(resolve(blockedPhotoPath, "synthetic-blocker"), randomBytes(8), { flag: "wx" });
   const historyOwner = await pool.query("INSERT INTO accounts (email, password_hash, verified_at) VALUES ($1, NULL, now()) RETURNING id", [historyEmail]);
+  const expiredAbuseReportId = randomUUID();
+  const expiredAbuseInvitationId = randomUUID();
+  const expiredRateSubject = createHash("sha256").update(randomUUID()).digest("hex");
+  await pool.query(
+    "INSERT INTO abuse_reports (id, invitation_id, category, expires_at) VALUES ($1, $2, 'otro', clock_timestamp() - interval '1 second')",
+    [expiredAbuseReportId, expiredAbuseInvitationId]
+  );
+  await pool.query(
+    "INSERT INTO recipient_sender_blocks (owner_account_id, recipient_email_digest, key_id, expires_at) VALUES ($1, $2, $3, clock_timestamp() - interval '1 second')",
+    [historyOwner.rows[0].id, createHash("sha256").update(randomUUID()).digest("hex"), process.env.APP_ACTIVE_ENCRYPTION_KEY_ID]
+  );
+  await pool.query(
+    `INSERT INTO abuse_rate_limits (operation, subject_digest, window_date, request_count)
+     VALUES ('abuse_report', $1, (clock_timestamp() AT TIME ZONE 'UTC')::date - 91, 1)`, [expiredRateSubject]
+  );
   const expiredHandoffId = randomUUID();
   const retainedHandoffId = randomUUID();
   await pool.query(
@@ -2246,12 +2315,15 @@ try {
               (SELECT count(*)::int FROM handoffs WHERE id = $2) AS handoff_count,
               (SELECT count(*)::int FROM handoffs WHERE id = $3) AS retained_handoff_count,
               (SELECT count(*)::int FROM photo_purge_queue WHERE photo_id = $4) AS photo_queue_count,
-              (SELECT attempts FROM photo_purge_queue WHERE photo_id = $4) AS photo_attempts`,
-      [overdue.rows[0].id, expiredHandoffId, retainedHandoffId, retentionPhotoId]
+              (SELECT attempts FROM photo_purge_queue WHERE photo_id = $4) AS photo_attempts,
+              (SELECT count(*)::int FROM abuse_reports WHERE id = $5) AS abuse_report_count,
+              (SELECT count(*)::int FROM recipient_sender_blocks WHERE owner_account_id = $6) AS block_count,
+              (SELECT count(*)::int FROM abuse_rate_limits WHERE subject_digest = $7) AS abuse_limit_count`,
+      [overdue.rows[0].id, expiredHandoffId, retainedHandoffId, retentionPhotoId, expiredAbuseReportId, historyOwner.rows[0].id, expiredRateSubject]
     );
     try { await access(blockedPhotoPath); retainedRows.rows[0].photo_file = 1; }
     catch { retainedRows.rows[0].photo_file = 0; }
-    if (!retainedRows.rows[0].account_count && !retainedRows.rows[0].handoff_count && retainedRows.rows[0].retained_handoff_count === 1 && retainedRows.rows[0].photo_queue_count === 1 && retainedRows.rows[0].photo_attempts > 0 && retainedRows.rows[0].photo_file) break;
+    if (!retainedRows.rows[0].account_count && !retainedRows.rows[0].handoff_count && retainedRows.rows[0].retained_handoff_count === 1 && retainedRows.rows[0].photo_queue_count === 1 && retainedRows.rows[0].photo_attempts > 0 && retainedRows.rows[0].photo_file && !retainedRows.rows[0].abuse_report_count && !retainedRows.rows[0].block_count && !retainedRows.rows[0].abuse_limit_count) break;
     if (Date.now() >= retentionDeadline) break;
     await new Promise((resolveWait) => setTimeout(resolveWait, 250));
   } while (true);
@@ -2261,6 +2333,9 @@ try {
   assert.equal(retainedRows.rows[0].photo_queue_count, 1);
   assert.ok(retainedRows.rows[0].photo_attempts > 0);
   assert.equal(retainedRows.rows[0].photo_file, 1);
+  assert.equal(retainedRows.rows[0].abuse_report_count, 0);
+  assert.equal(retainedRows.rows[0].block_count, 0);
+  assert.equal(retainedRows.rows[0].abuse_limit_count, 0);
   await rm(blockedPhotoPath, { recursive: true, force: true });
   await pool.query("UPDATE photo_purge_queue SET available_at = clock_timestamp() WHERE photo_id = $1", [retentionPhotoId]);
   const retryDeadline = Date.now() + 75_000;
@@ -2276,13 +2351,16 @@ try {
   assert.deepEqual(photoRetry.rows[0], { queued: 0, file_exists: 0 });
 
   process.stdout.write(
-    "Registration, account closure and cancellation, immediate erasure, scheduled account and history retention, photo purge retries, authorized JSON/PDF exports, deleted-data exclusion, password recovery, email changes, session revocation, password change, MFA preservation, TOTP activation, password MFA, concurrent recovery-code consumption, TOTP replay rejection, challenge and factor lockout, TOTP reauthentication, security notifications, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
+    "Registration, account closure and cancellation, immediate erasure, scheduled account and history retention, abuse report encryption, invitation blocking and limits, report/block retention, photo purge retries, authorized JSON/PDF exports, deleted-data exclusion, password recovery, email changes, session revocation, password change, MFA preservation, TOTP activation, password MFA, concurrent recovery-code consumption, TOTP replay rejection, challenge and factor lockout, TOTP reauthentication, security notifications, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");
   if (process.env.VERIFY_DEBUG === "1") process.stderr.write(String(error?.stack ?? error) + "\n");
   process.exitCode = 1;
 } finally {
+  if (abuseInvitationIdsForCleanup.size) {
+    await pool.query("DELETE FROM abuse_reports WHERE invitation_id = ANY($1::uuid[])", [[...abuseInvitationIdsForCleanup]]).catch(() => {});
+  }
   await pool
     .query("DELETE FROM accounts WHERE email = ANY($1)", [syntheticEmails])
     .catch(() => {});

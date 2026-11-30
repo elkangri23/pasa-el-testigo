@@ -1223,10 +1223,11 @@ export class HandoffsService {
 
         const previews = await client.query<{
           invitation_recipient_id: string;
+          recipient_email_ciphertext: string;
           preview_revision: number; base_card_revisions: Record<string, number>;
           snapshot_ciphertext: string; selection_fingerprint: string;
         }>(
-          `SELECT r.id AS invitation_recipient_id,
+          `SELECT r.id AS invitation_recipient_id, r.email_ciphertext AS recipient_email_ciphertext,
                   p.handoff_revision AS preview_revision, p.base_card_revisions,
                   p.snapshot_ciphertext, p.selection_fingerprint
            FROM handoff_recipients r
@@ -1254,6 +1255,17 @@ export class HandoffsService {
 
         for (const preview of previews.rows) {
           const recipientId = preview.invitation_recipient_id;
+          const recipientEmail = this.encryption.decrypt(
+            preview.recipient_email_ciphertext,
+            `handoffs:${id}:recipients:${recipientId}:email`
+          );
+          await this.lockRecipientContact(client, account.id, recipientEmail);
+          if (await this.isRecipientBlocked(client, account.id, recipientEmail)) {
+            throw new ConflictException({
+              code: "RECIPIENT_BLOCKED",
+              message: "No se puede enviar a uno o más destinatarios. Revisa las direcciones e inténtalo con otros destinatarios."
+            });
+          }
           const invitationId = randomUUID();
           const invitationToken = randomBytes(32).toString("base64url");
           const tokenHash = createHash("sha256").update(invitationToken, "utf8").digest("hex");
@@ -1429,6 +1441,7 @@ export class HandoffsService {
     let retryCurrentDelivery = false;
     try {
       await client.query("BEGIN");
+      await this.lockRecipientContact(client, account.id, replacement.email);
       const handoffResult = await client.query<{ status: string; ends_at: Date }>(
         "SELECT status, ends_at FROM handoffs WHERE id = $1 AND owner_id = $2 FOR UPDATE",
         [handoffId, account.id]
@@ -1503,6 +1516,12 @@ export class HandoffsService {
         );
         retryCurrentDelivery = true;
       } else {
+        if (await this.isRecipientBlocked(client, account.id, replacement.email)) {
+          throw new ConflictException({
+            code: "RECIPIENT_BLOCKED",
+            message: "No se puede enviar a uno o más destinatarios. Revisa las direcciones e inténtalo con otros destinatarios."
+          });
+        }
         let snapshot: string;
         try {
           snapshot = this.encryption.decrypt(
@@ -2046,5 +2065,29 @@ export class HandoffsService {
       id: row.id, date: row.occurrence_date, number: row.occurrence_number,
       startsAt: row.starts_at, endsAt: row.ends_at, status: row.status, revision: row.revision, timeZone: row.time_zone
     }));
+  }
+
+  private async isRecipientBlocked(client: import("pg").PoolClient, ownerAccountId: string, email: string): Promise<boolean> {
+    const normalizedEmail = email.trim().toLowerCase();
+    const parameters: unknown[] = [ownerAccountId];
+    const keyPairs = this.encryption.keyIds().map((keyId) => {
+      const digest = this.encryption.keyedDigest(normalizedEmail, "recipient-sender-block", keyId);
+      parameters.push(digest, keyId);
+      const digestIndex = parameters.length - 1;
+      const keyIndex = parameters.length;
+      return `(recipient_email_digest = $${digestIndex} AND key_id = $${keyIndex})`;
+    });
+    const result = await client.query(
+      `SELECT 1 FROM recipient_sender_blocks
+       WHERE owner_account_id = $1 AND expires_at > clock_timestamp()
+         AND (${keyPairs.join(" OR ")}) LIMIT 1`,
+      parameters
+    );
+    return Boolean(result.rowCount);
+  }
+
+  private async lockRecipientContact(client: import("pg").PoolClient, ownerAccountId: string, email: string): Promise<void> {
+    const lockKey = createHash("sha256").update(`${ownerAccountId}:${email.trim().toLowerCase()}`, "utf8").digest("hex");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [lockKey]);
   }
 }

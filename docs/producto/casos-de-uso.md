@@ -254,11 +254,11 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Quién y cuándo.** Persona afectada y responsable designado.
 
-**Recorrido.** Usa el canal de denuncia, identifica la invitación y solicita bloqueo. El responsable gestiona el caso con datos mínimos.
+**Recorrido.** Desde una invitación verificada, elige una categoría, puede añadir una explicación y denuncia; el enlace actual y sus sesiones se retiran. Como acción distinta, bloquea durante 90 días futuras invitaciones de ese remitente al mismo buzón verificado; la invitación actual también se retira. El responsable revisa informes mediante acceso operativo restringido, sin un endpoint público de consulta.
 
 **Variantes.** Un fallo de correo se trata por el circuito de envío. Los límites de abuso ofrecen espera y respuesta genérica.
 
-**Resultado observable.** La persona conoce el resultado del bloqueo según el alcance documentado.
+**Resultado observable.** La persona recibe confirmación de retirada o bloqueo. Si el remitente intenta publicar o cambiar el destinatario durante el bloqueo, la aplicación impide el envío con un error genérico. El informe se elimina a los 180 días.
 
 [T28](../entrega/tareas-h3.md#t28) · [T30](../entrega/tareas-h4.md#t30)
 
