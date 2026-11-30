@@ -36,6 +36,7 @@ const passwordRulesMessage =
 const weakPasswordMessage = "Esa contraseña es fácil de adivinar. Prueba una frase menos común.";
 const invalidVerificationMessage = "El código no es válido o ha caducado. Solicita uno nuevo.";
 const invalidSessionMessage = "No se ha podido iniciar sesión con esos datos.";
+const recentAuthenticationMs = 5 * 60 * 1000;
 const passwordStrength = new ZxcvbnFactory({
   dictionary: {
     ...zxcvbnCommonPackage.dictionary,
@@ -81,6 +82,10 @@ function passwordError(value: unknown): string | null {
 
 function opaqueTokenHash(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
+}
+
+async function hashPassword(password: string): Promise<string> {
+  return argon2id({ password, salt: randomBytes(16), parallelism: 1, iterations: 3, memorySize: 65536, hashLength: 32, outputType: "encoded" });
 }
 
 @Injectable()
@@ -335,6 +340,193 @@ export class AuthService {
   async reauthenticateWithTotp(token: string | null, code: unknown): Promise<void> {
     const session = await this.getSessionContext(token);
     await this.totp.verifyReauthentication(session, code);
+  }
+
+  async requestPasswordReset(emailInput: unknown): Promise<{ message: string }> {
+    const message = "Si la dirección corresponde a una cuenta, recibirás un enlace para continuar.";
+    const email = normalizeEmail(emailInput);
+    if (!email) return { message };
+    const account = await this.database.pool.query<{ id: string }>("SELECT id FROM accounts WHERE email = $1 AND verified_at IS NOT NULL", [email]);
+    if (!account.rowCount) return { message };
+    const token = randomBytes(32).toString("base64url");
+    const inserted = await this.database.pool.query<{ account_id: string }>(
+      `INSERT INTO account_password_resets (account_id, token_hash, expires_at, last_sent_at)
+       VALUES ($1, $2, now() + interval '30 minutes', now())
+       ON CONFLICT (account_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = now(), expires_at = EXCLUDED.expires_at, last_sent_at = now()
+       WHERE account_password_resets.last_sent_at < now() - interval '1 minute'
+       RETURNING account_id`, [account.rows[0].id, opaqueTokenHash(token)]
+    );
+    if (inserted.rowCount) {
+      const link = `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}/restablecer?token=${encodeURIComponent(token)}`;
+      try { await this.transport.sendMail({ from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>", to: email, subject: "Enlace para recuperar tu cuenta", text: `Abre este enlace para elegir una contraseña nueva. Caduca en 30 minutos y solo se puede usar una vez:\n\n${link}\n\nLa recuperación no desactiva el segundo factor. Si no has solicitado este cambio, ignora el mensaje.` }); }
+      catch { process.stderr.write("Password recovery email delivery failed.\n"); }
+    }
+    return { message };
+  }
+
+  async resetPassword(tokenInput: unknown, passwordInput: unknown): Promise<void> {
+    const passwordProblem = passwordError(passwordInput);
+    if (passwordProblem) throw new BadRequestException(passwordProblem);
+    if (typeof tokenInput !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(tokenInput)) throw new BadRequestException("El enlace no es válido o ha caducado.");
+    const tokenHash = opaqueTokenHash(tokenInput);
+    const available = await this.database.pool.query("SELECT 1 FROM account_password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()", [tokenHash]);
+    if (!available.rowCount) throw new BadRequestException("El enlace no es válido o ha caducado.");
+    const passwordHash = await hashPassword(passwordInput as string);
+    const client = await this.database.pool.connect();
+    let email: string | null = null;
+    try {
+      await client.query("BEGIN");
+      const reset = await client.query<{ account_id: string }>("SELECT account_id FROM account_password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now() FOR UPDATE", [tokenHash]);
+      if (!reset.rowCount) throw new BadRequestException("El enlace no es válido o ha caducado.");
+      const account = await client.query<{ email: string }>("SELECT email FROM accounts WHERE id = $1 AND verified_at IS NOT NULL FOR UPDATE", [reset.rows[0].account_id]);
+      if (!account.rowCount) throw new BadRequestException("El enlace no es válido o ha caducado.");
+      email = account.rows[0].email;
+      await client.query("UPDATE accounts SET password_hash = $2 WHERE id = $1", [reset.rows[0].account_id, passwordHash]);
+      await client.query("UPDATE account_password_resets SET used_at = now() WHERE account_id = $1", [reset.rows[0].account_id]);
+      await client.query("UPDATE account_sessions SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL", [reset.rows[0].account_id]);
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+    if (email) await this.sendSecurityNotice(email, "Se ha cambiado la contraseña de tu cuenta. El segundo factor permanece activo si estaba configurado.");
+  }
+
+  async listSessions(token: string | null): Promise<{ sessions: Array<{ id: string; createdAt: Date; expiresAt: Date; current: boolean }> }> {
+    const session = await this.getSessionContext(token);
+    const result = await this.database.pool.query<{ id: string; created_at: Date; expires_at: Date }>(
+      "SELECT id, created_at, expires_at FROM account_sessions WHERE account_id = $1 AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC",
+      [session.accountId]
+    );
+    return { sessions: result.rows.map((row) => ({ id: row.id, createdAt: row.created_at, expiresAt: row.expires_at, current: row.id === session.sessionId })) };
+  }
+
+  async revokeOtherSessions(token: string | null): Promise<void> {
+    const session = await this.getSessionContext(token);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await this.lockRecentSession(client, session.accountId, session.sessionId);
+      await client.query("UPDATE account_sessions SET revoked_at = now() WHERE account_id = $1 AND id <> $2 AND revoked_at IS NULL", [session.accountId, session.sessionId]);
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+  }
+
+  async revokeOtherSession(token: string | null, targetId: string): Promise<void> {
+    const session = await this.getSessionContext(token);
+    if (!/^[0-9a-f-]{36}$/i.test(targetId) || targetId === session.sessionId) throw new BadRequestException("Selecciona otra sesión válida.");
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await this.lockRecentSession(client, session.accountId, session.sessionId);
+      await client.query("UPDATE account_sessions SET revoked_at = now() WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL", [targetId, session.accountId]);
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+  }
+
+  async changePassword(token: string | null, passwordInput: unknown): Promise<void> {
+    const passwordProblem = passwordError(passwordInput);
+    if (passwordProblem) throw new BadRequestException(passwordProblem);
+    const session = await this.requireRecentSession(token);
+    const passwordHash = await hashPassword(passwordInput as string);
+    const client = await this.database.pool.connect();
+    let email = "";
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT id FROM accounts WHERE id = $1 FOR UPDATE", [session.accountId]);
+      const active = await client.query("SELECT id FROM account_sessions WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL AND expires_at > now() AND reauthenticated_at > now() - interval '5 minutes' FOR UPDATE", [session.sessionId, session.accountId]);
+      if (!active.rowCount) throw new UnauthorizedException("Reautentícate para continuar.");
+      const account = await client.query<{ email: string }>("UPDATE accounts SET password_hash = $2 WHERE id = $1 RETURNING email", [session.accountId, passwordHash]);
+      email = account.rows[0].email;
+      await client.query("UPDATE account_sessions SET revoked_at = now() WHERE account_id = $1 AND id <> $2 AND revoked_at IS NULL", [session.accountId, session.sessionId]);
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+    await this.sendSecurityNotice(email, "Se ha cambiado la contraseña de tu cuenta. Si no has sido tú, recupera el acceso cuanto antes.");
+  }
+
+  async requestEmailChange(token: string | null, emailInput: unknown): Promise<{ message: string }> {
+    const session = await this.getSessionContext(token);
+    const newEmail = normalizeEmail(emailInput);
+    if (!newEmail) throw new BadRequestException("Escribe una dirección de correo válida.");
+    if (newEmail === session.email) throw new BadRequestException("Esa ya es la dirección actual.");
+    const tokenValue = randomBytes(32).toString("base64url");
+    const client = await this.database.pool.connect();
+    let allowed = false;
+    try {
+      await client.query("BEGIN");
+      await this.lockRecentSession(client, session.accountId, session.sessionId);
+      const conflict = await client.query("SELECT 1 FROM accounts WHERE email = $1", [newEmail]);
+      if (conflict.rowCount) throw new ConflictException("No se ha podido iniciar el cambio de correo.");
+      await client.query("DELETE FROM account_email_changes WHERE used_at IS NOT NULL OR expires_at <= now()");
+      const created = await client.query(
+        `INSERT INTO account_email_changes (account_id, pending_email, token_hash, expires_at, last_sent_at)
+         VALUES ($1, $2, $3, now() + interval '30 minutes', now())
+         ON CONFLICT (account_id) DO UPDATE SET pending_email = EXCLUDED.pending_email, token_hash = EXCLUDED.token_hash, created_at = now(), expires_at = EXCLUDED.expires_at, last_sent_at = now()
+         WHERE account_email_changes.last_sent_at < now() - interval '1 minute'`,
+        [session.accountId, newEmail, opaqueTokenHash(tokenValue)]
+      );
+      allowed = Boolean(created.rowCount);
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+    if (!allowed) return { message: "Si se puede cambiar a esa dirección, recibirás un enlace de confirmación." };
+    const link = `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}/confirmar-correo?token=${encodeURIComponent(tokenValue)}`;
+    try { await this.transport.sendMail({ from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>", to: newEmail, subject: "Confirma el nuevo correo de tu cuenta", text: `Confirma la nueva dirección desde este enlace. Caduca en 30 minutos y solo se puede usar una vez:\n\n${link}` }); }
+    catch { process.stderr.write("Email change delivery failed.\n"); }
+    await this.sendSecurityNotice(session.email, "Se ha solicitado cambiar el correo de esta cuenta. Si no has sido tú, revisa las sesiones y métodos de acceso.");
+    return { message: "Si se puede cambiar a esa dirección, recibirás un enlace de confirmación." };
+  }
+
+  async confirmEmailChange(tokenInput: unknown): Promise<void> {
+    if (typeof tokenInput !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(tokenInput)) throw new BadRequestException("El enlace no es válido o ha caducado.");
+    const client = await this.database.pool.connect();
+    let oldEmail = ""; let newEmail = "";
+    try {
+      await client.query("BEGIN");
+      const tokenHash = opaqueTokenHash(tokenInput);
+      const hint = await client.query<{ account_id: string }>("SELECT account_id FROM account_email_changes WHERE token_hash = $1", [tokenHash]);
+      if (!hint.rowCount) throw new BadRequestException("El enlace no es válido o ha caducado.");
+      await client.query("SELECT id FROM accounts WHERE id = $1 FOR UPDATE", [hint.rows[0].account_id]);
+      const change = await client.query<{ account_id: string; pending_email: string }>("SELECT account_id, pending_email FROM account_email_changes WHERE token_hash = $1 AND account_id = $2 AND used_at IS NULL AND expires_at > now() FOR UPDATE", [tokenHash, hint.rows[0].account_id]);
+      if (!change.rowCount) throw new BadRequestException("El enlace no es válido o ha caducado.");
+      const old = await client.query<{ email: string }>("SELECT email FROM accounts WHERE id = $1", [change.rows[0].account_id]);
+      oldEmail = old.rows[0].email;
+      let updated: import("pg").QueryResult<{ email: string }>;
+      try {
+        updated = await client.query<{ email: string }>("UPDATE accounts SET email = $2 WHERE id = $1 RETURNING email", [change.rows[0].account_id, change.rows[0].pending_email]);
+      } catch (error) {
+        if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") throw new ConflictException("No se ha podido confirmar esa dirección de correo.");
+        throw error;
+      }
+      newEmail = updated.rows[0].email;
+      await client.query("UPDATE account_email_changes SET used_at = now() WHERE account_id = $1", [change.rows[0].account_id]);
+      await client.query("UPDATE account_sessions SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL", [change.rows[0].account_id]);
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+    await this.sendSecurityNotice(oldEmail, "La dirección de correo de tu cuenta se ha actualizado.");
+    await this.sendSecurityNotice(newEmail, "Esta dirección se ha asociado a una cuenta de Pasa el Testigo.");
+  }
+
+  private async requireRecentSession(token: string | null): Promise<{ accountId: string; sessionId: string; email: string; reauthenticatedAt: Date | null }> {
+    const session = await this.getSessionContext(token);
+    if (!session.reauthenticatedAt || session.reauthenticatedAt.getTime() < Date.now() - recentAuthenticationMs) throw new UnauthorizedException("Reautentícate para continuar.");
+    return session;
+  }
+
+  private async lockRecentSession(client: import("pg").PoolClient, accountId: string, sessionId: string): Promise<void> {
+    await client.query("SELECT id FROM accounts WHERE id = $1 FOR UPDATE", [accountId]);
+    const active = await client.query(
+      "SELECT id FROM account_sessions WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL AND expires_at > now() AND reauthenticated_at > now() - interval '5 minutes' FOR UPDATE",
+      [sessionId, accountId]
+    );
+    if (!active.rowCount) throw new UnauthorizedException("Reautentícate para continuar.");
+  }
+
+  private async sendSecurityNotice(email: string, text: string): Promise<void> {
+    try { await this.transport.sendMail({ from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>", to: email, subject: "Aviso de seguridad de tu cuenta", text }); }
+    catch { process.stderr.write("Account security notification delivery failed.\n"); }
   }
 
   async createExternalSession(accountId: string, googleSubject?: string): Promise<{ token?: string; expiresAt?: Date; mfaChallenge?: string }> {

@@ -20,3 +20,4 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | [ADR-014](014-prestamos-por-ocasion.md) | Aceptada en T18 | Separar los datos de préstamo del vehículo/objeto de su ficha reusable |
 | [ADR-015](015-passkeys-y-google.md) | Aceptada para T23 | Autenticación con passkeys y Google OIDC |
 | [ADR-016](016-totp-y-recuperacion.md) | Aceptada para T24 | Segundo factor TOTP, códigos de recuperación y avisos |
+| [ADR-017](017-recuperacion-y-sesiones.md) | Aceptada para T25 | Recuperación de cuenta, cambios sensibles y sesiones revocables |
