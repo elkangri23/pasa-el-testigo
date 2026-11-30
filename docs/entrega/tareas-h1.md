@@ -7,11 +7,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrada.** [T02](../entrega/tareas-h0.md#t02). [Spec de trabajo](../specs/cuentas.md) · [v1.2 §8–9](../../Pasa_el_Testigo_Especificacion.md) · [CU01](../producto/casos-de-uso.md#cu01).
 
-**Entrega.** Implementar contraseña, verificación de registro, sesión de cuenta y formulario. Usar buzón de desarrollo.
+**Entrega.** Implementar alta en dos pasos, hash Argon2id, sesión revocable, formulario accesible y envío SMTP. Usar Mailpit local para ver el PIN sin imprimirlo en logs.
 
-**Aceptación.** PIN de 8 dígitos, 10 minutos, 5 intentos. El reenvío sustituye al anterior. Solo la cuenta verificada continúa.
+**Aceptación.** El PIN tiene 8 dígitos, vence a los 10 minutos y admite como máximo 5 intentos. El reenvío invalida el código anterior. La contraseña cumple el mínimo definido en S1 y solo se almacena su hash Argon2id. La solicitud de alta no revela si el correo ya tiene cuenta. Solo el correo verificado inicia sesión. La cookie es HttpOnly, Secure en producción, SameSite=Lax y la sesión se puede revocar en servidor.
 
-**Evidencia.** Casos de reenvío, expiración y acceso válido.
+**Evidencia.** Verificado el 30 de noviembre de 2026. `pnpm install --frozen-lockfile` y `pnpm build` finalizaron correctamente. `docker compose -f compose.example.yaml up --build -d` aplicó `0003_accounts`; Mailpit y la API arrancaron. `pnpm auth:verify` tomó PIN sintéticos del buzón local y comprobó que el reenvío invalida el primer desafío, el quinto intento bloquea, un PIN vencido falla, las contraseñas cortas y comunes se rechazan, la válida se guarda como Argon2id, una cuenta verificada inicia sesión, la cookie protege la consulta actual y el cierre revoca la sesión. También confirmó que solicitar el alta para una cuenta existente no manda correo. Las pruebas borraron cuentas, desafíos y mensajes sintéticos. `/`, `/crear-cuenta`, `/acceso` y `/cuenta` devolvieron HTTP 200; la preflight CORS de la web permitió credenciales.
 
 <a id="t05"></a>
 ## T05 · Guardar la ficha de Lilo
