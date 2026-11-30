@@ -18,11 +18,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrada.** [T03](../entrega/tareas-h0.md#t03), [T04](../entrega/tareas-h1.md#t04). [Spec de trabajo](../specs/fichas.md) · [v1.2 §4, 4.4, 7](../../Pasa_el_Testigo_Especificacion.md) · [CU02](../producto/casos-de-uso.md#cu02).
 
-**Entrega.** Crear ficha desde categoría y nombre. Añadir alimentación, paseos, ubicación de correa y contactos opcionales en bloques con guardado automático.
+**Entrega.** Crear ficha de mascota desde subtipo y nombre. Añadir alimentación con filas repetibles, paseos, ubicación de correa y veterinarios opcionales. Guardar automáticamente. La carga se cifra en el servidor y cada lectura/escritura exige sesión del titular.
 
-**Aceptación.** La ficha con solo nombre se recupera tras recargar. Dos tomas diferentes conservan cantidad, unidad y hora.
+**Aceptación.** Dada una cuenta verificada, al crear una ficha con nombre y subtipo, la lista y la apertura posterior recuperan el mismo nombre. Al añadir dos tomas (80 g a las 08:00 y 120 g a las 19:30), el servidor devuelve y vuelve a leer cantidad, unidad y hora de cada fila sin mezclarlas. Una escritura con revisión anterior recibe `409 REVISION_CHANGED` y deja intacta la ficha actual. Sin sesión, el API responde `401`; desde otra cuenta, consultar o editar la ficha responde `404`. Los valores de nombre y veterinaria no aparecen en claro en la columna persistida. En web el estado de guardado distingue carga, escritura, guardado y error.
 
-**Evidencia.** Capturas de ficha mínima y ficha con dos tomas.
+**Evidencia.** `pnpm build` compila contratos, Next.js y NestJS, y prerenderiza `/fichas` y `/fichas/nueva`. Con Compose local (PostgreSQL y Mailpit), `pnpm db:migrate` aplica 0004 y `pnpm auth:verify` registra una cuenta sintética; crea/recupera una ficha de Lilo, conserva dos tomas, prueba `409`, prueba el aislamiento entre cuentas y la sesión ausente, y comprueba que el ciphertext no contiene nombre ni contacto en claro. Los datos sintéticos se eliminan al terminar y `docker compose down` conserva el volumen local.
 
 <a id="t06"></a>
 ## T06 · Preparar un relevo puntual

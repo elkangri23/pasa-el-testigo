@@ -13,7 +13,7 @@ if (process.env.DATABASE_URL === undefined && process.loadEnvFile) {
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
 const mailpitBase = process.env.MAILPIT_API_URL ?? "http://127.0.0.1:8025/api/v1";
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 2000 });
-const addresses = Array.from({ length: 4 }, () => "t04-" + randomUUID() + "@example.invalid");
+const addresses = Array.from({ length: 5 }, () => "t04-" + randomUUID() + "@example.invalid");
 const messages = new Set();
 const syntheticCandidate = "Relevo-" + randomBytes(48).toString("base64url") + "!1";
 
@@ -66,6 +66,86 @@ async function sessionRequest(path, method, cookie) {
   });
 }
 
+async function verifyCards(cookie) {
+  const created = await fetch(apiBase + "/cards", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      subtype: "dog",
+      payload: { name: "Lilo", feeding: [], walks: [], leashLocation: "", veterinarians: {} }
+    })
+  });
+  assert.equal(created.status, 201);
+  const initial = await created.json();
+  assert.equal(initial.payload.name, "Lilo");
+  assert.equal(initial.revision, 1);
+
+  const persisted = await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), {
+    headers: { Cookie: cookie }
+  });
+  assert.equal(persisted.status, 200);
+  assert.equal((await persisted.json()).payload.name, "Lilo");
+  const listed = await fetch(apiBase + "/cards", { headers: { Cookie: cookie } });
+  assert.equal(listed.status, 200);
+  assert.ok((await listed.json()).some((card) => card.id === initial.id && card.name === "Lilo"));
+
+  const detailedPayload = {
+    ...initial.payload,
+    feeding: [
+      { food: "Pienso ficticio", quantity: 80, unit: "g", time: "08:00", preparation: "", storageLocation: "Armario" },
+      { food: "Comida húmeda ficticia", quantity: 120, unit: "g", time: "19:30", preparation: "Añadir agua", storageLocation: "Nevera" }
+    ],
+    walks: [{ time: "09:00", durationMinutes: 25, notes: "Ruta tranquila" }],
+    leashLocation: "Cajón de la entrada",
+    veterinarians: { trusted: { name: "Clínica ficticia", phone: "+34 600 000 001", address: "Calle de ejemplo", hours: "Lunes a viernes" }, nearby: {} }
+  };
+  const updated = await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: initial.revision, payload: detailedPayload })
+  });
+  assert.equal(updated.status, 200);
+  const current = await updated.json();
+  assert.equal(current.revision, 2);
+  assert.deepEqual(current.payload.feeding.map((meal) => [meal.quantity, meal.unit, meal.time]), [
+    [80, "g", "08:00"], [120, "g", "19:30"]
+  ]);
+
+  const stale = await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: initial.revision, payload: detailedPayload })
+  });
+  assert.equal(stale.status, 409);
+  const ciphertext = await pool.query("SELECT payload_ciphertext FROM cards WHERE id = $1", [initial.id]);
+  assert.equal(ciphertext.rowCount, 1);
+  assert.equal(ciphertext.rows[0].payload_ciphertext.includes("Lilo"), false);
+  assert.equal(ciphertext.rows[0].payload_ciphertext.includes("Clínica ficticia"), false);
+  assert.equal((await fetch(apiBase + "/cards")).status, 401);
+
+  const otherEmail = addresses[4];
+  const otherAccount = await pool.query(
+    `INSERT INTO accounts (email, password_hash, verified_at)
+     SELECT $1, password_hash, now() FROM accounts WHERE email = $2 RETURNING id`,
+    [otherEmail, addresses[0]]
+  );
+  assert.equal(otherAccount.rowCount, 1);
+  const otherToken = randomBytes(32).toString("base64url");
+  const otherTokenHash = createHash("sha256").update(otherToken, "utf8").digest("hex");
+  await pool.query(
+    "INSERT INTO account_sessions (account_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')",
+    [otherAccount.rows[0].id, otherTokenHash]
+  );
+  const otherCookie = "pasa_sesion=" + encodeURIComponent(otherToken);
+  assert.equal((await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), { headers: { Cookie: otherCookie } })).status, 404);
+  const forbiddenUpdate = await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: otherCookie },
+    body: JSON.stringify({ revision: current.revision, payload: detailedPayload })
+  });
+  assert.equal(forbiddenUpdate.status, 404);
+}
+
 try {
   const email = addresses[0];
   const firstChallenge = await requestCode(email);
@@ -94,6 +174,7 @@ try {
   const current = await sessionRequest("/sessions/current", "GET", initialCookie);
   assert.equal(current.status, 200);
   assert.equal((await current.json()).email, email);
+  await verifyCards(initialCookie);
 
   const storedAccount = await pool.query(
     "SELECT password_hash FROM accounts WHERE email = $1",
@@ -165,7 +246,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration verified: resend replacement, 10-minute expiry, 5 attempts, password hash, login and session revocation.\n"
+    "Registration and card verified: email challenge, password/session lifecycle, encrypted card persistence, repeated meal values and stale revision rejection.\n"
   );
 } catch {
   process.stderr.write("Registration verification failed. Check the API, database and local mailbox.\n");

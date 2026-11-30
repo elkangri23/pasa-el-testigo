@@ -8,7 +8,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T02 · Conectar API y persistencia local](tareas-h0.md#t02) | H0 | T01 | Hecha | `pnpm build` y Compose verificados en PR #2, incluida caída y recuperación de PostgreSQL. |
 | [T03 · Preparar protección de campos sensibles](tareas-h0.md#t03) | H0 | T02 | Hecha | `pnpm build`, Compose, migración 0002, verificación de cifrado/rotación y exclusión de `.env` comprobados en PR de T03. |
 | [T04 · Registrar y verificar al creador](tareas-h1.md#t04) | H1 | T02 | Hecha | `pnpm build`, `pnpm auth:verify`, Mailpit, CORS y rutas web verificados en PR de T04. |
-| [T05 · Guardar la ficha de Lilo](tareas-h1.md#t05) | H1 | T03, T04 | Pendiente | — |
+| [T05 · Guardar la ficha de Lilo](tareas-h1.md#t05) | H1 | T03, T04 | Hecha | [PR #6](https://github.com/elkangri23/pasa-el-testigo/pull/6): `pnpm build`, `pnpm crypto:verify` y `pnpm auth:verify`; prueba cifrado, dos tomas, conflicto de revisión e aislamiento entre cuentas. Estado efectivo al integrar esta PR. |
 | [T06 · Preparar un relevo puntual](tareas-h1.md#t06) | H1 | T05 | Pendiente | — |
 | [T07 · Seleccionar campos y previsualizar](tareas-h1.md#t07) | H1 | T06 | Pendiente | — |
 | [T08 · Emitir invitaciones individuales](tareas-h1.md#t08) | H1 | T07 | Pendiente | — |
