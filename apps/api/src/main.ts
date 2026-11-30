@@ -7,6 +7,7 @@ import type { HealthResponse, LivenessResponse, ReadinessResponse } from "@relev
 import { AuthModule } from "./auth/auth.module";
 import { DatabaseModule } from "./database.module";
 import { DatabaseService } from "./database.service";
+import { CardsModule } from "./cards/cards.module";
 
 const localEnvironment = resolve(__dirname, "../../../.env");
 
@@ -47,7 +48,7 @@ class AppController {
   }
 }
 
-@Module({ imports: [DatabaseModule, AuthModule], controllers: [AppController] })
+@Module({ imports: [DatabaseModule, AuthModule, CardsModule], controllers: [AppController] })
 class AppModule {}
 
 async function bootstrap() {

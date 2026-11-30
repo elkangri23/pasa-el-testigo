@@ -141,6 +141,17 @@ h1 {
   font: inherit;
 }
 
+.auth-form select,
+.card-editor select {
+  min-height: 3rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #74877f;
+  border-radius: 0.45rem;
+  background: white;
+  color: #18312c;
+  font: inherit;
+}
+
 .auth-form input:focus-visible {
   outline: 3px solid #d38b38;
   outline-offset: 2px;
@@ -190,4 +201,251 @@ h1 {
 
 .auth-switch {
   margin-top: 1.5rem;
+}
+
+.account-action {
+  margin-top: 1rem;
+}
+
+.workspace-page {
+  width: min(100% - 2rem, 54rem);
+  margin: 0 auto;
+  padding: 2rem 0 5rem;
+}
+
+.workspace-header {
+  margin: 1rem 0 2rem;
+}
+
+.workspace-header h1 {
+  max-width: 22ch;
+  font-size: clamp(2.2rem, 7vw, 3.75rem);
+}
+
+.workspace-content {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.empty-state,
+.editor-section {
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid #d6ded8;
+  border-radius: 1rem;
+  background: #fffefa;
+}
+
+.empty-state h2,
+.editor-section h2 {
+  margin-top: 0;
+  letter-spacing: -0.02em;
+}
+
+.empty-state .primary-action {
+  margin-top: 1rem;
+}
+
+.card-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-link {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  min-height: 5rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid #d6ded8;
+  border-radius: 0.8rem;
+  background: #fffefa;
+  color: #18312c;
+  text-decoration: none;
+}
+
+.card-link:hover {
+  border-color: #66877b;
+}
+
+.card-link strong,
+.card-link small {
+  display: block;
+}
+
+.card-link small {
+  margin-top: 0.3rem;
+  color: #60736d;
+}
+
+.card-icon {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #e9f1eb;
+  font-size: 1.25rem;
+}
+
+.card-arrow {
+  color: #54766d;
+  font-size: 1.75rem;
+}
+
+.workspace-content > .primary-action {
+  justify-self: start;
+}
+
+.auth-form select:focus-visible,
+.card-editor input:focus-visible,
+.card-editor select:focus-visible {
+  outline: 3px solid #d38b38;
+  outline-offset: 2px;
+}
+
+.card-editor {
+  display: grid;
+  gap: 1rem;
+}
+
+.card-editor-header {
+  margin-bottom: 1.5rem;
+}
+
+.save-indicator {
+  margin: 0;
+  color: #54766d;
+  font-size: 0.92rem;
+}
+
+.save-indicator.saving {
+  color: #76571c;
+}
+
+.save-indicator.error {
+  color: #8b2518;
+}
+
+.editor-section {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.editor-section > label,
+.field-grid label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 700;
+}
+
+.card-editor input {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #74877f;
+  border-radius: 0.45rem;
+  background: white;
+  color: #18312c;
+  font: inherit;
+}
+
+.section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.section-heading h2 {
+  margin-bottom: 0.3rem;
+}
+
+.field-help {
+  margin: 0;
+  color: #53665f;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.small-action {
+  min-height: 2.6rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #245548;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: #245548;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.repeat-card {
+  display: grid;
+  gap: 1rem;
+  margin: 0.25rem 0;
+  padding: 1rem;
+  border: 1px solid #d6ded8;
+  border-radius: 0.7rem;
+}
+
+.repeat-card legend {
+  padding: 0 0.35rem;
+  color: #315b4e;
+  font-weight: 700;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+.quantity-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.45rem;
+}
+
+.quantity-field select {
+  min-width: 6rem;
+}
+
+.danger-action {
+  color: #8b2518;
+}
+
+.empty-inline {
+  margin: 0.25rem 0 1rem;
+  color: #60736d;
+}
+
+.workspace-error {
+  margin: 0 0 1rem;
+}
+
+@media (max-width: 36rem) {
+  .workspace-page {
+    width: min(100% - 1.25rem, 54rem);
+    padding-top: 1.25rem;
+  }
+
+  .section-heading {
+    flex-direction: column;
+  }
+
+  .field-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .field-wide {
+    grid-column: auto;
+  }
 }

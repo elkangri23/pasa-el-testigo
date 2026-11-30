@@ -13,3 +13,4 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | [ADR-007](007-verificacion.md) | Propuesta para T09 y T28 | Desafíos y límites del destinatario |
 | [ADR-008](008-avisos.md) | Propuesta para T08 y T20 | Publicación y reintento de correo |
 | [ADR-009](009-registro-y-sesion.md) | Aceptada en T04 | Registro del creador y sesión |
+| [ADR-010](010-persistencia-de-fichas.md) | Aceptada en T05 | Contenido JSON cifrado y revisión optimista |

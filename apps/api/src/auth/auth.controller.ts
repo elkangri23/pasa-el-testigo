@@ -11,6 +11,7 @@ import {
   Res
 } from "@nestjs/common";
 import type { Response } from "express";
+import { readSessionCookie, sessionCookieName } from "./session-cookie";
 import {
   AuthService,
   RegistrationRequest,
@@ -18,26 +19,11 @@ import {
   SessionRequest
 } from "./auth.service";
 
-const sessionCookie = "pasa_sesion";
 const cookiePath = "/api/v1";
 const sessionDurationMs = 30 * 24 * 60 * 60 * 1000;
 
-function readSessionCookie(cookieHeader?: string): string | null {
-  if (!cookieHeader) return null;
-  for (const item of cookieHeader.split(";")) {
-    const separator = item.indexOf("=");
-    if (separator < 0 || item.slice(0, separator).trim() !== sessionCookie) continue;
-    try {
-      return decodeURIComponent(item.slice(separator + 1).trim());
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
 function setSessionCookie(response: Response, token: string): void {
-  response.cookie(sessionCookie, token, {
+  response.cookie(sessionCookieName, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -92,7 +78,7 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response
   ): Promise<void> {
     await this.auth.revokeSession(readSessionCookie(cookieHeader));
-    response.clearCookie(sessionCookie, {
+    response.clearCookie(sessionCookieName, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",

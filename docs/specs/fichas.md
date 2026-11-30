@@ -17,6 +17,33 @@ El formulario comienza con categoría/subtipo y nombre visible. Guardar la ficha
 
 **Contrato de guardado propuesto.** Enviar identificador de revisión y solo bloques modificados. Un guardado obsoleto devuelve conflicto con opción de recargar conservando el texto local de la sesión. Quitar una fila repetible modifica solo esa fila. Campo vacío, «No lo sé» y «Ninguna conocida» son valores distinguibles.
 
+### Alcance implementado para T05 · Primera ficha de mascota
+
+El recorrido inicial solo habilita la categoría `pet` y los subtipos `dog`, `cat` y `other`. El primer formulario solicita nombre visible (1–100 caracteres) y subtipo. Al confirmar crea la ficha vacía; la edición posterior no necesita un botón Guardar.
+
+La carga útil de mascota implementada es:
+
+```json
+{
+  "name": "Lilo",
+  "feeding": [
+    {"food":"Pienso","quantity":80,"unit":"g","time":"08:00","preparation":"","storageLocation":"Armario"}
+  ],
+  "walks": [{"time":"09:00","durationMinutes":25,"notes":""}],
+  "leashLocation":"Cajón de la entrada",
+  "veterinarians": {
+    "trusted":{"name":"","phone":"","address":"","hours":""},
+    "nearby":{"name":"","phone":"","address":"","hours":""}
+  }
+}
+```
+
+Una toma incluye alimento, cantidad opcional, unidad, hora local, preparación y ubicación de guardado. Se admiten hasta 12 tomas y 12 paseos. Cada paseo tiene hora, duración opcional de 1 a 1440 minutos e indicaciones. La ubicación de la correa y los dos contactos veterinarios son opcionales. Se aceptan unidades `g`, `kg`, `ml`, `l`, `porción`, `unidad`, `cucharadita` y `cucharada`. Nombre y textos se limitan y validan en el servidor, aunque el navegador también ofrezca límites.
+
+Las rutas `POST /cards`, `GET /cards`, `GET /cards/{id}` y `PATCH /cards/{id}` requieren cookie de cuenta. El POST recibe `{ "subtype": "dog", "payload": { ... } }`. GET por id devuelve `payload` y `revision`. PATCH recibe `{ "revision": 1, "payload": { ... } }`; la respuesta entrega revisión incrementada. El propietario se deriva de la sesión, no del cuerpo. Una ficha ajena o ausente devuelve la misma respuesta `404`; una sesión ausente o revocada devuelve `401`. Una revisión anterior devuelve `409 REVISION_CHANGED`.
+
+La interfaz persiste nombre, bloques y filas repetibles con una pausa de 700 ms. Las peticiones se serializan por pestaña, las respuestas se marcan `Cache-Control: no-store` y un error de red queda visible como estado de guardado fallido. El contenido JSON completo se cifra como un sobre AES-256-GCM ligado a `cards:{id}:payload`; véase [ADR-010](../adr/010-persistencia-de-fichas.md). El alcance no incluye aún fotos, salud ampliada, colaboradores ni compartir la ficha en un relevo.
+
 **Fotos.** Solo en campos previstos. Validar contenido y tamaño en servidor, sanear metadatos de ubicación y aplicar autorización al original y sus derivados. Eliminar por ficha también cubre versiones históricas y fotos compartidas. [ADR-005](../adr/005-fotos.md)
 
 **Colaboración.** Comprobar pertenencia y asignación por ficha antes de leer o modificar. Un editor modifica la base. La selección y el envío de una actualización a un relevo activo pertenecen al creador. [Matriz de permisos](../tecnica/dominio.md)

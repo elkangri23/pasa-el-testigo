@@ -8,7 +8,8 @@ Borrador de diseño para las rutas bajo `/api/v1`. Implementar y publicar OpenAP
 | POST /accounts/verification | Referencia de desafío, correo, PIN y contraseña | 204 y cookie de sesión tras verificar; hasta 5 intentos. El reenvío sustituye el desafío previo. |
 | POST /sessions y DELETE /sessions/current | Credencial válida y factor cuando proceda, o sesión actual | Cookie de cuenta protegida de 30 días o 204 al cerrar. |
 | GET /sessions/current | Cookie de sesión vigente | Correo e identificador de la cuenta; 401 si caducó o se revocó. |
-| POST /cards y PATCH /cards/{id} | Cuenta titular al crear. Titular/editor asignado al modificar. Tipo, nombre o cambios y revisión. | 201 con id y revisión inicial, 200 con revisión nueva, 409 si la revisión cambió. |
+| POST /cards y PATCH /cards/{id} | Cookie de sesión de titular. POST: subtipo y payload; PATCH: payload completo y revisión esperada. El propietario se deriva de sesión. | `201` con id/revisión inicial; `200` con payload/revisión nueva; `401` sesión inválida; `404` ficha ajena/inexistente; `409 REVISION_CHANGED` sin sobrescribir. `Cache-Control: no-store`. |
+| GET /cards y GET /cards/{id} | Cookie de sesión de titular. No aceptar propietario en la consulta. | Lista propia con resumen descifrado o payload propio con revisión; `401` sesión inválida y `404` para ficha ajena/inexistente. `Cache-Control: no-store`. |
 | POST /handoffs | Titular, fichas, inicio, fin, zona y selecciones iniciales | 201 con borrador propio y revisión. Validar que las fichas son gestionables por ese creador. |
 | POST /handoffs/{id}/preview | Titular, destinatario, revisión y momento simulado | 200 con la proyección individual. La simulación de hora está limitada a vista previa del titular. |
 | POST /handoffs/{id}/publish | Titular, revisión vista y clave de idempotencia | 201 la primera vez, resultado previo en reintento idéntico. Guarda versiones e intenciones de correo. |
