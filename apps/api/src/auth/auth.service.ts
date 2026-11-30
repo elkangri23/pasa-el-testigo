@@ -13,6 +13,7 @@ import * as zxcvbnEsPackage from "@zxcvbn-ts/language-es-es";
 import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
 import { createSmtpTransport } from "../mail/smtp-transport";
+import { TotpService } from "./totp.service";
 
 export interface RegistrationRequest {
   email: unknown;
@@ -97,7 +98,7 @@ export class AuthService {
     outputType: "encoded"
   });
 
-  constructor(private readonly database: DatabaseService) {}
+  constructor(private readonly database: DatabaseService, private readonly totp: TotpService) {}
 
   async requestRegistration(emailInput: unknown): Promise<{ challengeId: string; message: string }> {
     const genericMessage = "Si puedes registrar esta dirección, recibirás un código en tu correo.";
@@ -253,9 +254,9 @@ export class AuthService {
   }
 
   async signIn(input: SessionRequest): Promise<{
-    account: { id: string; email: string };
-    token: string;
-    expiresAt: Date;
+    token?: string;
+    expiresAt?: Date;
+    mfaChallenge?: string;
   }> {
     const email = normalizeEmail(input.email);
     const password = typeof input.password === "string" ? input.password : "";
@@ -264,7 +265,7 @@ export class AuthService {
     const result = await this.database.pool.query<{
       id: string;
       email: string;
-      password_hash: string;
+      password_hash: string | null;
       verified_at: Date | null;
     }>("SELECT id, email, password_hash, verified_at FROM accounts WHERE email = $1", [email]);
     const account = result.rows[0];
@@ -278,9 +279,11 @@ export class AuthService {
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
-      const session = await this.createSession(client, account.id);
+      const currentAccount = await client.query("SELECT id FROM accounts WHERE id = $1 AND verified_at IS NOT NULL FOR UPDATE", [account.id]);
+      if (!currentAccount.rowCount) throw new UnauthorizedException(invalidSessionMessage);
+      const session = await this.createSessionOrMfa(client, account.id);
       await client.query("COMMIT");
-      return { account: { id: account.id, email: account.email }, ...session };
+      return session;
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
       throw error;
@@ -316,13 +319,25 @@ export class AuthService {
     const hash = account.rows[0]?.password_hash ?? await this.dummyPasswordHash;
     const matches = await argon2Verify({ password: password || "invalid-password", hash });
     if (!account.rows[0]?.password_hash || !matches) throw new UnauthorizedException("No se ha podido reautenticar la cuenta.");
-    await this.database.pool.query(
-      "UPDATE account_sessions SET reauthenticated_at = now() WHERE id = $1 AND revoked_at IS NULL AND expires_at > now()",
-      [session.sessionId]
-    );
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT id FROM accounts WHERE id = $1 FOR UPDATE", [session.accountId]);
+      const totp = await client.query("SELECT 1 FROM account_totp_factors WHERE account_id = $1 AND enabled_at IS NOT NULL", [session.accountId]);
+      if (totp.rowCount) throw new ConflictException({ code: "TOTP_REAUTH_REQUIRED", message: "Usa un código TOTP o de recuperación para reautenticar esta cuenta." });
+      const updated = await client.query("UPDATE account_sessions SET reauthenticated_at = now() WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL AND expires_at > now() RETURNING id", [session.sessionId, session.accountId]);
+      if (!updated.rowCount) throw new UnauthorizedException("La sesión ya no está disponible.");
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
   }
 
-  async createExternalSession(accountId: string, googleSubject?: string): Promise<{ token: string; expiresAt: Date }> {
+  async reauthenticateWithTotp(token: string | null, code: unknown): Promise<void> {
+    const session = await this.getSessionContext(token);
+    await this.totp.verifyReauthentication(session, code);
+  }
+
+  async createExternalSession(accountId: string, googleSubject?: string): Promise<{ token?: string; expiresAt?: Date; mfaChallenge?: string }> {
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
@@ -335,7 +350,7 @@ export class AuthService {
         );
         if (!identity.rowCount) throw new UnauthorizedException("No se ha podido iniciar sesión con ese método.");
       }
-      const session = await this.createSession(client, accountId);
+      const session = await this.createSessionOrMfa(client, accountId);
       await client.query("COMMIT");
       return session;
     } catch (error) {
@@ -344,6 +359,22 @@ export class AuthService {
     } finally {
       client.release();
     }
+  }
+
+  async completeMfaLogin(challengeToken: string | null, code: unknown): Promise<{ token: string; expiresAt: Date }> {
+    const accountId = await this.totp.verifyLoginChallenge(challengeToken, code);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const account = await client.query("SELECT id FROM accounts WHERE id = $1 AND verified_at IS NOT NULL FOR UPDATE", [accountId]);
+      if (!account.rowCount) throw new UnauthorizedException("El segundo factor no es válido o ha caducado.");
+      const session = await this.createSession(client, accountId);
+      await client.query("COMMIT");
+      return session;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally { client.release(); }
   }
 
   async revokeSession(token: string | null): Promise<void> {
@@ -365,5 +396,12 @@ export class AuthService {
       [accountId, opaqueTokenHash(token), expiresAt]
     );
     return { token, expiresAt };
+  }
+
+  private async createSessionOrMfa(client: import("pg").PoolClient, accountId: string): Promise<{ token?: string; expiresAt?: Date; mfaChallenge?: string }> {
+    if (await this.totp.hasEnabledFactor(client, accountId)) {
+      return { mfaChallenge: await this.totp.issueLoginChallenge(client, accountId) };
+    }
+    return this.createSession(client, accountId);
   }
 }

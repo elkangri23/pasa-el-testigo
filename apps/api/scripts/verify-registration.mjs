@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -23,6 +23,36 @@ const syntheticEmails = [...addresses];
 const messages = new Set();
 const photoIdsForCleanup = new Set();
 const syntheticCandidate = "Relevo-" + randomBytes(48).toString("base64url") + "!1";
+
+function codeForTotp(secret, counter = Math.floor(Date.now() / 30_000)) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0; let value = 0; const bytes = [];
+  for (const char of secret) {
+    value = (value << 5) | alphabet.indexOf(char); bits += 5;
+    if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  const message = Buffer.alloc(8); message.writeBigUInt64BE(BigInt(counter));
+  const digest = createHmac("sha1", Buffer.from(bytes)).update(message).digest();
+  const offset = digest[digest.length - 1] & 15;
+  const binary = ((digest[offset] & 127) << 24) | ((digest[offset + 1] & 255) << 16) | ((digest[offset + 2] & 255) << 8) | (digest[offset + 3] & 255);
+  return String(binary % 1_000_000).padStart(6, "0");
+}
+function encodeBase32ForTest(bytes) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0; let value = 0; let output = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte; bits += 8;
+    while (bits >= 5) { output += alphabet[(value >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) output += alphabet[(value << (5 - bits)) & 31];
+  return output;
+}
+assert.equal(codeForTotp(encodeBase32ForTest(Buffer.from("1234567890".repeat(2))), 1), "287082");
+
+function cookiePair(response, name) {
+  const cookie = response.headers.getSetCookie().find((item) => item.startsWith(name + "="));
+  return cookie?.split(";")[0] ?? "";
+}
 
 async function requestCode(email) {
   const response = await fetch(apiBase + "/accounts", {
@@ -113,7 +143,7 @@ async function invitationRequest(path, method, cookie, body) {
   });
 }
 
-async function verifyAccountAuthenticators(cookie) {
+async function verifyAccountAuthenticators(cookie, email) {
   const methodsResponse = await fetch(apiBase + "/accounts/auth-methods", { headers: { Cookie: cookie } });
   assert.equal(methodsResponse.status, 200);
   const methods = await methodsResponse.json();
@@ -146,6 +176,128 @@ async function verifyAccountAuthenticators(cookie) {
   assert.equal((await fetch(apiBase + "/accounts/passkeys/reauth/options", { method: "POST", headers: { Cookie: cookie } })).status, 409);
   const googleAvailability = await fetch(apiBase + "/accounts/google/availability").then((response) => response.json());
   assert.equal(typeof googleAvailability.available, "boolean");
+
+  const totpSetupResponse = await fetch(apiBase + "/accounts/totp/setup", { method: "POST", headers: { Cookie: cookie } });
+  assert.equal(totpSetupResponse.status, 201);
+  const totpSetup = await totpSetupResponse.json();
+  assert.match(totpSetup.otpauthUrl, /^otpauth:\/\/totp\//);
+  const repeatedSetup = await fetch(apiBase + "/accounts/totp/setup", { method: "POST", headers: { Cookie: cookie } }).then((response) => response.json());
+  assert.equal(repeatedSetup.secret, totpSetup.secret);
+  const counter = Math.floor(Date.now() / 30_000);
+  const validTotp = codeForTotp(totpSetup.secret, counter);
+  const acceptedCodes = new Set([counter - 1, counter, counter + 1].map((step) => codeForTotp(totpSetup.secret, step)));
+  let invalidTotp = "000000";
+  while (acceptedCodes.has(invalidTotp)) invalidTotp = String((Number(invalidTotp) + 1) % 1_000_000).padStart(6, "0");
+  assert.equal((await fetch(apiBase + "/accounts/totp/enable", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ code: invalidTotp })
+  })).status, 401);
+  const enabledTotpResponse = await fetch(apiBase + "/accounts/totp/enable", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ code: validTotp })
+  });
+  assert.equal(enabledTotpResponse.status, 201);
+  const recoveryCodes = (await enabledTotpResponse.json()).recoveryCodes;
+  assert.equal(recoveryCodes.length, 10);
+  const enabledStatus = await fetch(apiBase + "/accounts/totp", { headers: { Cookie: cookie } }).then((response) => response.json());
+  assert.equal(enabledStatus.enabled, true);
+  assert.equal(enabledStatus.recoveryCodesRemaining, 10);
+  const enableNotice = await getLatestMessage((await fetch(apiBase + "/sessions/current", { headers: { Cookie: cookie } }).then((response) => response.json())).email, "Cambio de seguridad en tu cuenta");
+  assert.equal(enableNotice.Subject, "Cambio de seguridad en tu cuenta");
+  assert.equal(JSON.stringify(enableNotice).includes(recoveryCodes[0]), false);
+
+  const noticeCountBeforeRecovery = await mailboxMessageCount();
+  const firstMfaLogins = await Promise.all(Array.from({ length: 2 }, () => fetch(apiBase + "/sessions", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: syntheticCandidate })
+  })));
+  assert.deepEqual(firstMfaLogins.map((response) => response.status), [202, 202]);
+  assert.equal(cookiePair(firstMfaLogins[0], "pasa_sesion"), "");
+  const firstMfaCookies = firstMfaLogins.map((response) => cookiePair(response, "pasa_mfa"));
+  assert.ok(firstMfaCookies.every((value) => value.startsWith("pasa_mfa=")));
+  const concurrentRecoveryAttempts = await Promise.all(firstMfaCookies.map((mfaCookie) => fetch(apiBase + "/accounts/mfa/verify", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: mfaCookie }, body: JSON.stringify({ code: recoveryCodes[0] })
+  })));
+  assert.deepEqual(concurrentRecoveryAttempts.map((response) => response.status).sort(), [204, 401]);
+  const recoveredIndex = concurrentRecoveryAttempts.findIndex((response) => response.status === 204);
+  const recoveredLogin = concurrentRecoveryAttempts[recoveredIndex];
+  assert.equal(recoveredLogin.status, 204);
+  assert.equal(await mailboxMessageCount(), noticeCountBeforeRecovery + 1);
+  const recoveryNotice = await getLatestMessage(email, "Cambio de seguridad en tu cuenta");
+  assert.equal(JSON.stringify(recoveryNotice).includes(recoveryCodes[0]), false);
+  const recoveredSessionCookie = cookiePair(recoveredLogin, "pasa_sesion");
+  assert.match(recoveredSessionCookie, /^pasa_sesion=/);
+  assert.equal((await fetch(apiBase + "/accounts/mfa/verify", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: firstMfaCookies[recoveredIndex] }, body: JSON.stringify({ code: recoveryCodes[0] })
+  })).status, 401);
+
+  const secondMfaLogin = await fetch(apiBase + "/sessions", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: syntheticCandidate })
+  });
+  assert.equal(secondMfaLogin.status, 202);
+  const secondMfaCookie = cookiePair(secondMfaLogin, "pasa_mfa");
+  assert.equal((await fetch(apiBase + "/accounts/mfa/verify", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: secondMfaCookie }, body: JSON.stringify({ code: recoveryCodes[0] })
+  })).status, 401);
+  const limitedMfaLogin = await fetch(apiBase + "/sessions", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: syntheticCandidate })
+  });
+  assert.equal(limitedMfaLogin.status, 202);
+  const limitedMfaCookie = cookiePair(limitedMfaLogin, "pasa_mfa");
+  const failedMfaAttempts = await Promise.all(Array.from({ length: 5 }, () => fetch(apiBase + "/accounts/mfa/verify", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: limitedMfaCookie }, body: JSON.stringify({ code: "NO-ES-UN-CODIGO" })
+  })));
+  assert.deepEqual(failedMfaAttempts.map((response) => response.status), [401, 401, 401, 401, 401]);
+  const lockedFactor = await pool.query("SELECT locked_until > now() AS locked FROM account_totp_factors WHERE account_id = (SELECT id FROM accounts WHERE email = $1)", [email]);
+  assert.equal(lockedFactor.rows[0].locked, true);
+  await pool.query("UPDATE account_totp_factors SET failed_attempts = 0, locked_until = NULL WHERE account_id = (SELECT id FROM accounts WHERE email = $1)", [email]);
+  const freshMfaLogin = await fetch(apiBase + "/sessions", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: syntheticCandidate })
+  });
+  assert.equal(freshMfaLogin.status, 202);
+  const freshMfaCookie = cookiePair(freshMfaLogin, "pasa_mfa");
+  const futureTotp = codeForTotp(totpSetup.secret, counter + 1);
+  const totpLogin = await fetch(apiBase + "/accounts/mfa/verify", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: freshMfaCookie }, body: JSON.stringify({ code: futureTotp })
+  });
+  assert.equal(totpLogin.status, 204);
+  const finalMfaLogin = await fetch(apiBase + "/sessions", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: syntheticCandidate })
+  });
+  assert.equal(finalMfaLogin.status, 202);
+  const finalMfaCookie = cookiePair(finalMfaLogin, "pasa_mfa");
+  assert.equal((await fetch(apiBase + "/accounts/mfa/verify", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: finalMfaCookie }, body: JSON.stringify({ code: futureTotp })
+  })).status, 401);
+  const recoveryLogin = await fetch(apiBase + "/accounts/mfa/verify", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: finalMfaCookie }, body: JSON.stringify({ code: recoveryCodes[1] })
+  });
+  assert.equal(recoveryLogin.status, 204);
+  const finalSessionCookie = cookiePair(recoveryLogin, "pasa_sesion");
+  assert.equal((await fetch(apiBase + "/accounts/totp", { headers: { Cookie: finalSessionCookie } }).then((response) => response.json())).recoveryCodesRemaining, 8);
+  const sessionTokenForReauth = decodeURIComponent(finalSessionCookie.slice("pasa_sesion=".length));
+  await pool.query("UPDATE account_sessions SET reauthenticated_at = now() - interval '10 minutes' WHERE token_hash = $1", [createHash("sha256").update(sessionTokenForReauth, "utf8").digest("hex")]);
+  assert.equal((await fetch(apiBase + "/accounts/totp", { method: "DELETE", headers: { Cookie: finalSessionCookie } })).status, 409);
+  const passwordReauthWithTotp = await fetch(apiBase + "/accounts/reauth/password", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: finalSessionCookie }, body: JSON.stringify({ password: syntheticCandidate })
+  });
+  assert.equal(passwordReauthWithTotp.status, 409);
+  assert.equal((await passwordReauthWithTotp.json()).code, "TOTP_REAUTH_REQUIRED");
+  const lastAcceptedFactor = await pool.query("SELECT last_counter::text FROM account_totp_factors WHERE account_id = (SELECT id FROM accounts WHERE email = $1)", [email]);
+  const nextCounter = Number(lastAcceptedFactor.rows[0].last_counter) + 1;
+  while (Math.floor(Date.now() / 30_000) < nextCounter) {
+    await new Promise((resolveWait) => setTimeout(resolveWait, Math.min(1000, nextCounter * 30_000 - Date.now() + 25)));
+  }
+  const reauthCounter = Math.floor(Date.now() / 30_000);
+  const reauthTotpCode = codeForTotp(totpSetup.secret, reauthCounter);
+  assert.equal((await fetch(apiBase + "/accounts/reauth/totp", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: finalSessionCookie }, body: JSON.stringify({ code: reauthTotpCode })
+  })).status, 204);
+  const noticeCountBeforeDisable = await mailboxMessageCount();
+  assert.equal((await fetch(apiBase + "/accounts/totp", { method: "DELETE", headers: { Cookie: finalSessionCookie } })).status, 200);
+  assert.equal(await mailboxMessageCount(), noticeCountBeforeDisable + 1);
+  const disableNotice = await getLatestMessage(email, "Cambio de seguridad en tu cuenta");
+  assert.equal(JSON.stringify(disableNotice).includes(totpSetup.secret), false);
+  const disabledStatus = await fetch(apiBase + "/accounts/totp", { headers: { Cookie: finalSessionCookie } }).then((response) => response.json());
+  assert.equal(disabledStatus.enabled, false);
+  assert.equal(disabledStatus.recoveryCodesRemaining, 0);
 
   const passwordlessEmail = "google-only-" + randomUUID() + "@example.invalid";
   syntheticEmails.push(passwordlessEmail);
@@ -1807,7 +1959,7 @@ try {
   const current = await sessionRequest("/sessions/current", "GET", initialCookie);
   assert.equal(current.status, 200);
   assert.equal((await current.json()).email, email);
-  await verifyAccountAuthenticators(initialCookie);
+  await verifyAccountAuthenticators(initialCookie, email);
   const cardFixture = await verifyCards(initialCookie);
   const personFixture = await verifyPersonCards(initialCookie);
   await verifyChildExchanges(initialCookie, personFixture.childCardId);
@@ -1886,7 +2038,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, password reauthentication, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
+    "Registration, password reauthentication, TOTP activation, password MFA, concurrent recovery-code consumption, TOTP replay rejection, challenge and factor lockout, TOTP reauthentication, security notifications, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");
