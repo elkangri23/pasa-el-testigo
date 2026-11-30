@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseInterceptors
@@ -32,8 +33,8 @@ export class CardsController {
 
   @Get()
   @Header("Cache-Control", "no-store")
-  list(@Headers("cookie") cookieHeader?: string) {
-    return this.cards.list(readSessionCookie(cookieHeader));
+  list(@Headers("cookie") cookieHeader: string | undefined, @Query("includeArchived") includeArchived?: string) {
+    return this.cards.list(readSessionCookie(cookieHeader), includeArchived === "true");
   }
 
   @Post()
@@ -56,6 +57,30 @@ export class CardsController {
     @Body() body: PetCardUpdate
   ) {
     return this.cards.update(readSessionCookie(cookieHeader), cardId(id), body ?? {} as PetCardUpdate);
+  }
+
+  @Post(":id/archive")
+  @Header("Cache-Control", "no-store")
+  archive(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.cards.archive(readSessionCookie(cookieHeader), cardId(id));
+  }
+
+  @Post(":id/restore")
+  @Header("Cache-Control", "no-store")
+  restore(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.cards.restore(readSessionCookie(cookieHeader), cardId(id));
+  }
+
+  @Get(":id/deletion-impact")
+  @Header("Cache-Control", "no-store")
+  deletionImpact(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.cards.deletionImpact(readSessionCookie(cookieHeader), cardId(id));
+  }
+
+  @Delete(":id")
+  @Header("Cache-Control", "no-store")
+  delete(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string, @Body() body: { revision?: unknown; impactToken?: unknown }) {
+    return this.cards.delete(readSessionCookie(cookieHeader), cardId(id), body ?? {});
   }
 
   @Get(":id/collaborators")

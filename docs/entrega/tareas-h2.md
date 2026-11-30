@@ -103,11 +103,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrada.** [T14](../entrega/tareas-h2.md#t14), [T20](../entrega/tareas-h2.md#t20). [Spec de trabajo](../specs/fichas.md) · [v1.2 §5, 9](../../Pasa_el_Testigo_Especificacion.md) · [CU15](../producto/casos-de-uso.md#cu15).
 
-**Entrega.** Mostrar impacto antes de borrar. Retirar ficha, historial y fotos asociadas. Mantener el acceso autorizado a las restantes.
+**Entrega.** Añadir archivo reversible y recuperación. Antes de borrar definitivamente, mostrar impacto vigente y rechazar confirmación obsoleta. Retirar la ficha de borradores, previews, historial publicado y fotos. Mantener el acceso autorizado a las restantes; revocar invitación y sesiones si no queda ninguna.
 
-**Aceptación.** Archivar y recuperar conserva el relevo. Borrar la última ficha visible deja a ese destinatario sin contenido accesible.
+**Aceptación.** Archivar y recuperar oculta/restaura la ficha de la lista y no altera los relevos publicados. En un relevo de dos fichas, borrar una conserva el acceso a la otra y elimina la primera de todas las versiones, previews y descargas. Borrar la última ficha invalida la sesión del destinatario y elimina las versiones históricas. Un cambio de ficha o impacto desde la vista previa responde conflicto sin borrar. Las fotos se eliminan del volumen cifrado.
 
-**Evidencia.** Casos de una y dos fichas y purga de foto.
+**Evidencia.** [Acta T21](../evidencia/t21/acta.md): archivado/recuperación con relevo activo; preview de impacto y rechazo de token obsoleto; eliminación de una ficha en relevo doble conservando la restante; eliminación de la última con revocación; versión, preview, metadatos y fichero de foto purgados.
 
 <a id="t22"></a>
 ## T22 · Completar navegación y recordatorios
