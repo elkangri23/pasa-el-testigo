@@ -24,6 +24,7 @@ dist/
 **/dist/
 *.tsbuildinfo
 pnpm-debug.log
+postgres-data/
 
 # Despliegue privado de producción
 compose.prod.yml

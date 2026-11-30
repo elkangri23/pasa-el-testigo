@@ -24,9 +24,9 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrega.** Añadir PostgreSQL en Compose, primera migración y ruta de disponibilidad. Diferenciar proceso vivo de base disponible.
 
-**Aceptación.** Una base vacía acepta la migración. Si se detiene PostgreSQL, disponibilidad señala fallo y vuelve al restablecerlo.
+**Aceptación.** Una base vacía acepta la migración, que puede ejecutarse de nuevo sin duplicar su resultado. La ruta de vida del proceso sigue respondiendo aunque PostgreSQL se detenga. La ruta de disponibilidad devuelve 503 durante la caída y 200 después de restablecer la base.
 
-**Evidencia.** Resultado con base disponible, detenida y recuperada.
+**Evidencia.** Verificado el 30 de noviembre de 2026 con Docker Compose 5.6.1, Node 24.22.3 en la imagen de desarrollo y pg 8.23.1. `docker compose --env-file .env.example -f compose.example.yaml config --quiet` validó la configuración. `up --build` creó una base vacía, aplicó 0001_initial y arrancó la API. La ruta `/api/v1/health/ready` devolvió 200 con `database: up`. Después de detener PostgreSQL, `/api/v1/health/live` devolvió 200 y `ready` devolvió 503 con `database: down`. Al restaurar la base, `ready` volvió a 200. `pnpm install --frozen-lockfile` y `pnpm build` finalizaron correctamente. Se detuvieron los servicios conservando el volumen local.
 
 <a id="t03"></a>
 ## T03 · Preparar protección de campos sensibles

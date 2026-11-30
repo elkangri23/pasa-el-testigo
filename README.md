@@ -5,6 +5,8 @@ Pasa el Testigo ayuda a una familia a dejar instrucciones a quien se hace cargo 
 ## Trabajar en el proyecto
 
 - Requisitos locales: Node.js 24 y pnpm 12. Instalar dependencias con `pnpm install` y arrancar web/API con `pnpm dev`. La web queda en `http://127.0.0.1:3000` y la API en `http://127.0.0.1:3001`.
+- Para iniciar PostgreSQL y la API en Compose, copia `.env.example` a `.env` y ejecuta `docker compose -f compose.example.yaml up --build`. La base usa el puerto local 15432 para evitar el 5432 que suelen reservar otros servicios. El archivo de ejemplo contiene valores locales ficticios. Para parar los servicios, usa `docker compose -f compose.example.yaml down`. Para borrar también la base local, añade `--volumes`.
+- Con la base disponible, las migraciones se ejecutan al iniciar Compose. También puedes aplicarlas desde el host con `pnpm db:migrate`. La API diferencia proceso vivo en `/api/v1/health/live` de base disponible en `/api/v1/health/ready`.
 - Versiones fijadas en esta primera base: Node 24, pnpm 12.16.1, Next.js 16.4.6, React 19.3.1, NestJS 12.6.3 y TypeScript 5.9.3. El lockfile fija el árbol completo de dependencias.
 - Para crear una rama, escribir commits en español, subir cambios e integrarlos en `main`, seguir el [flujo de Git](CONTRIBUTING.md).
 - Las credenciales viven en `.env` local. La configuración Docker de producción queda fuera del repositorio. Consulta la [regla de seguridad y los ejemplos](docs/seguridad/secretos-y-configuracion.md).

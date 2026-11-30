@@ -12,6 +12,7 @@
     "dev:api": "pnpm --filter @relevame/contracts build && pnpm --filter @relevame/api dev",
     "build": "pnpm --filter @relevame/contracts build && pnpm --filter @relevame/web build && pnpm --filter @relevame/api build",
     "build:contracts": "pnpm --filter @relevame/contracts build",
+    "db:migrate": "pnpm --filter @relevame/api migrate",
     "start:web": "pnpm --filter @relevame/web start",
     "start:api": "pnpm --filter @relevame/api start"
   }
