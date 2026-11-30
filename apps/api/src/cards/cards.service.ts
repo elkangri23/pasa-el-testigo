@@ -21,6 +21,7 @@ export type PetCardPayload = {
   walks: Walk[];
   leashLocation: string;
   veterinarians: { trusted: Vet; nearby: Vet };
+  access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string };
 };
 
 export type PetCardInput = { subtype: unknown; payload: unknown };
@@ -118,6 +119,7 @@ function normalizePayload(value: unknown): PetCardPayload {
   });
 
   const vets = object(source.veterinarians) ?? {};
+  const access = object(source.access) ?? {};
   return {
     name,
     feeding,
@@ -126,6 +128,12 @@ function normalizePayload(value: unknown): PetCardPayload {
     veterinarians: {
       trusted: normalizeVet(vets.trusted, "Veterinario habitual"),
       nearby: normalizeVet(vets.nearby, "Veterinario alternativo")
+    },
+    access: {
+      entryInstructions: text(access.entryInstructions, "Las instrucciones de entrada", 500),
+      code: text(access.code, "El código de entrada", 120),
+      alarmCode: text(access.alarmCode, "El código de alarma", 120),
+      keyLocation: text(access.keyLocation, "La ubicación de las llaves", 160)
     }
   };
 }

@@ -7,7 +7,7 @@ const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1
 type Meal = { food: string; quantity: number | null; unit: string; time: string; preparation: string; storageLocation: string };
 type Walk = { time: string; durationMinutes: number | null; notes: string };
 type Vet = { name: string; phone: string; address: string; hours: string };
-type PetPayload = { name: string; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet } };
+type PetPayload = { name: string; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string } };
 type CardResult = { payload: PetPayload; revision: number; subtype: string };
 
 const emptyMeal = (): Meal => ({ food: "", quantity: null, unit: "g", time: "", preparation: "", storageLocation: "" });
@@ -15,7 +15,7 @@ const emptyWalk = (): Walk => ({ time: "", durationMinutes: null, notes: "" });
 const emptyVet = (): Vet => ({ name: "", phone: "", address: "", hours: "" });
 
 function emptyPayload(): PetPayload {
-  return { name: "", feeding: [], walks: [], leashLocation: "", veterinarians: { trusted: emptyVet(), nearby: emptyVet() } };
+  return { name: "", feeding: [], walks: [], leashLocation: "", veterinarians: { trusted: emptyVet(), nearby: emptyVet() }, access: { entryInstructions: "", code: "", alarmCode: "", keyLocation: "" } };
 }
 
 function readableError(body: unknown, fallback: string): string {
@@ -55,7 +55,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
         const nextPayload = { ...emptyPayload(), ...card.payload, veterinarians: {
           trusted: { ...emptyVet(), ...card.payload.veterinarians?.trusted },
           nearby: { ...emptyVet(), ...card.payload.veterinarians?.nearby }
-        } };
+        }, access: { ...emptyPayload().access, ...card.payload.access } };
         setPayload(nextPayload);
         latestPayload.current = nextPayload;
         setSubtype(card.subtype);
@@ -212,6 +212,19 @@ export default function CardEditor({ cardId }: { cardId: string }) {
                 </div>
               </fieldset>
             ))}
+          </section>
+
+          <section className="editor-section" aria-labelledby="access-title">
+            <h2 id="access-title">Acceso al domicilio (opcional)</h2>
+            <p className="field-help">Los códigos y la ubicación de las llaves solo se mostrarán al destinatario al comenzar el relevo.</p>
+            <label htmlFor="entry-instructions">Instrucciones de entrada</label>
+            <input id="entry-instructions" maxLength={500} value={payload.access.entryInstructions} onChange={(event) => setPayload((current) => ({ ...current, access: { ...current.access, entryInstructions: event.target.value } }))} />
+            <label htmlFor="entry-code">Código de entrada</label>
+            <input id="entry-code" autoComplete="off" maxLength={120} value={payload.access.code} onChange={(event) => setPayload((current) => ({ ...current, access: { ...current.access, code: event.target.value } }))} />
+            <label htmlFor="alarm-code">Código de alarma</label>
+            <input id="alarm-code" autoComplete="off" maxLength={120} value={payload.access.alarmCode} onChange={(event) => setPayload((current) => ({ ...current, access: { ...current.access, alarmCode: event.target.value } }))} />
+            <label htmlFor="key-location">Dónde están las llaves</label>
+            <input id="key-location" maxLength={160} value={payload.access.keyLocation} onChange={(event) => setPayload((current) => ({ ...current, access: { ...current.access, keyLocation: event.target.value } }))} />
           </section>
         </form>
       ) : error ? <p className="field-help workspace-content">Vuelve a tus fichas o inténtalo de nuevo.</p> : <p className="field-help workspace-content">Cargando ficha…</p>}

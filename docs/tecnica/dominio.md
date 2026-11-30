@@ -8,6 +8,8 @@ Diseño lógico propuesto a partir de §§3–6, 8–9 y 18. Los nombres de las 
 | Ficha y asignación | Una ficha tiene un creador, un tipo y una revisión. Una asignación une cuenta y ficha con consulta o edición. Archivar afecta a la lista habitual. |
 | Relevo y ocurrencia | Un relevo pertenece al creador. Su regla de calendario y zona generan periodos concretos con inicio, fin y notas de la ocasión. Un relevo puntual tiene una ocurrencia. |
 | Invitación | Vincula una persona, su correo y el periodo autorizado. Propuesta para series: una invitación por destinatario y ocurrencia. Resolver la experiencia de envío de una serie en ADR-006 antes de T19. |
+| Selección por destinatario | Una fila por destinatario y ficha con las rutas de campo permitidas. Nunca hereda campos de otra invitación. |
+| Previsualización | Copia cifrada de la proyección seleccionada, asociada a destinatario, versión del borrador y revisiones de ficha. T08 la publica sin volver a leer la ficha viva. |
 | Versión compartida | Pertenece a una invitación. Guarda la selección publicada y los valores de ese momento. Cada bloque conserva referencia a la ficha de origen para poder eliminarlo también del historial. |
 | Foto | Pertenece a un campo de ficha. La versión identifica qué foto se compartió. Los bytes solo se sirven después de comprobar invitación, campo, vigencia y borrado. |
 | Desafío y sesión de invitación | El código temporal vincula buzón, propósito e invitación. Una sesión identifica el navegador verificado y la invitación. Al cambiar destinatario se retiran todas las sesiones de la anterior. |

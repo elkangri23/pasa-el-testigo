@@ -97,7 +97,13 @@ async function verifyCards(cookie) {
     ],
     walks: [{ time: "09:00", durationMinutes: 25, notes: "Ruta tranquila" }],
     leashLocation: "Cajón de la entrada",
-    veterinarians: { trusted: { name: "Clínica ficticia", phone: "+34 600 000 001", address: "Calle de ejemplo", hours: "Lunes a viernes" }, nearby: {} }
+    veterinarians: { trusted: { name: "Clínica ficticia", phone: "+34 600 000 001", address: "Calle de ejemplo", hours: "Lunes a viernes" }, nearby: {} },
+    access: {
+      entryInstructions: "Llama al telefonillo ficticio",
+      code: "CODIGO-SINTETICO-123",
+      alarmCode: "ALARMA-SINTETICA-987",
+      keyLocation: "Buzón ficticio de pruebas"
+    }
   };
   const updated = await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), {
     method: "PATCH",
@@ -121,6 +127,7 @@ async function verifyCards(cookie) {
   assert.equal(ciphertext.rowCount, 1);
   assert.equal(ciphertext.rows[0].payload_ciphertext.includes("Lilo"), false);
   assert.equal(ciphertext.rows[0].payload_ciphertext.includes("Clínica ficticia"), false);
+  assert.equal(ciphertext.rows[0].payload_ciphertext.includes("CODIGO-SINTETICO-123"), false);
   assert.equal((await fetch(apiBase + "/cards")).status, 401);
 
   const otherEmail = addresses[4];
@@ -186,7 +193,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.equal(draft.revision, 1);
   assert.equal(draft.note, handoffInput.note);
   assert.deepEqual(draft.cardIds, [cardId]);
-  assert.deepEqual(draft.recipients, handoffInput.recipients);
+  assert.deepEqual(draft.recipients.map(({ name, email }) => ({ name, email })), handoffInput.recipients);
 
   const resumed = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id), { headers: { Cookie: cookie } });
   assert.equal(resumed.status, 200);
@@ -205,6 +212,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   const current = await updated.json();
   assert.equal(current.revision, 2);
   assert.equal(current.note, changedInput.note);
+  assert.deepEqual(current.recipients.map(({ id }) => id), draft.recipients.map(({ id }) => id));
 
   const stale = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id), {
     method: "PATCH",
@@ -225,6 +233,92 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.equal((await unchangedCard.json()).payload.name, "Lilo");
   assert.equal((await fetch(apiBase + "/handoffs")).status, 401);
   assert.equal((await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id), { headers: { Cookie: otherCookie } })).status, 404);
+
+  const fieldsResponse = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/fields", { headers: { Cookie: cookie } });
+  assert.equal(fieldsResponse.status, 200);
+  const fieldCards = await fieldsResponse.json();
+  const availableFields = fieldCards[0].fields;
+  assert.ok(availableFields.some((field) => field.path === "access.code" && field.protectedUntilStart));
+  assert.ok(availableFields.some((field) => field.path === "feeding.quantity" && !field.protectedUntilStart));
+
+  const selections = [
+    { recipientId: draft.recipients[0].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.unit", "feeding.time", "access.code", "access.keyLocation"] }] },
+    { recipientId: draft.recipients[1].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.time"] }] }
+  ];
+  const saveSelections = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/selections", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: current.revision, selections })
+  });
+  assert.equal(saveSelections.status, 200);
+  const selectedDraft = await saveSelections.json();
+  assert.equal(selectedDraft.revision, 3);
+  assert.deepEqual(selectedDraft.selections, selections);
+
+  const previews = [];
+  for (const recipient of draft.recipients) {
+    const previewResponse = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ revision: selectedDraft.revision, recipientId: recipient.id })
+    });
+    assert.equal(previewResponse.status, 201);
+    previews.push(await previewResponse.json());
+  }
+
+  const before = previews[0].before.cards[0];
+  const during = previews[0].during.cards[0];
+  assert.equal(before.payload.name, "Lilo");
+  assert.deepEqual(before.payload.feeding.map((meal) => [meal.quantity, meal.unit, meal.time]), [[80, "g", "08:00"], [120, "g", "19:30"]]);
+  assert.equal(JSON.stringify(before).includes("CODIGO-SINTETICO-123"), false);
+  assert.equal(JSON.stringify(before).includes("Buzón ficticio de pruebas"), false);
+  assert.ok(before.withheld.some((field) => field.path === "access.code" && field.availableAt === new Date(draft.startsAt).toISOString()));
+  assert.equal(during.payload.access.code, "CODIGO-SINTETICO-123");
+  assert.equal(during.payload.access.keyLocation, "Buzón ficticio de pruebas");
+  assert.equal(JSON.stringify(during).includes("ALARMA-SINTETICA-987"), false);
+  assert.equal(JSON.stringify(previews[1].during).includes("CODIGO-SINTETICO-123"), false);
+  assert.equal(JSON.stringify(previews[1].during).includes("Buzón ficticio de pruebas"), false);
+  assert.deepEqual(Object.keys(previews[0].before.cards[0].payload), ["name", "feeding"]);
+
+  const snapshotRows = await pool.query(
+    `SELECT p.snapshot_ciphertext, s.selected_fields
+     FROM handoff_previews p
+     JOIN handoff_recipient_selections s ON s.recipient_id = p.recipient_id
+     WHERE p.handoff_id = $1`, [draft.id]
+  );
+  assert.equal(snapshotRows.rowCount, 2);
+  assert.equal(snapshotRows.rows.some((row) => row.snapshot_ciphertext.includes("CODIGO-SINTETICO-123")), false);
+  assert.equal(snapshotRows.rows.find((row) => row.selected_fields.includes("access.code")) !== undefined, true);
+
+  const refreshedBase = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), { headers: { Cookie: cookie } });
+  const baseCard = await refreshedBase.json();
+  const changedBase = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: baseCard.revision, payload: { ...baseCard.payload, name: "Lilo actualizada" } })
+  });
+  assert.equal(changedBase.status, 200);
+  const frozenPreview = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/previews/" + encodeURIComponent(draft.recipients[0].id), { headers: { Cookie: cookie } });
+  assert.equal(frozenPreview.status, 200);
+  const frozen = await frozenPreview.json();
+  assert.equal(frozen.during.cards[0].payload.name, "Lilo");
+  assert.equal(frozen.stale, true);
+  assert.equal((await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/fields", { headers: { Cookie: otherCookie } })).status, 404);
+  assert.equal((await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/previews/" + encodeURIComponent(draft.recipients[0].id), { headers: { Cookie: otherCookie } })).status, 404);
+
+  for (const method of ["PATCH", "PUT"]) {
+    const preflight = await fetch(apiBase + "/handoffs", {
+      method: "OPTIONS",
+      headers: {
+        Origin: process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000",
+        "Access-Control-Request-Method": method,
+        "Access-Control-Request-Headers": "content-type"
+      }
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("access-control-allow-credentials"), "true");
+    assert.match(preflight.headers.get("access-control-allow-methods") ?? "", new RegExp(`\\b${method}\\b`));
+  }
 }
 
 try {
@@ -328,7 +422,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, card and draft verified: encrypted records, independent recipients, saved draft resumption, interval and daylight-saving validation, and stale revision rejection.\n"
+    "Registration, card, draft and preview verified: per-recipient field isolation, immutable encrypted snapshots, access-code time gate, calendar validation and stale revisions.\n"
   );
 } catch {
   process.stderr.write("Registration verification failed. Check the API, database and local mailbox.\n");

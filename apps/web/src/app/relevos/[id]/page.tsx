@@ -6,5 +6,5 @@ export default async function HandoffDraftPage({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { paso } = await searchParams;
-  return <HandoffWizard handoffId={id} initialStep={paso === "2" ? 2 : 1} />;
+  return <HandoffWizard handoffId={id} initialStep={paso === "3" ? 3 : paso === "2" ? 2 : 1} />;
 }

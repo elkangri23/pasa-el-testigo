@@ -424,6 +424,117 @@ h1 {
   color: #245548;
 }
 
+.recipient-tabs,
+.preview-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.recipient-tab,
+.preview-toggle button {
+  min-height: 2.7rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid #74877f;
+  border-radius: 999px;
+  background: white;
+  color: #245548;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.recipient-tab.selected,
+.preview-toggle button.selected {
+  border-color: #245548;
+  background: #245548;
+  color: white;
+}
+
+.field-choice-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.field-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.8rem;
+  border: 1px solid #d6ded8;
+  border-radius: 0.55rem;
+  cursor: pointer;
+}
+
+.field-choice input {
+  width: 1.25rem;
+  min-height: 1.25rem;
+  margin-top: 0.1rem;
+  accent-color: #245548;
+}
+
+.field-choice strong,
+.field-choice small {
+  display: block;
+}
+
+.field-choice small {
+  margin-top: 0.3rem;
+  color: #76571c;
+  font-weight: 400;
+}
+
+.preview-note {
+  margin: 0.75rem 0;
+  padding: 0.8rem;
+  border-left: 3px solid #54766d;
+  background: #f3f6f1;
+  color: #425d55;
+  line-height: 1.5;
+}
+
+.preview-card {
+  margin-top: 0.8rem;
+  padding: 1rem;
+  border: 1px solid #d6ded8;
+  border-radius: 0.7rem;
+  background: white;
+}
+
+.preview-card h3 {
+  margin: 0 0 0.75rem;
+}
+
+.preview-card dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.preview-card dl > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.preview-card dt {
+  color: #60736d;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.preview-card dd {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.withheld-fields {
+  margin: 0.85rem 0 0;
+  padding-left: 1.2rem;
+  color: #76571c;
+  line-height: 1.5;
+}
+
 .section-heading {
   display: flex;
   align-items: flex-start;

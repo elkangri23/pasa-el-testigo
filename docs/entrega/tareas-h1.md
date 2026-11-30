@@ -44,11 +44,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [ADR-002](../adr/002-versiones.md) · [Contratos de API](../specs/contratos-api.md).
 
-**Entrega.** Construir selección por invitación y vista previa para antes/durante. Reutilizar la proyección del servidor en la consulta final.
+**Entrega.** Seleccionar campos independientemente por destinatario y ficha. Generar vistas «Antes del inicio»/«Durante el relevo» mediante proyección de servidor y guardar snapshot cifrado con revisiones base para la publicación T08.
 
-**Aceptación.** Dos vistas de Lilo difieren solo en campos elegidos. Un cambio base posterior al envío no altera lo entregado. Datos de entrada sintéticos se omiten antes de inicio.
+**Aceptación.** Dos destinatarios pueden recibir conjuntos de campos distintos; los campos no seleccionados no aparecen en ninguna respuesta. Código de entrada, alarma y llaves seleccionados se sustituyen antes del inicio por su hora de disponibilidad del servidor, y aparecen durante solo para quien los seleccionó. Una vista conserva la selección y valores capturados aunque después cambie la ficha base; la API señala `stale` para exigir regeneración antes de enviar. Otro titular no puede leer catálogo, selección ni preview. El email cambiado crea una identidad sin selección previa.
 
-**Evidencia.** Comparación de los objetos proyectados con el mismo reloj.
+**Evidencia.** Verificado el 30 de noviembre de 2026 con `pnpm build` y `pnpm auth:verify`. La integración compara dos selecciones para Lilo, comprueba exclusión/cifrado de valores sensibles, la hora de desbloqueo, el snapshot inmutable/obsoleto tras editar la base, la persistencia de IDs, los códigos de preflight CORS y el aislamiento del titular.
 
 <a id="t08"></a>
 ## T08 · Emitir invitaciones individuales
