@@ -49,6 +49,28 @@ export class HandoffsController {
     return this.handoffs.getPublication(readSessionCookie(cookieHeader), handoffId(id));
   }
 
+  @Get(":id/repetitions")
+  @Header("Cache-Control", "no-store")
+  getRepetitions(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.handoffs.getRepetitions(readSessionCookie(cookieHeader), handoffId(id));
+  }
+
+  @Post(":id/repetitions")
+  @Header("Cache-Control", "no-store")
+  createRepetitions(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Body() body: { rule: unknown; untilDate: unknown }
+  ) {
+    return this.handoffs.createRepetitions(readSessionCookie(cookieHeader), handoffId(id), body ?? {} as { rule: unknown; untilDate: unknown });
+  }
+
+  @Post(":id/repetitions/apply-future")
+  @Header("Cache-Control", "no-store")
+  applyFutureRepetitions(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.handoffs.applyToFutureRepetitions(readSessionCookie(cookieHeader), handoffId(id));
+  }
+
   @Post(":id/invitations/:invitationId/replace")
   @Header("Cache-Control", "no-store")
   replaceRecipient(
@@ -130,5 +152,15 @@ export class HandoffsController {
     @Body() body: { revision: unknown }
   ) {
     return this.handoffs.publish(readSessionCookie(cookieHeader), handoffId(id), body?.revision, idempotencyKey);
+  }
+
+  @Post(":id/extend")
+  @Header("Cache-Control", "no-store")
+  extend(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Body() body: { endLocal: unknown }
+  ) {
+    return this.handoffs.extend(readSessionCookie(cookieHeader), handoffId(id), body?.endLocal);
   }
 }

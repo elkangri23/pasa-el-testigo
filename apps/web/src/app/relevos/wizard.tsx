@@ -19,7 +19,7 @@ type PreviewCard = { id: string; payload: Record<string, unknown>; withheld: Arr
 type PreviewProjection = { moment: "before_start" | "during_handoff"; startsAt: string; note: string; cards: PreviewCard[] };
 type PreviewResult = { recipientId: string; generatedAt: string; baseCardRevisions: Record<string, number>; stale: boolean; before: PreviewProjection; during: PreviewProjection };
 type PublicationResult = {
-  handoffId: string;
+  handoffId: string; startsAt: string; endsAt: string; timeZone: string;
   published: boolean;
   invitations: Array<{
     id: string; recipientId: string; recipientName: string; recipientEmail: string; url: string | null;
@@ -29,13 +29,31 @@ type PublicationResult = {
     receipt: { version: number; status: "pending" | "received"; receivedAt: string | null };
   }>;
 };
+type RecurrenceRule = { frequency: "daily" | "weekly" | "biweekly" } | { frequency: "selected_days"; weekdays: number[] };
+type RecurrenceConfig = { rule: RecurrenceRule; untilDate: string } | null;
+type SeriesInfo = { seriesId: string; occurrences: Array<{ id: string; date: string; number: number; startsAt: string; endsAt: string; status: "draft" | "published" | "cancelled"; revision: number; timeZone: string }> };
 type Draft = {
   id: string; startsAt: string; endsAt: string; timeZone: string; note: string;
   exchange: Exchange;
   assetDetails: AssetDetails;
   cardIds: string[]; recipients: Recipient[]; revision: number;
   selections: Array<{ recipientId: string; cards: SelectionCard[] }>;
+  recurrence?: RecurrenceConfig; seriesId?: string | null; occurrenceDate?: string | null; occurrenceNumber?: number | null;
 };
+
+function SeriesOccurrenceList({ series }: { series: SeriesInfo }) {
+  return <section className="editor-section">
+    <h2>Ocurrencias independientes</h2>
+    <p className="field-help">Cada fecha tiene su propio borrador, vista previa, enlace y vencimiento. Abre una ocurrencia para revisar o ajustar sus instrucciones sin cambiar las demás.</p>
+    <ul className="card-list">{series.occurrences.map((occurrence) => <li key={occurrence.id}>
+      <Link className="card-link" href={`/relevos/${occurrence.id}`}>
+        <span className="card-icon" aria-hidden="true">{occurrence.status === "published" ? "✓" : "↗"}</span>
+        <span><strong>Ocurrencia {occurrence.number} · {occurrence.status === "published" ? "Publicada" : "Borrador"}</strong><small>{displayTime(occurrence.startsAt, occurrence.timeZone)} · {occurrence.timeZone}</small></span>
+        <span className="card-arrow" aria-hidden="true">›</span>
+      </Link>
+    </li>)}</ul>
+  </section>;
+}
 
 function defaultLocalDate(dayOffset: number, hour: number): string {
   const date = new Date();
@@ -50,6 +68,11 @@ function inputForZone(instant: string, timeZone: string): string {
     year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
   }).formatToParts(new Date(instant)).map((part) => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+function weekdayForLocal(value: string): number {
+  const day = new Date(`${value.slice(0, 10)}T12:00:00`).getDay();
+  return day === 0 ? 7 : day;
 }
 
 function messageFrom(body: unknown, fallback: string): string {
@@ -132,6 +155,9 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const [timeZone, setTimeZone] = useState("Europe/Madrid");
   const [startLocal, setStartLocal] = useState("");
   const [endLocal, setEndLocal] = useState("");
+  const [recurrenceFrequency, setRecurrenceFrequency] = useState<"none" | RecurrenceRule["frequency"]>("none");
+  const [recurrenceWeekdays, setRecurrenceWeekdays] = useState<number[]>([]);
+  const [recurrenceUntil, setRecurrenceUntil] = useState("");
   const [note, setNote] = useState("");
   const [exchange, setExchange] = useState<Exchange>({});
   const [assetDetails, setAssetDetails] = useState<AssetDetails>({});
@@ -142,6 +168,9 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const [selectedRecipientId, setSelectedRecipientId] = useState("");
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [publication, setPublication] = useState<PublicationResult | null>(null);
+  const [seriesInfo, setSeriesInfo] = useState<SeriesInfo | null>(null);
+  const [applyFutureConfirmed, setApplyFutureConfirmed] = useState(false);
+  const [extensionEnd, setExtensionEnd] = useState("");
   const [replacementInvitationId, setReplacementInvitationId] = useState("");
   const [replacementName, setReplacementName] = useState("");
   const [replacementEmail, setReplacementEmail] = useState("");
@@ -157,15 +186,27 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const revisionRef = useRef(0);
   const savedSnapshot = useRef("");
   const inFlight = useRef<Promise<boolean> | null>(null);
-  const draftPayload = useRef({ cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails });
+  const recurrence: RecurrenceConfig = recurrenceFrequency === "none" ? null : {
+    rule: recurrenceFrequency === "selected_days" ? { frequency: recurrenceFrequency, weekdays: recurrenceWeekdays } : { frequency: recurrenceFrequency },
+    untilDate: recurrenceUntil
+  };
+  const draftPayload = useRef({ cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails, recurrence });
   const saveLatest = useRef<() => Promise<boolean>>(async () => false);
-  draftPayload.current = { cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails };
+  draftPayload.current = { cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails, recurrence };
+  const currentOccurrenceNumber = seriesInfo?.occurrences.find((occurrence) => occurrence.id === id)?.number ?? 1;
+
+  useEffect(() => {
+    if (publication) setExtensionEnd(inputForZone(publication.endsAt, publication.timeZone));
+  }, [publication?.endsAt, publication?.timeZone]);
 
   useEffect(() => {
     const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid";
     setTimeZone(deviceZone);
-    setStartLocal(defaultLocalDate(1, 16));
+    const defaultStart = defaultLocalDate(1, 16);
+    setStartLocal(defaultStart);
     setEndLocal(defaultLocalDate(2, 11));
+    setRecurrenceWeekdays([weekdayForLocal(defaultStart)]);
+    setRecurrenceUntil(defaultLocalDate(31, 12).slice(0, 10));
     const load = async () => {
       try {
         const [cardResponse, draftResponse] = await Promise.all([
@@ -181,6 +222,11 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             const publicationResponse = await fetch(`${apiBase}/handoffs/${encodeURIComponent(handoffId ?? "")}/publication`, { credentials: "include", cache: "no-store" });
             if (!publicationResponse.ok) throw new Error("No se ha podido abrir este relevo.");
             setPublication(await publicationResponse.json() as PublicationResult);
+            const seriesResponse = await fetch(`${apiBase}/handoffs/${encodeURIComponent(handoffId ?? "")}/repetitions`, { credentials: "include", cache: "no-store" });
+            if (seriesResponse.ok) {
+              const series = await seriesResponse.json() as { seriesId: string | null; occurrences: SeriesInfo["occurrences"] };
+              if (series.seriesId) setSeriesInfo({ seriesId: series.seriesId, occurrences: series.occurrences });
+            }
             setId(handoffId ?? "");
             idRef.current = handoffId ?? "";
             setStep(3);
@@ -194,6 +240,10 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             setTimeZone(draft.timeZone);
             setStartLocal(inputForZone(draft.startsAt, draft.timeZone));
             setEndLocal(inputForZone(draft.endsAt, draft.timeZone));
+            const savedRecurrence = draft.recurrence ?? null;
+            setRecurrenceFrequency(savedRecurrence?.rule.frequency ?? "none");
+            setRecurrenceWeekdays(savedRecurrence?.rule.frequency === "selected_days" ? savedRecurrence.rule.weekdays : []);
+            setRecurrenceUntil(savedRecurrence?.untilDate ?? defaultLocalDate(31, 12).slice(0, 10));
             setNote(draft.note);
             setExchange(draft.exchange ?? {});
             setAssetDetails(draft.assetDetails ?? {});
@@ -208,8 +258,16 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               note: draft.note,
               exchange: draft.exchange ?? {},
               assetDetails: draft.assetDetails ?? {},
-              recipients: draft.recipients
+              recipients: draft.recipients,
+              recurrence: savedRecurrence
             });
+            if (draft.seriesId) {
+              const seriesResponse = await fetch(`${apiBase}/handoffs/${encodeURIComponent(draft.id)}/repetitions`, { credentials: "include", cache: "no-store" });
+              if (seriesResponse.ok) {
+                const series = await seriesResponse.json() as { seriesId: string | null; occurrences: SeriesInfo["occurrences"] };
+                if (series.seriesId) setSeriesInfo({ seriesId: series.seriesId, occurrences: series.occurrences });
+              }
+            }
           }
         }
       } catch (caught) {
@@ -313,7 +371,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     if (hasIncompleteRecipient || JSON.stringify(draftPayload.current) === savedSnapshot.current) return;
     const timer = window.setTimeout(() => void saveLatest.current(), 700);
     return () => window.clearTimeout(timer);
-  }, [loading, selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails]);
+  }, [loading, selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails, recurrenceFrequency, recurrenceWeekdays, recurrenceUntil]);
 
   async function continueToRecipients(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -364,7 +422,8 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       note: saved.note,
       exchange: saved.exchange ?? {},
       assetDetails: saved.assetDetails ?? {},
-      recipients: saved.recipients
+      recipients: saved.recipients,
+      recurrence: saved.recurrence ?? null
     });
     setRecipients(saved.recipients);
     setAssetDetails(saved.assetDetails ?? {});
@@ -470,9 +529,62 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       const result = await response.json().catch(() => ({})) as PublicationResult & { message?: unknown };
       if (!response.ok) throw new Error(messageFrom(result, "No se ha podido publicar el relevo."));
       setPublication(result);
+      const seriesResponse = await fetch(`${apiBase}/handoffs/${encodeURIComponent(idRef.current)}/repetitions`, { credentials: "include", cache: "no-store" });
+      if (seriesResponse.ok) {
+        const series = await seriesResponse.json() as { seriesId: string | null; occurrences: SeriesInfo["occurrences"] };
+        if (series.seriesId) setSeriesInfo({ seriesId: series.seriesId, occurrences: series.occurrences });
+      }
       setMessage("El relevo está publicado. Puedes copiar o compartir cada enlace individual.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "No se ha podido publicar el relevo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function prepareSeries() {
+    if (!idRef.current || busy || recurrenceFrequency === "none") return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const saved = await saveDraft();
+      if (!saved) return;
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(idRef.current)}/repetitions`, {
+        method: "POST", credentials: "include", cache: "no-store",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({})
+      });
+      const result = await response.json().catch(() => ({})) as SeriesInfo & { message?: unknown };
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      if (!response.ok) throw new Error(messageFrom(result, "No se han podido preparar las ocurrencias."));
+      setSeriesInfo(result);
+      setMessage(`Se han preparado ${result.occurrences.length} borradores independientes. Cada uno conserva su periodo y vista previa.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se han podido preparar las ocurrencias.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyChangesToFuture() {
+    if (!idRef.current || busy || !applyFutureConfirmed) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const saved = await saveDraft();
+      if (!saved) return;
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(idRef.current)}/repetitions/apply-future`, {
+        method: "POST", credentials: "include", cache: "no-store"
+      });
+      const result = await response.json().catch(() => ({})) as { updated?: number; seriesId?: string; occurrences?: SeriesInfo["occurrences"] } & { message?: unknown };
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      if (!response.ok) throw new Error(messageFrom(result, "No se han podido aplicar los cambios futuros."));
+      if (result.seriesId && result.occurrences) setSeriesInfo({ seriesId: result.seriesId, occurrences: result.occurrences });
+      setApplyFutureConfirmed(false);
+      setMessage(`Cambios aplicados a ${result.updated ?? 0} ocurrencias futuras. Las anteriores conservan sus instrucciones.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se han podido aplicar los cambios futuros.");
     } finally {
       setBusy(false);
     }
@@ -583,6 +695,39 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     }
   }
 
+  async function extendPublishedHandoff(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!id || !extensionEnd || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/extend`, {
+        method: "POST", credentials: "include", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endLocal: extensionEnd })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      if (!response.ok) throw new Error(messageFrom(result, "No se ha podido ampliar el relevo."));
+      const current = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/publication`, {
+        credentials: "include", cache: "no-store"
+      });
+      if (!current.ok) throw new Error("El plazo se amplió, pero no se pudo actualizar el resumen.");
+      setPublication(await current.json() as PublicationResult);
+      const seriesResponse = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/repetitions`, { credentials: "include", cache: "no-store" });
+      if (seriesResponse.ok) {
+        const series = await seriesResponse.json() as { seriesId: string | null; occurrences: SeriesInfo["occurrences"] };
+        if (series.seriesId) setSeriesInfo({ seriesId: series.seriesId, occurrences: series.occurrences });
+      }
+      setMessage("Nuevo fin guardado. El acceso se mantendrá hasta ese momento.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se ha podido ampliar el relevo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function toggleCard(cardId: string) {
     const removing = selectedCards.includes(cardId);
     setSelectedCards((current) => removing ? current.filter((id) => id !== cardId) : [...current, cardId]);
@@ -627,6 +772,22 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               <label>Inicio<input required type="datetime-local" value={startLocal} onChange={(event) => setStartLocal(event.target.value)} /></label>
               <label>Fin<input required type="datetime-local" value={endLocal} onChange={(event) => setEndLocal(event.target.value)} /></label>
             </div>
+            <label htmlFor="recurrence-frequency">Repetición</label>
+            <select disabled={Boolean(seriesInfo)} id="recurrence-frequency" value={recurrenceFrequency} onChange={(event) => setRecurrenceFrequency(event.target.value as typeof recurrenceFrequency)}>
+              <option value="none">Una sola vez</option><option value="daily">Cada día</option><option value="selected_days">Días de la semana elegidos</option><option value="weekly">Cada semana</option><option value="biweekly">Cada dos semanas</option>
+            </select>
+            {recurrenceFrequency !== "none" ? <>
+              {recurrenceFrequency === "selected_days" ? <fieldset className="repeat-card">
+                <legend>Días de repetición</legend>
+                <div className="selection-list">{[[1, "Lunes"], [2, "Martes"], [3, "Miércoles"], [4, "Jueves"], [5, "Viernes"], [6, "Sábado"], [7, "Domingo"]].map(([value, label]) => <label className="selection-option" key={value}>
+                  <input disabled={Boolean(seriesInfo)} type="checkbox" checked={recurrenceWeekdays.includes(Number(value))} onChange={(event) => setRecurrenceWeekdays((current) => event.target.checked ? [...current, Number(value)].sort((a, b) => a - b) : current.filter((day) => day !== Number(value)))} />
+                  <span>{label}</span>
+                </label>)}</div>
+                <p className="field-help">Incluye el día de inicio para que la primera ocurrencia coincida con el periodo.</p>
+              </fieldset> : null}
+              <label>Repetir hasta<input disabled={Boolean(seriesInfo)} required type="date" min={startLocal.slice(0, 10)} value={recurrenceUntil} onChange={(event) => setRecurrenceUntil(event.target.value)} /></label>
+              <p className="field-help">La fecha final es inclusiva. Cada ocurrencia tendrá su propio enlace y periodo. La hora local del lugar se conserva aunque cambie la hora estacional.</p>
+            </> : null}
             <label htmlFor="period-note">Nota de esta ocasión (opcional)</label>
             <textarea id="period-note" maxLength={2000} rows={4} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Por ejemplo, la comida está ya medida en recipientes." />
             <p className="field-help">Esta nota pertenece al relevo y no cambia las fichas.</p>
@@ -696,6 +857,16 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
         </div>
       ) : publication ? (
         <section className="card-editor publication-result">
+          {seriesInfo ? <SeriesOccurrenceList series={seriesInfo} /> : null}
+          <section className="editor-section">
+            <h2>Periodo del relevo</h2>
+            <p className="field-help">Del {displayTime(publication.startsAt, publication.timeZone)} al {displayTime(publication.endsAt, publication.timeZone)} ({publication.timeZone}).</p>
+            {publication.invitations.some((invitation) => invitation.access.status === "active") ? <form onSubmit={(event) => void extendPublishedHandoff(event)}>
+              <label>Ampliar hasta<input required type="datetime-local" value={extensionEnd} onChange={(event) => setExtensionEnd(event.target.value)} /></label>
+              <p className="field-help">Solo se puede ampliar antes del vencimiento y el nuevo fin debe ser posterior al actual. La hora corresponde al lugar del relevo.</p>
+              <button className="secondary-action" disabled={busy || !extensionEnd} type="submit">{busy ? "Guardando…" : "Ampliar plazo"}</button>
+            </form> : null}
+          </section>
           <section className="editor-section">
             <h2>Invitaciones individuales</h2>
             <p className="field-help">Cada enlace corresponde al correo guardado para esa persona. El mensaje no contiene datos de las fichas.</p>
@@ -787,7 +958,21 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               })}
             </> : <p className="empty-inline">Genera la vista de esta persona para revisarla antes de continuar.</p>}
           </section>
-          <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => void returnToRecipients()} type="button">← Volver a destinatarios</button><Link className="secondary-action" href="/relevos">Mis borradores</Link><button className="primary-action" disabled={busy || fieldsLoading || recipients.length === 0 || recipients.some((recipient) => !(selections[recipient.id ?? ""]?.length))} onClick={() => void publishHandoff()} type="button">{busy ? "Publicando…" : "Publicar y enviar invitaciones"}</button></div>
+          {seriesInfo ? <>
+            <SeriesOccurrenceList series={seriesInfo} />
+            {seriesInfo.occurrences.some((occurrence) => occurrence.number > currentOccurrenceNumber && occurrence.status === "published") ? <p className="field-help">Hay ocurrencias futuras ya publicadas; la aplicación global de cambios está desactivada.</p> : null}
+            {!seriesInfo.occurrences.some((occurrence) => occurrence.number > currentOccurrenceNumber && occurrence.status === "published") && seriesInfo.occurrences.some((occurrence) => occurrence.number > currentOccurrenceNumber && occurrence.status === "draft") ? <section className="editor-section">
+              <h2>Aplicar cambios futuros</h2>
+              <p className="field-help">«Esta ocurrencia» se guarda con el botón principal. La opción siguiente copia a las ocurrencias futuras las fichas, destinatarios, selecciones y notas de esta ocurrencia, y vuelve a cifrar cada vista previa con su fecha. No modifica el pasado. Si una ocurrencia futura ya está publicada, la operación se rechaza completa.</p>
+              <label className="selection-option"><input checked={applyFutureConfirmed} onChange={(event) => setApplyFutureConfirmed(event.target.checked)} type="checkbox" /><span>He revisado esta vista previa y quiero aplicar sus cambios a las ocurrencias futuras.</span></label>
+              <button className="secondary-action" disabled={busy || !applyFutureConfirmed} type="button" onClick={() => void applyChangesToFuture()}>{busy ? "Aplicando…" : "Aplicar a esta y las futuras"}</button>
+            </section> : null}
+          </> : recurrence ? <section className="editor-section">
+            <h2>Ocurrencias de la serie</h2>
+            <p className="field-help">Primero genera las ocurrencias. Cada una conserva su propia invitación y se puede editar sin modificar las anteriores.</p>
+            <button className="secondary-action" disabled={busy || fieldsLoading || recipients.some((recipient) => !(selections[recipient.id ?? ""]?.length))} type="button" onClick={() => void prepareSeries()}>{busy ? "Preparando…" : "Preparar ocurrencias"}</button>
+          </section> : null}
+          <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => void returnToRecipients()} type="button">← Volver a destinatarios</button><Link className="secondary-action" href="/relevos">Mis borradores</Link><button className="primary-action" disabled={busy || fieldsLoading || (recurrence !== null && !seriesInfo) || recipients.length === 0 || recipients.some((recipient) => !(selections[recipient.id ?? ""]?.length))} onClick={() => void publishHandoff()} type="button">{busy ? "Publicando…" : recurrence !== null && !seriesInfo ? "Prepara las ocurrencias primero" : "Publicar esta ocurrencia"}</button></div>
         </section>
       )}
     </main>

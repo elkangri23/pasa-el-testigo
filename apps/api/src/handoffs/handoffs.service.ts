@@ -18,6 +18,7 @@ import {
   validateSelectedFields
 } from "./handoff-projection";
 import { InvitationMailer } from "./invitation-mailer";
+import { expandRecurrence, normalizeRecurrence, RecurrenceRule } from "./recurrence";
 
 export type HandoffInput = {
   cardIds: unknown;
@@ -28,6 +29,7 @@ export type HandoffInput = {
   exchange: unknown;
   assetDetails?: unknown;
   recipients: unknown;
+  recurrence?: unknown;
 };
 export type HandoffUpdate = HandoffInput & { revision: unknown };
 
@@ -53,6 +55,10 @@ type Handoff = {
   selections: HandoffSelection[];
   revision: number;
   updatedAt: Date;
+  seriesId?: string | null;
+  occurrenceDate?: string | null;
+  occurrenceNumber?: number | null;
+  recurrence?: { rule: RecurrenceRule; untilDate: string } | null;
 };
 
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -211,7 +217,7 @@ function offsetMinutes(format: Intl.DateTimeFormat, instant: number): number {
   return (localAsUtc - Math.floor(instant / 60000) * 60000) / 60000;
 }
 
-function resolveLocal(value: unknown, label: string, format: Intl.DateTimeFormat): Date {
+export function resolveLocal(value: unknown, label: string, format: Intl.DateTimeFormat): Date {
   if (typeof value !== "string") throw new BadRequestException(`${label} es obligatorio.`);
   const match = localDateTimePattern.exec(value);
   if (!match) throw new BadRequestException(`${label} debe incluir fecha y hora.`);
@@ -240,6 +246,29 @@ function resolveLocal(value: unknown, label: string, format: Intl.DateTimeFormat
     throw new BadRequestException(`${label} ocurre dos veces en esa zona por el cambio horario. Elige otra hora.`);
   }
   return new Date(matches[0]);
+}
+
+function dateOffset(from: string, to: string): number {
+  const [fromYear, fromMonth, fromDay] = from.split("-").map(Number);
+  const [toYear, toMonth, toDay] = to.split("-").map(Number);
+  return Math.round((Date.UTC(toYear, toMonth - 1, toDay) - Date.UTC(fromYear, fromMonth - 1, fromDay)) / 86_400_000);
+}
+
+function shiftDate(value: string, offset: number): string {
+  const [year, month, day] = value.split("-").map(Number);
+  const result = new Date(Date.UTC(year, month - 1, day + offset));
+  return result.toISOString().slice(0, 10);
+}
+
+function weekday(value: string): number {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay() || 7;
+}
+
+function valueTuples(rowCount: number, columnCount: number, casts: string[] = []): string {
+  return Array.from({ length: rowCount }, (_, row) =>
+    `(${Array.from({ length: columnCount }, (_, column) => `$${row * columnCount + column + 1}${casts[column] ? `::${casts[column]}` : ""}`).join(", ")})`
+  ).join(", ");
 }
 
 @Injectable()
@@ -277,6 +306,371 @@ export class HandoffsService {
     return this.readPublication(account.id, id);
   }
 
+  async getRepetitions(token: string | null, id: string) {
+    const account = await this.auth.getSession(token);
+    const result = await this.database.pool.query<{ series_id: string | null }>(
+      "SELECT series_id FROM handoffs WHERE id = $1 AND owner_id = $2",
+      [id, account.id]
+    );
+    if (!result.rowCount) throw new NotFoundException("No se ha encontrado este relevo.");
+    const seriesId = result.rows[0]?.series_id;
+    if (!seriesId) return { seriesId: null, occurrences: [] };
+    return { seriesId, occurrences: await this.readSeriesOccurrences(this.database.pool, seriesId) };
+  }
+
+  async createRepetitions(token: string | null, id: string, input: { rule: unknown; untilDate: unknown }) {
+    const account = await this.auth.getSession(token);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const baseResult = await client.query<{
+        id: string; starts_at: Date; ends_at: Date; time_zone: string; status: string; revision: number;
+        series_id: string | null; note_ciphertext: string; exchange_ciphertext: string; asset_details_ciphertext: string;
+        recurrence_rule: RecurrenceRule | null; recurrence_until_date: string | null;
+      }>(
+        `SELECT id, starts_at, ends_at, time_zone, status, revision, series_id,
+                note_ciphertext, exchange_ciphertext, asset_details_ciphertext, recurrence_rule, recurrence_until_date::text
+         FROM handoffs WHERE id = $1 AND owner_id = $2 FOR UPDATE`,
+        [id, account.id]
+      );
+      const base = baseResult.rows[0];
+      if (!base || base.status !== "draft") throw new NotFoundException("No se ha encontrado este borrador.");
+      const rule = base.recurrence_rule ? normalizeRecurrence(base.recurrence_rule) : normalizeRecurrence(input.rule);
+      const untilDate = base.recurrence_until_date ?? shortText(input.untilDate, "La fecha final de repetición", 10);
+      if (base.series_id) {
+        const existing = await client.query<{ frequency: string; weekdays: number[]; until_date: string }>(
+          "SELECT frequency, weekdays, until_date::text FROM handoff_series WHERE id = $1 AND owner_id = $2",
+          [base.series_id, account.id]
+        );
+        const saved = existing.rows[0];
+        const equivalent = saved && saved.frequency === rule.frequency && saved.until_date === untilDate &&
+          JSON.stringify(saved.weekdays) === JSON.stringify(rule.frequency === "selected_days" ? [...rule.weekdays].sort() : []);
+        if (!equivalent) throw new ConflictException({ code: "SERIES_ALREADY_EXISTS", message: "Este borrador ya pertenece a una serie con otra pauta." });
+        const occurrences = await this.readSeriesOccurrences(client, base.series_id);
+        await client.query("COMMIT");
+        return { seriesId: base.series_id, occurrences };
+      }
+
+      if (base.status !== "draft") throw new ConflictException({ code: "SERIES_DRAFT_REQUIRED", message: "Solo se puede repetir un borrador." });
+      const startLocal = formattedKey(formatter(base.time_zone), base.starts_at.getTime());
+      const endLocal = formattedKey(formatter(base.time_zone), base.ends_at.getTime());
+      const startDate = startLocal.slice(0, 10);
+      const endDayOffset = dateOffset(startDate, endLocal.slice(0, 10));
+      const dates = expandRecurrence(startDate, untilDate, rule);
+      if (rule.frequency === "selected_days" && !rule.weekdays.includes(weekday(startDate))) {
+        throw new BadRequestException("Incluye el día de inicio entre los días seleccionados.");
+      }
+      if (dates.length < 2) throw new BadRequestException("La pauta y fecha final deben generar al menos dos ocurrencias.");
+
+      const recipients = await client.query<{
+        id: string; position: number; name_ciphertext: string; email_ciphertext: string;
+      }>(
+        "SELECT id, position, name_ciphertext, email_ciphertext FROM handoff_recipients WHERE handoff_id = $1 ORDER BY position FOR UPDATE",
+        [id]
+      );
+      if (!recipients.rowCount) throw new BadRequestException("Añade destinatarios antes de crear las ocurrencias.");
+      const previews = await client.query<{
+        recipient_id: string; handoff_revision: number; base_card_revisions: Record<string, number>;
+        selection_fingerprint: string; snapshot_ciphertext: string; generated_at: Date;
+      }>(
+        `SELECT p.recipient_id, p.handoff_revision, p.base_card_revisions,
+                p.selection_fingerprint, p.snapshot_ciphertext, p.generated_at
+         FROM handoff_previews p JOIN handoff_recipients r ON r.id = p.recipient_id
+         WHERE p.handoff_id = $1 ORDER BY r.position FOR UPDATE OF p`,
+        [id]
+      );
+      if (previews.rowCount !== recipients.rowCount || previews.rows.some((preview) => preview.handoff_revision !== base.revision)) {
+        throw new ConflictException({ code: "PREVIEW_REQUIRED", message: "Genera una vista previa actualizada para cada destinatario antes de crear la serie." });
+      }
+      const allCardIds = [...new Set(previews.rows.flatMap((preview) => Object.keys(preview.base_card_revisions ?? {})))];
+      const cardRows = await client.query<{ id: string; revision: number }>(
+        "SELECT id, revision FROM cards WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND archived_at IS NULL FOR SHARE",
+        [allCardIds, account.id]
+      );
+      const cardRevisions = new Map(cardRows.rows.map((card) => [card.id, card.revision]));
+      if (previews.rows.some((preview) => Object.entries(preview.base_card_revisions ?? {}).some(([cardId, revision]) => cardRevisions.get(cardId) !== revision))) {
+        throw new ConflictException({ code: "PREVIEW_STALE", message: "Una ficha cambió. Actualiza y revisa las vistas previas antes de crear la serie." });
+      }
+
+      const seriesId = randomUUID();
+      const weekdays = rule.frequency === "selected_days" ? [...rule.weekdays].sort((a, b) => a - b) : [];
+      await client.query(
+        `INSERT INTO handoff_series (id, owner_id, frequency, weekdays, until_date, time_zone)
+         VALUES ($1, $2, $3, $4, $5::date, $6)`,
+        [seriesId, account.id, rule.frequency, weekdays, untilDate, base.time_zone]
+      );
+      await client.query(
+        "UPDATE handoffs SET series_id = $1, occurrence_date = $2::date, occurrence_number = 1 WHERE id = $3",
+        [seriesId, dates[0], id]
+      );
+      const selections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[] }>(
+        `SELECT s.recipient_id, s.card_id, s.selected_fields
+         FROM handoff_recipient_selections s JOIN handoff_recipients r ON r.id = s.recipient_id
+         WHERE r.handoff_id = $1 ORDER BY r.position, s.card_id`, [id]
+      );
+      const previewsByRecipient = new Map(previews.rows.map((preview) => [preview.recipient_id, preview]));
+      const handoffValues: unknown[][] = [];
+      const recipientValues: unknown[][] = [];
+      const selectionValues: unknown[][] = [];
+      const previewValues: unknown[][] = [];
+      const recipientPlaintext = recipients.rows.map((recipient) => ({
+        ...recipient,
+        name: this.encryption.decrypt(recipient.name_ciphertext, `handoffs:${id}:recipients:${recipient.id}:name`),
+        email: this.encryption.decrypt(recipient.email_ciphertext, `handoffs:${id}:recipients:${recipient.id}:email`)
+      }));
+      const previewPlaintext = new Map(previews.rows.map((preview) => [
+        preview.recipient_id,
+        JSON.parse(this.encryption.decrypt(preview.snapshot_ciphertext, `handoffs:${id}:recipients:${preview.recipient_id}:preview`)) as Record<string, unknown>
+      ]));
+      const note = this.encryption.decrypt(base.note_ciphertext, `handoffs:${id}:note`);
+      const exchange = this.encryption.decrypt(base.exchange_ciphertext, `handoffs:${id}:exchange`);
+      const assetDetails = this.encryption.decrypt(base.asset_details_ciphertext, `handoffs:${id}:asset-details`);
+      const occurrenceIds: string[] = [];
+      for (const [index, date] of dates.slice(1).entries()) {
+        const occurrenceId = randomUUID();
+        occurrenceIds.push(occurrenceId);
+        const number = index + 2;
+        const occurrenceStart = resolveLocal(`${date}${startLocal.slice(10)}`, "El inicio de una ocurrencia", formatter(base.time_zone));
+        const endDate = shiftDate(date, endDayOffset);
+        const occurrenceEnd = resolveLocal(`${endDate}${endLocal.slice(10)}`, "El fin de una ocurrencia", formatter(base.time_zone));
+        if (occurrenceEnd.getTime() <= occurrenceStart.getTime()) {
+          throw new BadRequestException("Cada fin de ocurrencia debe ser posterior a su inicio.");
+        }
+        handoffValues.push([occurrenceId, account.id, occurrenceStart, occurrenceEnd, base.time_zone,
+          this.encryption.encrypt(note, `handoffs:${occurrenceId}:note`),
+          this.encryption.encrypt(exchange, `handoffs:${occurrenceId}:exchange`),
+          this.encryption.encrypt(assetDetails, `handoffs:${occurrenceId}:asset-details`), seriesId, date, number]);
+        for (const recipient of recipientPlaintext) {
+          const newRecipientId = randomUUID();
+          recipientValues.push([newRecipientId, occurrenceId, recipient.position,
+            this.encryption.encrypt(recipient.name, `handoffs:${occurrenceId}:recipients:${newRecipientId}:name`),
+            this.encryption.encrypt(recipient.email, `handoffs:${occurrenceId}:recipients:${newRecipientId}:email`)]);
+          for (const selection of selections.rows.filter((row) => row.recipient_id === recipient.id)) {
+            selectionValues.push([newRecipientId, selection.card_id, selection.selected_fields]);
+          }
+          const preview = previewsByRecipient.get(recipient.id);
+          if (!preview) throw new InternalServerErrorException("Falta una vista previa de destinatario.");
+          const snapshot = { ...previewPlaintext.get(recipient.id) } as Record<string, unknown>;
+          snapshot.startsAt = occurrenceStart.toISOString();
+          previewValues.push([newRecipientId, occurrenceId, JSON.stringify(preview.base_card_revisions), preview.selection_fingerprint,
+            this.encryption.encrypt(JSON.stringify(snapshot), `handoffs:${occurrenceId}:recipients:${newRecipientId}:preview`), preview.generated_at]);
+        }
+      }
+      await client.query(
+        `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext,
+           exchange_ciphertext, asset_details_ciphertext, series_id, occurrence_date, occurrence_number)
+         VALUES ${valueTuples(handoffValues.length, 11, ["uuid", "uuid", "timestamptz", "timestamptz", "text", "text", "text", "text", "uuid", "date", "integer"])}`,
+        handoffValues.flat()
+      );
+      await client.query(
+        `INSERT INTO handoff_cards (handoff_id, card_id)
+         SELECT occurrences.id, hc.card_id FROM unnest($1::uuid[]) AS occurrences(id)
+         CROSS JOIN handoff_cards hc WHERE hc.handoff_id = $2`, [occurrenceIds, id]
+      );
+      await client.query(
+        `INSERT INTO handoff_recipients (id, handoff_id, position, name_ciphertext, email_ciphertext)
+         VALUES ${valueTuples(recipientValues.length, 5, ["uuid", "uuid", "smallint", "text", "text"])}`,
+        recipientValues.flat()
+      );
+      if (selectionValues.length) await client.query(
+        `INSERT INTO handoff_recipient_selections (recipient_id, card_id, selected_fields)
+         VALUES ${valueTuples(selectionValues.length, 3, ["uuid", "uuid", "text[]"])}`,
+        selectionValues.flat()
+      );
+      const previewRows = previewValues.map((_, row) => {
+        const position = row * 6;
+        return `($${position + 1}::uuid, $${position + 2}::uuid, 1, $${position + 3}::jsonb,
+          $${position + 4}::text, $${position + 5}::text, $${position + 6}::timestamptz)`;
+      }).join(", ");
+      await client.query(
+        `INSERT INTO handoff_previews (recipient_id, handoff_id, handoff_revision,
+           base_card_revisions, selection_fingerprint, snapshot_ciphertext, generated_at)
+         VALUES ${previewRows}`,
+        previewValues.flat()
+      );
+      await client.query("COMMIT");
+      return { seriesId, occurrences: await this.readSeriesOccurrences(this.database.pool, seriesId) };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se han podido preparar las ocurrencias.");
+    } finally {
+      client.release();
+    }
+  }
+
+  async applyToFutureRepetitions(token: string | null, id: string) {
+    const account = await this.auth.getSession(token);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const sourceResult = await client.query<{
+        id: string; series_id: string | null; occurrence_number: number | null; starts_at: Date; revision: number;
+        status: string; note_ciphertext: string; exchange_ciphertext: string; asset_details_ciphertext: string;
+      }>(
+        `SELECT id, series_id, occurrence_number, starts_at, revision, status,
+                note_ciphertext, exchange_ciphertext, asset_details_ciphertext
+         FROM handoffs WHERE id = $1 AND owner_id = $2 FOR UPDATE`,
+        [id, account.id]
+      );
+      const source = sourceResult.rows[0];
+      if (!source || source.status !== "draft" || !source.series_id || !source.occurrence_number) {
+        throw new ConflictException({ code: "SERIES_DRAFT_REQUIRED", message: "Elige una ocurrencia de una serie que siga en borrador." });
+      }
+      const futureOccurrences = await client.query<{ id: string; starts_at: Date; revision: number; status: string }>(
+        `SELECT id, starts_at, revision, status FROM handoffs
+         WHERE series_id = $1 AND occurrence_number > $2
+         ORDER BY occurrence_number FOR UPDATE`,
+        [source.series_id, source.occurrence_number]
+      );
+      if (futureOccurrences.rows.some((occurrence) => occurrence.status === "published")) {
+        throw new ConflictException({ code: "PUBLISHED_FUTURE_OCCURRENCE", message: "Hay ocurrencias futuras ya publicadas. No se ha cambiado ninguna." });
+      }
+      const sourceRecipients = await client.query<{
+        id: string; position: number; name_ciphertext: string; email_ciphertext: string;
+        snapshot_ciphertext: string; base_card_revisions: Record<string, number>; selection_fingerprint: string; generated_at: Date;
+        preview_revision: number;
+      }>(
+        `SELECT r.id, r.position, r.name_ciphertext, r.email_ciphertext,
+                p.snapshot_ciphertext, p.base_card_revisions, p.selection_fingerprint,
+                p.generated_at, p.handoff_revision AS preview_revision
+         FROM handoff_recipients r LEFT JOIN handoff_previews p ON p.recipient_id = r.id AND p.handoff_id = r.handoff_id
+         WHERE r.handoff_id = $1 ORDER BY r.position FOR UPDATE OF r`,
+        [id]
+      );
+      if (!sourceRecipients.rowCount || sourceRecipients.rows.some((row) => !row.snapshot_ciphertext || row.preview_revision !== source.revision)) {
+        throw new ConflictException({ code: "PREVIEW_REQUIRED", message: "Guarda y revisa la vista previa de esta ocurrencia antes de aplicar cambios." });
+      }
+      const cardIds = await client.query<{ card_id: string }>("SELECT card_id FROM handoff_cards WHERE handoff_id = $1 ORDER BY card_id", [id]);
+      const sourceSelections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[] }>(
+        `SELECT s.recipient_id, s.card_id, s.selected_fields FROM handoff_recipient_selections s
+         JOIN handoff_recipients r ON r.id = s.recipient_id WHERE r.handoff_id = $1 ORDER BY r.position, s.card_id`, [id]
+      );
+      const revisions = new Map<string, number>();
+      for (const recipient of sourceRecipients.rows) {
+        for (const [cardId, revision] of Object.entries(recipient.base_card_revisions ?? {})) revisions.set(cardId, revision);
+      }
+      const currentCards = await client.query<{ id: string; revision: number }>(
+        "SELECT id, revision FROM cards WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND archived_at IS NULL FOR SHARE",
+        [[...revisions.keys()], account.id]
+      );
+      const currentRevisions = new Map(currentCards.rows.map((card) => [card.id, card.revision]));
+      if ([...revisions].some(([cardId, revision]) => currentRevisions.get(cardId) !== revision)) {
+        throw new ConflictException({ code: "PREVIEW_STALE", message: "Una ficha cambió. Actualiza la vista previa antes de copiar los cambios." });
+      }
+      const targets = futureOccurrences.rows.filter((occurrence) => occurrence.status === "draft");
+      const targetIds = targets.map((target) => target.id);
+      const handoffValues: unknown[][] = [];
+      const recipientValues: unknown[][] = [];
+      const selectionValues: unknown[][] = [];
+      const previewValues: unknown[][] = [];
+      for (const target of targets) {
+        const nextRevision = target.revision + 1;
+        handoffValues.push([target.id,
+          this.encryption.encrypt(this.encryption.decrypt(source.note_ciphertext, `handoffs:${id}:note`), `handoffs:${target.id}:note`),
+          this.encryption.encrypt(this.encryption.decrypt(source.exchange_ciphertext, `handoffs:${id}:exchange`), `handoffs:${target.id}:exchange`),
+          this.encryption.encrypt(this.encryption.decrypt(source.asset_details_ciphertext, `handoffs:${id}:asset-details`), `handoffs:${target.id}:asset-details`),
+          nextRevision]);
+        for (const sourceRecipient of sourceRecipients.rows) {
+          const recipientId = randomUUID();
+          const name = this.encryption.decrypt(sourceRecipient.name_ciphertext, `handoffs:${id}:recipients:${sourceRecipient.id}:name`);
+          const email = this.encryption.decrypt(sourceRecipient.email_ciphertext, `handoffs:${id}:recipients:${sourceRecipient.id}:email`);
+          recipientValues.push([recipientId, target.id, sourceRecipient.position,
+            this.encryption.encrypt(name, `handoffs:${target.id}:recipients:${recipientId}:name`),
+            this.encryption.encrypt(email, `handoffs:${target.id}:recipients:${recipientId}:email`)]);
+          for (const selection of sourceSelections.rows.filter((row) => row.recipient_id === sourceRecipient.id)) {
+            selectionValues.push([recipientId, selection.card_id, selection.selected_fields]);
+          }
+          const snapshot = JSON.parse(this.encryption.decrypt(
+            sourceRecipient.snapshot_ciphertext, `handoffs:${id}:recipients:${sourceRecipient.id}:preview`
+          )) as { startsAt: string };
+          snapshot.startsAt = target.starts_at.toISOString();
+          previewValues.push([recipientId, target.id, nextRevision, JSON.stringify(sourceRecipient.base_card_revisions), sourceRecipient.selection_fingerprint,
+            this.encryption.encrypt(JSON.stringify(snapshot), `handoffs:${target.id}:recipients:${recipientId}:preview`), sourceRecipient.generated_at]);
+        }
+      }
+      if (targetIds.length) {
+        await client.query("DELETE FROM handoff_recipients WHERE handoff_id = ANY($1::uuid[])", [targetIds]);
+        await client.query(
+          `UPDATE handoffs AS h SET note_ciphertext = v.note_ciphertext,
+             exchange_ciphertext = v.exchange_ciphertext, asset_details_ciphertext = v.asset_details_ciphertext,
+             revision = v.revision::integer, updated_at = now()
+           FROM (VALUES ${valueTuples(handoffValues.length, 5, ["uuid", "text", "text", "text", "integer"])}) AS v(id, note_ciphertext, exchange_ciphertext, asset_details_ciphertext, revision)
+           WHERE h.id = v.id`, handoffValues.flat()
+        );
+        await client.query("DELETE FROM handoff_cards WHERE handoff_id = ANY($1::uuid[])", [targetIds]);
+        await client.query(
+          `INSERT INTO handoff_cards (handoff_id, card_id)
+           SELECT targets.id, hc.card_id FROM unnest($1::uuid[]) AS targets(id)
+           CROSS JOIN handoff_cards hc WHERE hc.handoff_id = $2`, [targetIds, id]
+        );
+        await client.query(
+          `INSERT INTO handoff_recipients (id, handoff_id, position, name_ciphertext, email_ciphertext)
+           VALUES ${valueTuples(recipientValues.length, 5)}`, recipientValues.flat()
+        );
+        if (selectionValues.length) await client.query(
+          `INSERT INTO handoff_recipient_selections (recipient_id, card_id, selected_fields)
+           VALUES ${valueTuples(selectionValues.length, 3)}`, selectionValues.flat()
+        );
+        await client.query(
+          `INSERT INTO handoff_previews (recipient_id, handoff_id, handoff_revision,
+             base_card_revisions, selection_fingerprint, snapshot_ciphertext, generated_at)
+           VALUES ${valueTuples(previewValues.length, 7)}`, previewValues.flat()
+        );
+      }
+      await client.query("COMMIT");
+      return { seriesId: source.series_id, updated: targets.length, occurrences: await this.readSeriesOccurrences(this.database.pool, source.series_id) };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se han podido aplicar los cambios a las ocurrencias futuras.");
+    } finally {
+      client.release();
+    }
+  }
+
+  async extend(token: string | null, id: string, endLocalInput: unknown) {
+    const account = await this.auth.getSession(token);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const currentResult = await client.query<{ ends_at: Date; time_zone: string; status: string }>(
+        "SELECT ends_at, time_zone, status FROM handoffs WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+        [id, account.id]
+      );
+      const current = currentResult.rows[0];
+      if (!current || current.status !== "published") throw new NotFoundException("No se ha encontrado este relevo publicado.");
+      const active = await client.query<{ active: boolean }>(
+        "SELECT ends_at > clock_timestamp() AS active FROM handoffs WHERE id = $1",
+        [id]
+      );
+      if (!active.rows[0]?.active) {
+        throw new ConflictException({ code: "HANDOFF_EXPIRED", message: "El relevo ya ha terminado y no se puede ampliar." });
+      }
+      const nextEnd = resolveLocal(endLocalInput, "El nuevo fin", formatter(current.time_zone));
+      if (nextEnd.getTime() <= current.ends_at.getTime()) {
+        throw new BadRequestException("El nuevo fin debe ser posterior al fin actual.");
+      }
+      const updated = await client.query<{ ends_at: Date }>(
+        `UPDATE handoffs SET ends_at = $1, updated_at = now()
+         WHERE id = $2 AND owner_id = $3 AND status = 'published' AND ends_at > clock_timestamp()
+         RETURNING ends_at`,
+        [nextEnd, id, account.id]
+      );
+      if (!updated.rowCount) {
+        throw new ConflictException({ code: "HANDOFF_EXPIRED", message: "El relevo ha terminado y no se puede ampliar." });
+      }
+      await client.query("COMMIT");
+      return { handoffId: id, endsAt: updated.rows[0].ends_at, timeZone: current.time_zone };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido ampliar el relevo.");
+    } finally {
+      client.release();
+    }
+  }
+
   async create(token: string | null, input: HandoffInput): Promise<Handoff> {
     const account = await this.auth.getSession(token);
     const data = this.normalize(input);
@@ -288,12 +682,14 @@ export class HandoffsService {
     try {
       await client.query("BEGIN");
       await client.query(
-        `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext, asset_details_ciphertext)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext, asset_details_ciphertext,
+           recurrence_rule, recurrence_until_date)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::date)`,
         [id, account.id, data.startsAt, data.endsAt, data.timeZone,
           this.encryption.encrypt(data.note, `handoffs:${id}:note`),
           this.encryption.encrypt(JSON.stringify(data.exchange), `handoffs:${id}:exchange`),
-          this.encryption.encrypt(JSON.stringify(data.assetDetails), `handoffs:${id}:asset-details`)]
+          this.encryption.encrypt(JSON.stringify(data.assetDetails), `handoffs:${id}:asset-details`),
+          data.recurrence ? JSON.stringify(data.recurrence.rule) : null, data.recurrence?.untilDate ?? null]
       );
       await this.replaceCards(client, id, data.cardIds);
       await this.replaceRecipients(client, id, data.recipients);
@@ -323,12 +719,16 @@ export class HandoffsService {
       const updated = await client.query(
         `UPDATE handoffs SET starts_at = $1, ends_at = $2, time_zone = $3,
            note_ciphertext = $4, exchange_ciphertext = $5, asset_details_ciphertext = $6,
+           recurrence_rule = CASE WHEN series_id IS NULL THEN $7::jsonb ELSE recurrence_rule END,
+           recurrence_until_date = CASE WHEN series_id IS NULL THEN $8::date ELSE recurrence_until_date END,
            revision = revision + 1, updated_at = now()
-         WHERE id = $7 AND owner_id = $8 AND revision = $9 AND status = 'draft'
+         WHERE id = $9 AND owner_id = $10 AND revision = $11 AND status = 'draft'
          RETURNING id`,
         [data.startsAt, data.endsAt, data.timeZone, this.encryption.encrypt(data.note, `handoffs:${id}:note`),
           this.encryption.encrypt(JSON.stringify(data.exchange), `handoffs:${id}:exchange`),
-          this.encryption.encrypt(JSON.stringify(data.assetDetails), `handoffs:${id}:asset-details`), id, account.id, input.revision]
+          this.encryption.encrypt(JSON.stringify(data.assetDetails), `handoffs:${id}:asset-details`),
+          data.recurrence ? JSON.stringify(data.recurrence.rule) : null, data.recurrence?.untilDate ?? null,
+          id, account.id, input.revision]
       );
       if (!updated.rowCount) {
         const existing = await client.query(
@@ -614,8 +1014,9 @@ export class HandoffsService {
       await client.query("BEGIN");
       const handoffResult = await client.query<{
         status: string; revision: number; publication_key: string | null; publication_fingerprint: string | null;
+        series_id: string | null; recurrence_rule: RecurrenceRule | null;
       }>(
-        `SELECT status, revision, publication_key, publication_fingerprint
+        `SELECT status, revision, publication_key, publication_fingerprint, series_id, recurrence_rule
          FROM handoffs WHERE id = $1 AND owner_id = $2 FOR UPDATE`,
         [id, account.id]
       );
@@ -639,6 +1040,9 @@ export class HandoffsService {
         await client.query("COMMIT");
       } else {
         if (handoff.status !== "draft") throw new ConflictException({ code: "HANDOFF_NOT_PUBLISHABLE", message: "Este relevo ya no se puede publicar." });
+        if (handoff.recurrence_rule && !handoff.series_id) {
+          throw new ConflictException({ code: "SERIES_NOT_PREPARED", message: "Prepara las ocurrencias de esta serie antes de publicar." });
+        }
         if (handoff.revision !== expectedRevision) {
           throw new ConflictException({ code: "REVISION_CHANGED", message: "El relevo cambió. Recarga y revisa la vista previa antes de publicar." });
         }
@@ -1000,10 +1404,10 @@ export class HandoffsService {
       invitation_id: string; token_ciphertext: string; recipient_id: string; name_ciphertext: string;
       email_ciphertext: string; handoff_id: string; status: string; attempts: number; sent_at: Date | null;
       version: number; received_at: Date | null;
-      snapshot_ciphertext: string; revoked_at: Date | null; ends_at: Date; access_status: "active" | "revoked" | "expired";
+      snapshot_ciphertext: string; revoked_at: Date | null; starts_at: Date; ends_at: Date; time_zone: string; access_status: "active" | "revoked" | "expired";
     }>(
       `SELECT i.id AS invitation_id, i.token_ciphertext, i.version, receipt.received_at,
-              i.revoked_at, h.ends_at,
+              i.revoked_at, h.starts_at, h.ends_at, h.time_zone,
               CASE WHEN i.revoked_at IS NOT NULL THEN 'revoked'
                    WHEN h.ends_at <= now() THEN 'expired' ELSE 'active' END AS access_status,
               v.snapshot_ciphertext, r.id AS recipient_id,
@@ -1021,6 +1425,9 @@ export class HandoffsService {
     return {
       handoffId,
       published: true,
+      startsAt: result.rows[0].starts_at,
+      endsAt: result.rows[0].ends_at,
+      timeZone: result.rows[0].time_zone,
       invitations: result.rows.map((row) => {
         const invitationToken = row.access_status === "active"
           ? this.encryption.decrypt(row.token_ciphertext, `invitations:${row.invitation_id}:token`)
@@ -1131,6 +1538,20 @@ export class HandoffsService {
     if (endsAt.getTime() <= startsAt.getTime()) {
       throw new BadRequestException("El fin debe ser posterior al inicio.");
     }
+    const recurrence = (() => {
+      if (input.recurrence === undefined || input.recurrence === null) return null;
+      const source = record(input.recurrence);
+      if (!source) throw new BadRequestException("La repetición no es válida.");
+      const rule = normalizeRecurrence(source.rule);
+      const untilDate = shortText(source.untilDate, "La fecha final de repetición", 10);
+      const startDate = formattedKey(format, startsAt.getTime()).slice(0, 10);
+      const dates = expandRecurrence(startDate, untilDate, rule);
+      if (dates.length < 2) throw new BadRequestException("La pauta y fecha final deben generar al menos dos ocurrencias.");
+      if (rule.frequency === "selected_days" && !rule.weekdays.includes(weekday(startDate))) {
+        throw new BadRequestException("Incluye el día de inicio entre los días seleccionados.");
+      }
+      return { rule, untilDate };
+    })();
     return {
       timeZone,
       startsAt,
@@ -1139,7 +1560,8 @@ export class HandoffsService {
       note: shortText(input.note, "La nota del periodo", 2000),
       exchange: normalizeExchange(input.exchange),
       assetDetails: normalizeAssetDetails(input.assetDetails),
-      recipients: normalizeRecipients(input.recipients)
+      recipients: normalizeRecipients(input.recipients),
+      recurrence
     };
   }
 
@@ -1244,8 +1666,11 @@ export class HandoffsService {
   private async readDraft(ownerId: string, id: string): Promise<Handoff> {
     const result = await this.database.pool.query<{
       id: string; starts_at: Date; ends_at: Date; time_zone: string; note_ciphertext: string; exchange_ciphertext: string; asset_details_ciphertext: string; revision: number; updated_at: Date;
+      series_id: string | null; occurrence_date: string | null; occurrence_number: number | null;
+      recurrence_rule: RecurrenceRule | null; recurrence_until_date: string | null;
     }>(
-      `SELECT id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext, asset_details_ciphertext, revision, updated_at
+      `SELECT id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext, asset_details_ciphertext, revision, updated_at,
+              series_id, occurrence_date::text, occurrence_number, recurrence_rule, recurrence_until_date::text
        FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft'`,
       [id, ownerId]
     );
@@ -1284,7 +1709,28 @@ export class HandoffsService {
         }))
       })),
       revision: row.revision,
-      updatedAt: row.updated_at
+      updatedAt: row.updated_at,
+      seriesId: row.series_id,
+      occurrenceDate: row.occurrence_date,
+      occurrenceNumber: row.occurrence_number,
+      recurrence: row.recurrence_rule && row.recurrence_until_date
+        ? { rule: normalizeRecurrence(row.recurrence_rule), untilDate: row.recurrence_until_date }
+        : null
     };
+  }
+
+  private async readSeriesOccurrences(database: Pick<DatabaseService["pool"], "query">, seriesId: string) {
+    const result = await database.query<{
+      id: string; occurrence_date: string; occurrence_number: number; starts_at: Date; ends_at: Date; status: string; revision: number; time_zone: string;
+    }>(
+      `SELECT h.id, h.occurrence_date::text, h.occurrence_number, h.starts_at, h.ends_at, h.status, h.revision, s.time_zone
+       FROM handoffs h JOIN handoff_series s ON s.id = h.series_id
+       WHERE h.series_id = $1 ORDER BY h.occurrence_number`,
+      [seriesId]
+    );
+    return result.rows.map((row) => ({
+      id: row.id, date: row.occurrence_date, number: row.occurrence_number,
+      startsAt: row.starts_at, endsAt: row.ends_at, status: row.status, revision: row.revision, timeZone: row.time_zone
+    }));
   }
 }
