@@ -42,6 +42,12 @@ export class HandoffsController {
     return this.handoffs.get(readSessionCookie(cookieHeader), handoffId(id));
   }
 
+  @Get(":id/publication")
+  @Header("Cache-Control", "no-store")
+  getPublication(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.handoffs.getPublication(readSessionCookie(cookieHeader), handoffId(id));
+  }
+
   @Get(":id/fields")
   @Header("Cache-Control", "no-store")
   getFields(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
@@ -86,5 +92,16 @@ export class HandoffsController {
     @Param("recipientId") recipientId: string
   ) {
     return this.handoffs.getPreview(readSessionCookie(cookieHeader), handoffId(id), handoffId(recipientId));
+  }
+
+  @Post(":id/publish")
+  @Header("Cache-Control", "no-store")
+  publish(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Param("id") id: string,
+    @Body() body: { revision: unknown }
+  ) {
+    return this.handoffs.publish(readSessionCookie(cookieHeader), handoffId(id), body?.revision, idempotencyKey);
   }
 }

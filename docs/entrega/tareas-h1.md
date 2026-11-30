@@ -57,11 +57,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [ADR-008](../adr/008-avisos.md).
 
-**Entrega.** Publicar versiones y encolar correos por destinatario. Añadir copiar enlace y compartir cuando el dispositivo lo admita.
+**Entrega.** Publicar snapshots cifrados inmutables con un enlace opaco de 256 bits por destinatario. Guardar tokens cifrados para que una repetición idempotente recupere los mismos enlaces, y tokens hash para la búsqueda. Encolar correo genérico por destinatario en la misma transacción; permitir copiar enlace y usar compartir nativo.
 
-**Aceptación.** Repetir el envío tras perder su respuesta conserva la invitación lógica. Cada enlace lleva al correo asignado.
+**Aceptación.** La publicación requiere una vista previa vigente para cada destinatario y rechaza cambios base o revisiones obsoletas. Cada token resuelve solo a su destinatario y el mensaje no contiene datos de las fichas. Repetir la clave y revisión devuelve los mismos IDs/enlaces y no crea otra versión ni una segunda intención de correo. Un reintento de entrega reutiliza la invitación existente. Al reabrir la página publicada se recuperan los mismos enlaces.
 
-**Evidencia.** Dos mensajes ficticios depurados y resultado del reintento.
+**Evidencia.** Verificado el 30 de noviembre de 2026 con `pnpm build`, `pnpm auth:verify`, `pnpm crypto:verify` y `git diff --check`. Mailpit recibió dos mensajes sintéticos, uno por buzón, con enlaces diferentes y sin nombre de ficha, nota o códigos. La integración verificó el snapshot cifrado de versión, hash/cifrado de token, recuperación autenticada de enlaces, reintento con la misma invitación y enlace, ausencia de un correo duplicado al repetir una entrega confirmada, conflicto con clave diferente y aislamiento entre titulares. Los mensajes y cuentas sintéticos se eliminan al finalizar.
 
 <a id="t09"></a>
 ## T09 · Verificar el buzón del destinatario

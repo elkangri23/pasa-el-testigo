@@ -1,0 +1,25 @@
+import { createSmtpTransport } from "../mail/smtp-transport";
+
+export type InvitationMessage = { email: string; url: string };
+
+export class InvitationMailer {
+  private readonly transport = createSmtpTransport();
+
+  async sendInvitation(message: InvitationMessage): Promise<void> {
+    await this.transport.sendMail({
+      from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>",
+      to: message.email,
+      subject: "Tienes una invitación de cuidado",
+      text: `Te han enviado una invitación de cuidado. Abre este enlace para continuar:\n\n${message.url}\n\nSi no esperabas este mensaje, puedes ignorarlo.`
+    });
+  }
+
+  invitationUrl(token: string): string {
+    const configured = process.env.PUBLIC_APP_URL ?? process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000";
+    const base = new URL(configured);
+    if (base.protocol !== "https:" && base.hostname !== "127.0.0.1" && base.hostname !== "localhost") {
+      throw new Error("PUBLIC_APP_URL must use HTTPS outside local development.");
+    }
+    return new URL(`/invitacion/${encodeURIComponent(token)}`, base).toString();
+  }
+}

@@ -59,7 +59,7 @@ async function bootstrap() {
     origin: process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000",
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type"]
+    allowedHeaders: ["Content-Type", "Idempotency-Key"]
   });
   const port = Number(process.env.API_PORT ?? 3001);
   const host = process.env.API_HOST ?? "127.0.0.1";

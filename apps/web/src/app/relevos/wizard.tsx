@@ -13,6 +13,14 @@ type FieldCard = { id: string; subtype: string; fields: FieldOption[] };
 type PreviewCard = { id: string; payload: Record<string, unknown>; withheld: Array<{ path: string; label: string; availableAt: string }> };
 type PreviewProjection = { moment: "before_start" | "during_handoff"; startsAt: string; note: string; cards: PreviewCard[] };
 type PreviewResult = { recipientId: string; generatedAt: string; baseCardRevisions: Record<string, number>; stale: boolean; before: PreviewProjection; during: PreviewProjection };
+type PublicationResult = {
+  handoffId: string;
+  published: boolean;
+  invitations: Array<{
+    id: string; recipientId: string; recipientName: string; recipientEmail: string; url: string;
+    delivery: { status: "queued" | "sending" | "sent" | "failed"; attempts: number; sentAt: string | null };
+  }>;
+};
 type Draft = {
   id: string; startsAt: string; endsAt: string; timeZone: string; note: string;
   cardIds: string[]; recipients: Recipient[]; revision: number;
@@ -78,6 +86,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const [selections, setSelections] = useState<Record<string, SelectionCard[]>>({});
   const [selectedRecipientId, setSelectedRecipientId] = useState("");
   const [preview, setPreview] = useState<PreviewResult | null>(null);
+  const [publication, setPublication] = useState<PublicationResult | null>(null);
   const [previewMoment, setPreviewMoment] = useState<"before" | "during">("before");
   const [fieldsLoading, setFieldsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -108,27 +117,36 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
         const available = await cardResponse.json() as Card[];
         setCards(available);
         if (draftResponse) {
-          if (!draftResponse.ok) throw new Error("No se ha podido abrir este borrador.");
-          const draft = await draftResponse.json() as Draft;
-          setId(draft.id);
-          idRef.current = draft.id;
-          revisionRef.current = draft.revision;
-          setSelectedCards(draft.cardIds);
-          setTimeZone(draft.timeZone);
-          setStartLocal(inputForZone(draft.startsAt, draft.timeZone));
-          setEndLocal(inputForZone(draft.endsAt, draft.timeZone));
-          setNote(draft.note);
-          setRecipients(draft.recipients);
-          setSelectedRecipientId(draft.recipients[0]?.id ?? "");
-          setSelections(Object.fromEntries(draft.selections.map((selection) => [selection.recipientId, selection.cards])));
-          savedSnapshot.current = JSON.stringify({
-            cardIds: draft.cardIds,
-            startLocal: inputForZone(draft.startsAt, draft.timeZone),
-            endLocal: inputForZone(draft.endsAt, draft.timeZone),
-            timeZone: draft.timeZone,
-            note: draft.note,
-            recipients: draft.recipients
-          });
+          if (draftResponse.status === 404) {
+            const publicationResponse = await fetch(`${apiBase}/handoffs/${encodeURIComponent(handoffId ?? "")}/publication`, { credentials: "include", cache: "no-store" });
+            if (!publicationResponse.ok) throw new Error("No se ha podido abrir este relevo.");
+            setPublication(await publicationResponse.json() as PublicationResult);
+            setId(handoffId ?? "");
+            idRef.current = handoffId ?? "";
+            setStep(3);
+          } else {
+            if (!draftResponse.ok) throw new Error("No se ha podido abrir este borrador.");
+            const draft = await draftResponse.json() as Draft;
+            setId(draft.id);
+            idRef.current = draft.id;
+            revisionRef.current = draft.revision;
+            setSelectedCards(draft.cardIds);
+            setTimeZone(draft.timeZone);
+            setStartLocal(inputForZone(draft.startsAt, draft.timeZone));
+            setEndLocal(inputForZone(draft.endsAt, draft.timeZone));
+            setNote(draft.note);
+            setRecipients(draft.recipients);
+            setSelectedRecipientId(draft.recipients[0]?.id ?? "");
+            setSelections(Object.fromEntries(draft.selections.map((selection) => [selection.recipientId, selection.cards])));
+            savedSnapshot.current = JSON.stringify({
+              cardIds: draft.cardIds,
+              startLocal: inputForZone(draft.startsAt, draft.timeZone),
+              endLocal: inputForZone(draft.endsAt, draft.timeZone),
+              timeZone: draft.timeZone,
+              note: draft.note,
+              recipients: draft.recipients
+            });
+          }
         }
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "No se han podido cargar los datos.");
@@ -265,6 +283,15 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       return;
     }
     const saved = await response.json() as Draft;
+    revisionRef.current = saved.revision;
+    savedSnapshot.current = JSON.stringify({
+      cardIds: saved.cardIds,
+      startLocal: inputForZone(saved.startsAt, saved.timeZone),
+      endLocal: inputForZone(saved.endsAt, saved.timeZone),
+      timeZone: saved.timeZone,
+      note: saved.note,
+      recipients: saved.recipients
+    });
     setRecipients(saved.recipients);
     setSelectedRecipientId(saved.recipients[0]?.id ?? "");
     setSelections(Object.fromEntries(saved.selections.map((selection) => [selection.recipientId, selection.cards])));
@@ -340,6 +367,60 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     }
   }
 
+  async function publishHandoff() {
+    if (!idRef.current) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      let idempotencyKey = "";
+      const storageKey = `relevame:publish:${idRef.current}`;
+      try {
+        idempotencyKey = window.sessionStorage.getItem(storageKey) ?? "";
+        if (!idempotencyKey) {
+          idempotencyKey = window.crypto.randomUUID();
+          window.sessionStorage.setItem(storageKey, idempotencyKey);
+        }
+      } catch {
+        idempotencyKey = window.crypto.randomUUID();
+      }
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(idRef.current)}/publish`, {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({ revision: revisionRef.current })
+      });
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      const result = await response.json().catch(() => ({})) as PublicationResult & { message?: unknown };
+      if (!response.ok) throw new Error(messageFrom(result, "No se ha podido publicar el relevo."));
+      setPublication(result);
+      setMessage("El relevo está publicado. Puedes copiar o compartir cada enlace individual.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se ha podido publicar el relevo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyInvitation(url: string) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setMessage("Enlace copiado.");
+    } catch {
+      setError("No se pudo copiar el enlace. Selecciónalo y cópialo manualmente.");
+    }
+  }
+
+  async function shareInvitation(url: string, recipientName: string) {
+    if (!navigator.share) return;
+    try {
+      await navigator.share({ title: "Invitación de cuidado", text: `Invitación para ${recipientName}`, url });
+    } catch (caught) {
+      if (caught instanceof Error && caught.name !== "AbortError") setError("No se pudo abrir el menú para compartir.");
+    }
+  }
+
   function toggleCard(cardId: string) {
     setSelectedCards((current) => current.includes(cardId) ? current.filter((id) => id !== cardId) : [...current, cardId]);
   }
@@ -354,7 +435,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       </header>
       {error ? <p className="form-error workspace-error" role="alert">{error}</p> : null}
       {message ? <p className="success-message" role="status">{message}</p> : null}
-      {loading ? <p className="field-help">Cargando…</p> : cards.length === 0 ? (
+      {loading ? <p className="field-help">Cargando…</p> : cards.length === 0 && !publication ? (
         <div className="empty-state"><h2>Primero necesitas una ficha</h2><p className="field-help">Crea al menos una ficha y después vuelve a preparar el relevo.</p><Link className="primary-action" href="/fichas/nueva">Crear ficha</Link></div>
       ) : step === 1 ? (
         <form className="card-editor" onSubmit={continueToRecipients}>
@@ -399,6 +480,23 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
           </section>
           <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => void returnToPeriod()} type="button">← Volver al periodo</button><button className="secondary-action" disabled={busy} onClick={() => void saveDraft()} type="button">Guardar borrador</button><button className="primary-action" disabled={busy || recipients.length === 0} onClick={() => void continueToSelection()} type="button">Elegir campos</button></div>
         </div>
+      ) : publication ? (
+        <section className="card-editor publication-result">
+          <section className="editor-section">
+            <h2>Invitaciones individuales</h2>
+            <p className="field-help">Cada enlace corresponde al correo guardado para esa persona. El mensaje no contiene datos de las fichas.</p>
+            {publication.invitations.map((invitation) => <article className="invitation-result" key={invitation.id}>
+              <div><h3>{invitation.recipientName}</h3><p className="field-help">{invitation.recipientEmail} · {invitation.delivery.status === "sent" ? "enviado" : invitation.delivery.status === "sending" ? "enviándose" : invitation.delivery.status === "failed" ? "no se pudo enviar" : "pendiente de envío"}</p></div>
+              <label className="invitation-link-label">Enlace privado<input readOnly value={invitation.url} onFocus={(event) => event.currentTarget.select()} /></label>
+              <div className="wizard-actions">
+                <button className="secondary-action" type="button" onClick={() => void copyInvitation(invitation.url)}>Copiar enlace</button>
+                {typeof navigator !== "undefined" && "share" in navigator ? <button className="secondary-action" type="button" onClick={() => void shareInvitation(invitation.url, invitation.recipientName)}>Compartir…</button> : null}
+              </div>
+            </article>)}
+          </section>
+          {publication.invitations.some((invitation) => invitation.delivery.status !== "sent") ? <button className="primary-action" disabled={busy} type="button" onClick={() => void publishHandoff()}>{busy ? "Reintentando…" : "Reintentar envío pendiente"}</button> : null}
+          <div className="wizard-actions"><Link className="secondary-action" href="/relevos">Mis relevos</Link></div>
+        </section>
       ) : (
         <section className="card-editor" aria-busy={fieldsLoading}>
           <section className="editor-section">
@@ -444,7 +542,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               })}
             </> : <p className="empty-inline">Genera la vista de esta persona para revisarla antes de continuar.</p>}
           </section>
-          <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => void returnToRecipients()} type="button">← Volver a destinatarios</button><Link className="secondary-action" href="/relevos">Mis borradores</Link></div>
+          <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => void returnToRecipients()} type="button">← Volver a destinatarios</button><Link className="secondary-action" href="/relevos">Mis borradores</Link><button className="primary-action" disabled={busy || fieldsLoading || recipients.length === 0 || recipients.some((recipient) => !(selections[recipient.id ?? ""]?.length))} onClick={() => void publishHandoff()} type="button">{busy ? "Publicando…" : "Publicar y enviar invitaciones"}</button></div>
         </section>
       )}
     </main>
