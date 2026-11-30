@@ -143,14 +143,14 @@ function nextTarget(route, index) {
   return { path: `/handoffs/${encodeURIComponent(handoff.id)}`, cookie: owner.cookie };
 }
 
-async function runPhase({ seconds, capture, runNumber }) {
+async function runPhase({ seconds, capture, runNumber, rate = ratePerSecond }) {
   const routeResults = makeRouteSamples();
   let inFlight = 0;
   let maximumInFlight = 0;
   let missedStarts = 0;
   let completed = 0;
   let routeCursor = 0;
-  const counters = { runNumber, phase: capture ? "medición" : "calentamiento", plannedSeconds: seconds, plannedRatePerSecond: ratePerSecond };
+  const counters = { runNumber, phase: capture ? "medición" : "calentamiento", plannedSeconds: seconds, plannedRatePerSecond: rate };
   const started = performance.now();
   const cpuStart = process.cpuUsage();
   let maxRssBytes = process.memoryUsage().rss;
@@ -190,7 +190,7 @@ async function runPhase({ seconds, capture, runNumber }) {
     }
   }
 
-  const intervalMs = 1000 / ratePerSecond;
+  const intervalMs = 1000 / rate;
   for (let plannedAt = 0; plannedAt < seconds * 1000; plannedAt += intervalMs) {
     const remaining = started + plannedAt - performance.now();
     if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
@@ -232,4 +232,20 @@ const runCount = Number(process.env.PERF_RUN_COUNT ?? 3);
 for (let runNumber = 1; runNumber <= runCount; runNumber++) {
   if (warmupSeconds > 0) await runPhase({ seconds: warmupSeconds, capture: false, runNumber });
   await runPhase({ seconds: durationSeconds, capture: true, runNumber });
+}
+
+const rampSeconds = Number(process.env.PERF_PEAK_RAMP_SECONDS ?? 0);
+const peakRate = Number(process.env.PERF_PEAK_RATE_PER_SECOND ?? 30);
+const peakSeconds = Number(process.env.PERF_PEAK_DURATION_SECONDS ?? 180);
+const recoverySeconds = Number(process.env.PERF_RECOVERY_SECONDS ?? 120);
+if (rampSeconds > 0) {
+  const stepSeconds = 6;
+  const stepCount = Math.ceil(rampSeconds / stepSeconds);
+  for (let step = 0; step < stepCount; step++) {
+    const seconds = Math.min(stepSeconds, rampSeconds - step * stepSeconds);
+    const rate = Math.round(ratePerSecond + (peakRate - ratePerSecond) * ((step + 1) / stepCount));
+    await runPhase({ seconds, capture: true, runNumber: `pico-rampa-${step + 1}`, rate });
+  }
+  await runPhase({ seconds: peakSeconds, capture: true, runNumber: "pico-sostenido", rate: peakRate });
+  await runPhase({ seconds: recoverySeconds, capture: true, runNumber: "pico-recuperación", rate: ratePerSecond });
 }
