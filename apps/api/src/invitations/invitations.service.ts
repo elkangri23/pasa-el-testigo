@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   Injectable,
   InternalServerErrorException,
@@ -9,6 +10,7 @@ import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 
 import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
 import { InvitationMailer } from "../handoffs/invitation-mailer";
+import { projectSnapshot } from "../handoffs/handoff-projection";
 
 const invalidChallengeMessage = "El código no es válido o ha caducado. Solicita uno nuevo.";
 const genericChallengeMessage = "Si el enlace es válido, enviaremos un código al buzón asociado. Revisa también la carpeta de correo no deseado.";
@@ -221,6 +223,146 @@ export class InvitationsService {
     const session = result.rows[0];
     if (!session) throw new UnauthorizedException("La sesión ha caducado. Vuelve a verificar el correo.");
     return { invitationId: session.invitation_id, expiresAt: session.expires_at };
+  }
+
+  async getInvitationView(token: string | null) {
+    if (!token) throw new UnauthorizedException("Verifica el correo para continuar.");
+    const client = await this.database.pool.connect();
+    let invitation: {
+      invitation_id: string; version: number; snapshot_ciphertext: string;
+      starts_at: Date; ends_at: Date; time_zone: string; server_now: Date; received_at: Date | null;
+      session_id: string;
+    };
+    try {
+      await client.query("BEGIN");
+      const result = await client.query<typeof invitation>(
+        `SELECT i.id AS invitation_id, i.version, v.snapshot_ciphertext,
+                h.starts_at, h.ends_at, h.time_zone, r.received_at, s.id AS session_id
+         FROM invitation_sessions s
+         JOIN invitations i ON i.id = s.invitation_id
+         JOIN handoffs h ON h.id = i.handoff_id
+         JOIN invitation_versions v ON v.invitation_id = i.id AND v.version = i.version
+         LEFT JOIN invitation_receipts r ON r.invitation_id = i.id AND r.version = i.version
+         WHERE s.token_hash = $1 AND s.revoked_at IS NULL
+           AND s.expires_at > clock_timestamp() AND s.last_seen_at > clock_timestamp() - interval '7 days'
+           AND i.revoked_at IS NULL AND h.status = 'published' AND h.ends_at > clock_timestamp()
+         FOR UPDATE OF s, i, h`,
+        [tokenDigest(token)]
+      );
+      const activeInvitation = result.rows[0];
+      if (!activeInvitation) throw new UnauthorizedException("La invitación ya no está disponible.");
+      invitation = activeInvitation;
+      const clock = await client.query<{ server_now: Date }>("SELECT clock_timestamp() AS server_now");
+      invitation.server_now = clock.rows[0].server_now;
+      if (invitation.ends_at <= invitation.server_now) throw new UnauthorizedException("Esta invitación ya no está disponible.");
+      await client.query(
+        "UPDATE invitation_sessions SET last_seen_at = $2, expires_at = $2 + interval '7 days' WHERE id = $1",
+        [invitation.session_id, invitation.server_now]
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido abrir la invitación.");
+    } finally {
+      client.release();
+    }
+
+    let snapshot: {
+      startsAt: string;
+      note: string;
+      cards: Array<{ id: string; revision: number; payload: unknown; selectedFields: string[] }>;
+    };
+    try {
+      snapshot = JSON.parse(this.encryption.decrypt(
+        invitation.snapshot_ciphertext,
+        `invitations:${invitation.invitation_id}:versions:${invitation.version}:snapshot`
+      )) as typeof snapshot;
+    } catch {
+      throw new InternalServerErrorException("No se ha podido leer la versión de la invitación.");
+    }
+
+    const moment = invitation.server_now < invitation.starts_at ? "before" : "during";
+    const projection = projectSnapshot(snapshot, moment);
+    return {
+      invitationId: invitation.invitation_id,
+      version: invitation.version,
+      moment: projection.moment,
+      startsAt: invitation.starts_at,
+      endsAt: invitation.ends_at,
+      timeZone: invitation.time_zone,
+      note: projection.note,
+      cards: projection.cards,
+      receipt: {
+        status: invitation.received_at ? "received" : "pending",
+        receivedAt: invitation.received_at
+      }
+    };
+  }
+
+  async confirmReceipt(token: string | null, versionInput: unknown): Promise<{ created: boolean; version: number; receivedAt: Date }> {
+    if (!Number.isSafeInteger(versionInput) || Number(versionInput) < 1) {
+      throw new BadRequestException("La versión de la invitación no es válida.");
+    }
+    if (!token) throw new UnauthorizedException("Verifica el correo para continuar.");
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const invitationResult = await client.query<{ id: string; version: number; session_id: string; handoff_id: string }>(
+        `SELECT i.id, i.version, i.handoff_id, s.id AS session_id
+         FROM invitation_sessions s
+         JOIN invitations i ON i.id = s.invitation_id
+         JOIN handoffs h ON h.id = i.handoff_id
+         WHERE s.token_hash = $1 AND s.revoked_at IS NULL
+           AND s.expires_at > clock_timestamp() AND s.last_seen_at > clock_timestamp() - interval '7 days'
+           AND i.revoked_at IS NULL AND h.status = 'published' AND h.ends_at > clock_timestamp()
+         FOR UPDATE OF s, i, h`,
+        [tokenDigest(token)]
+      );
+      const invitation = invitationResult.rows[0];
+      if (!invitation) throw new UnauthorizedException("Esta invitación ya no está disponible.");
+      const activeHandoff = await client.query<{ active: boolean }>(
+        "SELECT ends_at > clock_timestamp() AS active FROM handoffs WHERE id = $1",
+        [invitation.handoff_id]
+      );
+      if (!activeHandoff.rows[0]?.active) throw new UnauthorizedException("Esta invitación ya no está disponible.");
+      await client.query(
+        "UPDATE invitation_sessions SET last_seen_at = now(), expires_at = now() + interval '7 days' WHERE id = $1",
+        [invitation.session_id]
+      );
+      if (invitation.version !== Number(versionInput)) {
+        throw new ConflictException({
+          code: "VERSION_CHANGED",
+          message: "Hay una actualización. Revísala antes de confirmar."
+        });
+      }
+
+      const inserted = await client.query<{ received_at: Date }>(
+        `INSERT INTO invitation_receipts (invitation_id, version, received_at)
+         VALUES ($1, $2, clock_timestamp())
+         ON CONFLICT (invitation_id, version) DO NOTHING
+         RETURNING received_at`,
+        [invitation.id, invitation.version]
+      );
+      const receipt = inserted.rows[0] ?? (await client.query<{ received_at: Date }>(
+        "SELECT received_at FROM invitation_receipts WHERE invitation_id = $1 AND version = $2",
+        [invitation.id, invitation.version]
+      )).rows[0];
+      if (!receipt) throw new InternalServerErrorException("No se ha podido guardar la recepción.");
+      const stillActive = await client.query<{ active: boolean }>(
+        "SELECT ends_at > clock_timestamp() AS active FROM handoffs WHERE id = $1",
+        [invitation.handoff_id]
+      );
+      if (!stillActive.rows[0]?.active) throw new UnauthorizedException("Esta invitación ya no está disponible.");
+      await client.query("COMMIT");
+      return { created: Boolean(inserted.rowCount), version: invitation.version, receivedAt: receipt.received_at };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido confirmar la recepción.");
+    } finally {
+      client.release();
+    }
   }
 
   async revokeSession(token: string | null): Promise<void> {

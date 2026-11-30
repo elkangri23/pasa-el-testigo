@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { RecipientVerification } from "./recipient-verification";
+import { RecipientSession } from "./recipient-session";
 
 export const metadata: Metadata = {
   title: "Invitación · Pasa el Testigo",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function InvitationSessionPage() {
-  return <RecipientVerification />;
+  return <RecipientSession />;
 }

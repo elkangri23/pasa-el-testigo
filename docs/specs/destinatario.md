@@ -4,6 +4,8 @@
 
 `POST /invitations/challenge` acepta el token del enlace y devuelve el mismo mensaje genérico si es válido o desconocido; nunca acepta un correo indicado por el cliente. Si está vigente, remite un código de 8 cifras al buzón cifrado asignado. Caduca en 10 minutos; permite 5 intentos por desafío, 10 fallidos acumulados por invitación, espera 60 segundos entre envíos y 5 envíos por buzón en 24 horas. Reenviar invalida el desafío anterior. `POST /invitations/verify` consume el código una vez y emite una cookie `HttpOnly` de sesión de invitación, distinta a la cuenta del titular. Cada solicitud posterior renueva la expiración hasta 7 días desde la última actividad. `DELETE /invitation/session` revoca la sesión en el servidor.
 
+`GET /invitation/view` lee el snapshot cifrado de la versión actual, proyecta en el servidor los campos seleccionados y decide si corresponde la vista previa al inicio o la vista durante el relevo. Devuelve los campos protegidos como «disponible» con su hora hasta el inicio, nunca sus valores antes. No registra que se haya abierto ni leído. `POST /invitation/receipts` guarda una sola recepción por invitación y versión; el servidor conserva la primera fecha aunque se repita la solicitud. La versión enviada debe seguir siendo la vigente. En `GET /handoffs/{id}/publication`, cada destinatario mantiene su propio estado y fecha de recepción.
+
 | Momento | Comportamiento del servicio | Qué ve la persona |
 |---|---|---|
 | Antes de verificar | Ofrecer código únicamente al buzón asignado. Controlar reenvíos e intentos por propósito. | Pantalla breve de verificación y recuperación si caducó el código. |

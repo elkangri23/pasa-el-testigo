@@ -1,0 +1,193 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
+
+type RecipientCard = {
+  payload: Record<string, unknown>;
+  includedFields: string[];
+  withheld: Array<{ path: string; label: string; availableAt: string }>;
+};
+
+type InvitationView = {
+  invitationId: string;
+  version: number;
+  moment: "before_start" | "during_handoff";
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  note: string;
+  cards: RecipientCard[];
+  receipt: { status: "pending" | "received"; receivedAt: string | null };
+};
+
+const fieldLabels: Record<string, string> = {
+  name: "Nombre",
+  "feeding.food": "Alimentación · comida",
+  "feeding.quantity": "Alimentación · cantidad",
+  "feeding.unit": "Alimentación · unidad",
+  "feeding.time": "Alimentación · hora",
+  "feeding.preparation": "Alimentación · preparación",
+  "feeding.storageLocation": "Alimentación · dónde se guarda",
+  "walks.time": "Paseos · hora",
+  "walks.durationMinutes": "Paseos · duración",
+  "walks.notes": "Paseos · indicaciones",
+  leashLocation: "Dónde está la correa",
+  "veterinarians.trusted.name": "Veterinario habitual · nombre",
+  "veterinarians.trusted.phone": "Veterinario habitual · teléfono",
+  "veterinarians.trusted.address": "Veterinario habitual · dirección",
+  "veterinarians.trusted.hours": "Veterinario habitual · horario",
+  "veterinarians.nearby.name": "Veterinario alternativo · nombre",
+  "veterinarians.nearby.phone": "Veterinario alternativo · teléfono",
+  "veterinarians.nearby.address": "Veterinario alternativo · dirección",
+  "veterinarians.nearby.hours": "Veterinario alternativo · horario",
+  "access.entryInstructions": "Acceso · instrucciones de entrada",
+  "access.code": "Acceso · código de entrada",
+  "access.alarmCode": "Acceso · código de alarma",
+  "access.keyLocation": "Acceso · dónde están las llaves"
+};
+
+function valuesAtPath(payload: Record<string, unknown>, path: string): string[] {
+  const parts = path.split(".");
+  if (parts[0] === "feeding" || parts[0] === "walks") {
+    const rows = Array.isArray(payload[parts[0]]) ? payload[parts[0]] as Array<Record<string, unknown>> : [];
+    return rows.flatMap((row) => {
+      const value = row[parts[1]];
+      return value === undefined || value === null || value === "" ? [] : [String(value)];
+    });
+  }
+  let value: unknown = payload;
+  for (const part of parts) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+    value = (value as Record<string, unknown>)[part];
+  }
+  return value === undefined || value === null || value === "" ? [] : [String(value)];
+}
+
+function displayTime(instant: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(instant));
+}
+
+export function RecipientInvitation() {
+  const [view, setView] = useState<InvitationView | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadView = useCallback(async () => {
+    const response = await fetch(`${apiBase}/invitation/view`, {
+      credentials: "include", cache: "no-store", referrerPolicy: "no-referrer"
+    });
+    if (response.status === 401) {
+      window.location.replace("/invitacion");
+      return;
+    }
+    if (!response.ok) throw new Error("No se ha podido abrir la invitación. Inténtalo de nuevo.");
+    setView(await response.json() as InvitationView);
+  }, []);
+
+  useEffect(() => {
+    void loadView()
+      .catch((caught) => setError(caught instanceof Error ? caught.message : "No se ha podido abrir la invitación."))
+      .finally(() => setLoading(false));
+  }, [loadView]);
+
+  async function confirmReceipt() {
+    if (!view || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`${apiBase}/invitation/receipts`, {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: view.version })
+      });
+      const result = await response.json().catch(() => ({})) as { receivedAt?: string; message?: string };
+      if (response.status === 401) {
+        window.location.replace("/invitacion");
+        return;
+      }
+      if (response.status === 409) {
+        await loadView();
+        setMessage(result.message ?? "La invitación se ha actualizado. Revisa la nueva versión antes de confirmar.");
+        return;
+      }
+      if (!response.ok || !result.receivedAt) throw new Error(result.message ?? "No se ha podido guardar la recepción. Puedes reintentarlo.");
+      setView((current) => current ? {
+        ...current,
+        receipt: { status: "received", receivedAt: result.receivedAt ?? null }
+      } : current);
+      setMessage("Recepción confirmada.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se ha podido guardar la recepción. Puedes reintentarlo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function closeSession() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fetch(`${apiBase}/invitation/session`, {
+        method: "DELETE", credentials: "include", cache: "no-store", referrerPolicy: "no-referrer"
+      });
+      window.location.replace("/invitacion");
+    } catch {
+      setError("No se ha podido cerrar la sesión. Inténtalo de nuevo.");
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <main className="workspace-page"><p className="field-help" role="status">Cargando la invitación…</p></main>;
+  if (!view) return <main className="workspace-page"><p className="form-error" role="alert">{error || "No se ha podido abrir la invitación."}</p><Link className="secondary-action" href="/invitacion">Volver a verificar</Link></main>;
+
+  return (
+    <main className="workspace-page">
+      <header className="workspace-header">
+        <Link className="back-link" href="/">Pasa el Testigo</Link>
+        <p className="eyebrow">Invitación de cuidado · Versión {view.version}</p>
+        <h1>{view.moment === "before_start" ? "Preparativos del relevo" : "Instrucciones del relevo"}</h1>
+        <p className="description">Del {displayTime(view.startsAt, view.timeZone)} al {displayTime(view.endsAt, view.timeZone)}.</p>
+      </header>
+      {error ? <p className="form-error workspace-error" role="alert">{error}</p> : null}
+      {message ? <p className="success-message" role="status">{message}</p> : null}
+      {view.note ? <section className="editor-section"><h2>Nota para este relevo</h2><p className="preview-note">{view.note}</p></section> : null}
+      {view.cards.map((card, index) => (
+        <article className="preview-card" key={`${index}-${card.payload.name ?? "ficha"}`}>
+          <h2>{typeof card.payload.name === "string" ? card.payload.name : "Ficha compartida"}</h2>
+          <dl>
+            {card.includedFields.filter((path) => path !== "name").map((path) => {
+              const values = valuesAtPath(card.payload, path);
+              if (!values.length) return null;
+              const label = fieldLabels[path] ?? path;
+              return <div key={path}><dt>{label}</dt><dd>{values.map((value, valueIndex) => {
+                const isPhone = path.endsWith(".phone");
+                const isEmail = path.endsWith(".email");
+                const content = isPhone
+                  ? <a href={`tel:${value.replace(/[^\d+]/g, "")}`}>{value} · Llamar</a>
+                  : isEmail ? <a href={`mailto:${encodeURIComponent(value)}`}>{value} · Escribir</a> : value;
+                return <span key={valueIndex}>{valueIndex ? " · " : ""}{content}</span>;
+              })}</dd></div>;
+            })}
+          </dl>
+          {card.withheld.length ? <ul className="withheld-fields">{card.withheld.map((item) => <li key={item.path}>{item.label}: disponible {displayTime(item.availableAt, view.timeZone)}</li>)}</ul> : null}
+        </article>
+      ))}
+      <section className="editor-section" aria-live="polite">
+        <h2>Recepción</h2>
+        {view.receipt.status === "received" && view.receipt.receivedAt
+          ? <p className="success-message">Confirmada el {displayTime(view.receipt.receivedAt, view.timeZone)}.</p>
+          : <><p className="field-help">La recepción solo se registra cuando pulsas el botón. No significa que hayas completado las instrucciones.</p><button className="primary-action" disabled={busy} onClick={() => void confirmReceipt()} type="button">{busy ? "Guardando…" : "Confirmo que lo he recibido"}</button></>}
+      </section>
+      <button className="secondary-action" disabled={busy} onClick={() => void closeSession()} type="button">Cerrar esta sesión</button>
+    </main>
+  );
+}

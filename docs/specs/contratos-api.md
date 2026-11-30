@@ -17,13 +17,14 @@ Borrador de diseño para las rutas bajo `/api/v1`. Implementar y publicar OpenAP
 | PUT /handoffs/{id}/selections | Titular, revisión esperada y selección completa por destinatario/ficha | `200` con nueva revisión; `400` para campos desconocidos, duplicados o ficha no vinculada; `404` para borrador ajeno; `409 REVISION_CHANGED`. Invalida previews anteriores. |
 | POST /handoffs/{id}/preview | Titular, revisión y `recipientId` | `201` guarda snapshot cifrado y devuelve `before`/`during`; bloquea cambios concurrentes de ficha durante la captura. Códigos y llaves no salen en `before`. |
 | GET /handoffs/{id}/previews/{recipientId} | Titular del borrador | Devuelve el snapshot guardado y `stale` si cambió la revisión de alguna ficha base. `404` si no existe o pertenece a otra cuenta. `Cache-Control: no-store`. |
-| GET /handoffs/{id}/publication | Titular de relevo publicado | Recupera los mismos enlaces opacos y el estado de correo tras perder la respuesta o reabrir la página. `404` para otro titular o si no se publicó. `Cache-Control: no-store`. |
+| GET /handoffs/{id}/publication | Titular de relevo publicado | Recupera los mismos enlaces opacos, estado de correo y recepción por destinatario y versión. `404` para otro titular o si no se publicó. `Cache-Control: no-store`. |
 | POST /handoffs/{id}/publish | Titular, revisión vista y cabecera `Idempotency-Key` | `201` con invitación y enlace individual por destinatario, snapshot versionado cifrado y estado de correo. Reintento idéntico devuelve la misma invitación y permite reintentar la cola; clave distinta tras publicar: `409 ALREADY_PUBLISHED`; revisión desfasada: `409 REVISION_CHANGED`; falta vista o es obsoleta: `409 PREVIEW_REQUIRED`/`PREVIEW_STALE`. `Cache-Control: no-store`. |
 | POST /invitations/challenge | Token opaco en el cuerpo, sin email ni sesión. | `202` con mensaje genérico para token válido o desconocido. Si está vigente, envía el código solo al buzón asociado. `429` para cooldown/límite diario. `Cache-Control: no-store`. |
 | POST /invitations/verify | Token opaco, ID del desafío y código de 8 cifras | `204` y cookie separada `pasa_invitacion` al verificar. `400` genérico por código inválido, usado, vencido o de otro token. `Cache-Control: no-store`. |
 | GET /invitation/session y DELETE /invitation/session | Cookie de invitación vigente | GET renueva actividad y caduca tras siete días sin uso; DELETE revoca servidor y limpia cookie. No comparte identidad con la cuenta del titular. |
-| GET /invitation/view y GET /invitation/photos/{id} | Sesión de esa invitación | 200 con campos permitidos o bytes privados autorizados. Las variantes y miniaturas pasan la misma comprobación. |
-| POST /invitation/receipts | Sesión vigente y versión vista | 201 con fecha al confirmar, 200 con la misma recepción para un duplicado válido. 409 si debe revisar nueva versión. |
+| GET /invitation/view | Cookie de esa invitación, vigente y no revocada | `200` con la versión y selección autorizada, periodo, nota, campos aún bloqueados con hora de disponibilidad y estado de recepción. El servidor elige la proyección temporal y no registra lectura. `401` si la sesión o invitación no está vigente. `Cache-Control: no-store`. |
+| GET /invitation/photos/{id} | Sesión de esa invitación | Bytes privados autorizados. Las variantes y miniaturas pasan la misma comprobación. |
+| POST /invitation/receipts | Sesión vigente y versión mostrada (`version`) | `201` con fecha al crear, `200` con la misma fecha al repetir. `409 VERSION_CHANGED` si ya se publicó otra versión; `401` sin acceso vigente. Abrir o leer no registra recepción. |
 | POST /invitations/{id}/replace o /revoke | Titular, correo nuevo y revisión si sustituye | 201 con nueva invitación o 204 al retirar. Invalidación efectiva al confirmar la operación. |
 | POST /cards/{id}/archive y DELETE /cards/{id} | Titular, revisión y confirmación de impacto para borrado | Archivo recuperable. Borrado deniega lecturas al confirmar y permite observar progreso de purga al titular. |
 | POST /exports y GET /exports/{id} | Titular, formato y alcance | 202 al iniciar. Solo titular vigente descarga contenido que siga autorizado. |
@@ -35,12 +36,12 @@ Para un relevo ya preparado, A recibe alimentación y B recibe además un teléf
 
 ```json
 [
-  {"version":"a1","cards":[{"name":"Lilo","feeding":[{"quantity":80,"unit":"g"}]}],"receipt":"pending"},
-  {"version":"b1","cards":[{"name":"Lilo","feeding":[{"quantity":80,"unit":"g"}],"contact":{"label":"Veterinaria de ejemplo","phone":"TEL_FICTICIO"}}],"receipt":"pending"}
+  {"version":1,"moment":"before_start","cards":[{"payload":{"name":"Lilo","feeding":[{"quantity":80,"unit":"g"}]},"withheld":[]}],"receipt":{"status":"pending","receivedAt":null}},
+  {"version":1,"moment":"before_start","cards":[{"payload":{"name":"Lilo","feeding":[{"quantity":80,"unit":"g"}],"contact":{"label":"Veterinaria de ejemplo","phone":"TEL_FICTICIO"}},"withheld":[]}],"receipt":{"status":"pending","receivedAt":null}}
 ]
 ```
 
-Cada respuesta real entrega un solo objeto, el de la invitación en sesión. Un POST de recepción con `{"version":"a1"}` devuelve, por ejemplo, `{"version":"a1","receivedAt":"2026-12-03T17:30:00Z"}`. Antes de la hora de inicio un campo de acceso seleccionado puede tener un indicador de disponibilidad y su hora, nunca el valor protegido.
+Cada respuesta real entrega un solo objeto, el de la invitación en sesión. Un POST de recepción con `{"version":1}` devuelve, por ejemplo, `{"version":1,"receivedAt":"2026-12-03T17:30:00Z"}`. Antes de la hora de inicio un campo de acceso seleccionado puede tener un indicador de disponibilidad y su hora, nunca el valor protegido.
 
 ## Errores y consistencia
 

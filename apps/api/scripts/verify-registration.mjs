@@ -96,6 +96,17 @@ async function verifyInvitationCode(token, challengeId, code) {
   });
 }
 
+async function invitationRequest(path, method, cookie, body) {
+  return fetch(apiBase + path, {
+    method,
+    headers: {
+      ...(cookie ? { Cookie: cookie } : {}),
+      ...(body ? { "Content-Type": "application/json" } : {})
+    },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+}
+
 async function verifyCards(cookie) {
   const created = await fetch(apiBase + "/cards", {
     method: "POST",
@@ -274,7 +285,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.ok(availableFields.some((field) => field.path === "feeding.quantity" && !field.protectedUntilStart));
 
   const selections = [
-    { recipientId: draft.recipients[0].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.unit", "feeding.time", "access.code", "access.keyLocation"] }] },
+    { recipientId: draft.recipients[0].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.unit", "feeding.time", "access.code", "access.keyLocation", "veterinarians.trusted.name", "veterinarians.trusted.phone"] }] },
     { recipientId: draft.recipients[1].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.time"] }] }
   ];
   const saveSelections = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/selections", {
@@ -310,7 +321,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.equal(JSON.stringify(during).includes("ALARMA-SINTETICA-987"), false);
   assert.equal(JSON.stringify(previews[1].during).includes("CODIGO-SINTETICO-123"), false);
   assert.equal(JSON.stringify(previews[1].during).includes("Buzón ficticio de pruebas"), false);
-  assert.deepEqual(Object.keys(previews[0].before.cards[0].payload), ["name", "feeding"]);
+  assert.deepEqual(Object.keys(previews[0].before.cards[0].payload), ["name", "feeding", "veterinarians"]);
 
   const snapshotRows = await pool.query(
     `SELECT p.snapshot_ciphertext, s.selected_fields
@@ -436,7 +447,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.equal(retriedPublication.invitations[0].delivery.status, "sent");
   assert.ok((await getLatestMessage(inviteEmails[0])).Text.includes(publication.invitations[0].url));
 
-  await verifyInvitationAccess(publication.invitations, inviteEmails);
+  await verifyInvitationAccess(publication.invitations, inviteEmails, cookie, draft.id);
 
   for (const method of ["PATCH", "PUT", "POST"]) {
     const preflight = await fetch(apiBase + "/handoffs", {
@@ -454,7 +465,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   }
 }
 
-async function verifyInvitationAccess(invitations, emails) {
+async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffId) {
   const [first, second] = invitations;
   const firstToken = first.url.split("/").at(-1);
   const secondToken = second.url.split("/").at(-1);
@@ -513,6 +524,57 @@ async function verifyInvitationAccess(invitations, emails) {
   assert.equal((await fetch(apiBase + "/invitation/session")).status, 401);
   assert.equal((await verifyInvitationCode(secondToken, browserOneChallenge.challengeId, browserOneCode)).status, 400);
 
+  const firstViewResponse = await invitationRequest("/invitation/view", "GET", browserOneCookie);
+  assert.equal(firstViewResponse.status, 200);
+  const firstView = await firstViewResponse.json();
+  assert.equal(firstView.version, 1);
+  assert.equal(firstView.moment, "before_start");
+  assert.equal(firstView.receipt.status, "pending");
+  assert.equal(firstView.cards[0].payload.name, "Lilo actualizada");
+  assert.deepEqual(Object.keys(firstView.cards[0].payload.feeding[0]).sort(), ["quantity", "time", "unit"]);
+  assert.equal(firstView.cards[0].payload.veterinarians.trusted.phone, "+34 600 000 001");
+  assert.ok(firstView.cards[0].withheld.some((field) => field.path === "access.code"));
+  assert.ok(firstView.cards[0].withheld.some((field) => field.path === "access.keyLocation"));
+  assert.equal(JSON.stringify(firstView).includes("CODIGO-SINTETICO-123"), false);
+  assert.equal(JSON.stringify(firstView).includes("ALARMA-SINTETICA-987"), false);
+  assert.equal(JSON.stringify(firstView).includes("Buzón ficticio de pruebas"), false);
+  assert.equal((await invitationRequest("/invitation/view", "GET")).status, 401);
+  const pendingPublicationResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(handoffId)}/publication`, { headers: { Cookie: ownerCookie } });
+  assert.equal(pendingPublicationResponse.status, 200);
+  assert.deepEqual((await pendingPublicationResponse.json()).invitations.map((invite) => invite.receipt.status), ["pending", "pending"]);
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM invitation_receipts WHERE invitation_id = $1", [first.id])).rows[0].count, 0);
+  assert.equal((await invitationRequest("/invitation/receipts", "POST", undefined, { version: 1 })).status, 401);
+  assert.equal((await invitationRequest("/invitation/receipts", "POST", browserOneCookie, { version: 2 })).status, 409);
+  const firstReceiptResponse = await invitationRequest("/invitation/receipts", "POST", browserOneCookie, { version: 1 });
+  assert.equal(firstReceiptResponse.status, 201);
+  const firstReceipt = await firstReceiptResponse.json();
+  const duplicateReceiptResponse = await invitationRequest("/invitation/receipts", "POST", browserOneCookie, { version: 1 });
+  assert.equal(duplicateReceiptResponse.status, 200);
+  assert.deepEqual(await duplicateReceiptResponse.json(), firstReceipt);
+  const receivedView = await (await invitationRequest("/invitation/view", "GET", browserOneCookie)).json();
+  assert.equal(receivedView.receipt.status, "received");
+  await pool.query("UPDATE handoffs SET starts_at = now() - interval '1 second' WHERE id = $1", [handoffId]);
+  const duringView = await (await invitationRequest("/invitation/view", "GET", browserOneCookie)).json();
+  assert.equal(duringView.moment, "during_handoff");
+  assert.equal(duringView.cards[0].payload.access.code, "CODIGO-SINTETICO-123");
+  assert.equal(duringView.cards[0].payload.access.keyLocation, "Buzón ficticio de pruebas");
+
+  const secondGoodChallengeResponse = await requestInvitationChallenge(secondToken);
+  assert.equal(secondGoodChallengeResponse.status, 202);
+  const secondGoodChallenge = await secondGoodChallengeResponse.json();
+  const secondGoodCode = await getLatestCode(emails[1], "Código para verificar una invitación");
+  const secondGoodVerification = await verifyInvitationCode(secondToken, secondGoodChallenge.challengeId, secondGoodCode);
+  assert.equal(secondGoodVerification.status, 204);
+  const secondCookie = secondGoodVerification.headers.get("set-cookie")?.split(";")[0];
+  const secondViewResponse = await invitationRequest("/invitation/view", "GET", secondCookie);
+  assert.equal(secondViewResponse.status, 200);
+  const secondView = await secondViewResponse.json();
+  assert.equal(secondView.receipt.status, "pending");
+  assert.deepEqual(Object.keys(secondView.cards[0].payload.feeding[0]).sort(), ["quantity", "time"]);
+  const receivedPublicationResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(handoffId)}/publication`, { headers: { Cookie: ownerCookie } });
+  assert.equal(receivedPublicationResponse.status, 200);
+  assert.deepEqual((await receivedPublicationResponse.json()).invitations.map((invite) => invite.receipt.status), ["received", "pending"]);
+
   await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE id = $1", [browserOneChallenge.challengeId]);
   const browserTwoChallengeResponse = await requestInvitationChallenge(firstToken);
   assert.equal(browserTwoChallengeResponse.status, 202);
@@ -540,6 +602,7 @@ async function verifyInvitationAccess(invitations, emails) {
   await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE invitation_id = $1", [first.id]);
   assert.equal((await requestInvitationChallenge(firstToken)).status, 429);
 
+  await pool.query("UPDATE invitation_challenges SET sent_at = now() - interval '61 seconds' WHERE invitation_id = $1", [second.id]);
   const secondChallengeResponse = await requestInvitationChallenge(secondToken);
   assert.equal(secondChallengeResponse.status, 202);
   const secondChallenge = await secondChallengeResponse.json();
@@ -660,7 +723,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, encrypted cards, handoff publication, recipient email verification, one-time codes, isolated sessions, throttling, and invitation boundaries verified.\n"
+    "Registration, encrypted publication, recipient verification, filtered views, protected field timing, idempotent per-version receipts, and independent recipient status verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");

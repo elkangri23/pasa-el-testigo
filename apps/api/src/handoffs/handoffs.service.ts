@@ -673,13 +673,16 @@ export class HandoffsService {
     const result = await this.database.pool.query<{
       invitation_id: string; token_ciphertext: string; recipient_id: string; name_ciphertext: string;
       email_ciphertext: string; handoff_id: string; status: string; attempts: number; sent_at: Date | null;
+      version: number; received_at: Date | null;
     }>(
-      `SELECT i.id AS invitation_id, i.token_ciphertext, r.id AS recipient_id,
+      `SELECT i.id AS invitation_id, i.token_ciphertext, i.version, receipt.received_at,
+              r.id AS recipient_id,
               r.name_ciphertext, r.email_ciphertext, i.handoff_id, o.status, o.attempts, o.sent_at
        FROM invitations i
        JOIN handoffs h ON h.id = i.handoff_id AND h.owner_id = $2 AND h.status = 'published'
        JOIN handoff_recipients r ON r.id = i.recipient_id
        JOIN invitation_outbox o ON o.invitation_id = i.id AND o.version = i.version
+       LEFT JOIN invitation_receipts receipt ON receipt.invitation_id = i.id AND receipt.version = i.version
        WHERE i.handoff_id = $1 ORDER BY r.position`,
       [handoffId, ownerId]
     );
@@ -695,7 +698,12 @@ export class HandoffsService {
           recipientName: this.encryption.decrypt(row.name_ciphertext, `handoffs:${handoffId}:recipients:${row.recipient_id}:name`),
           recipientEmail: this.encryption.decrypt(row.email_ciphertext, `handoffs:${handoffId}:recipients:${row.recipient_id}:email`),
           url: this.invitationMailer.invitationUrl(invitationToken),
-          delivery: { status: row.status, attempts: row.attempts, sentAt: row.sent_at }
+          delivery: { status: row.status, attempts: row.attempts, sentAt: row.sent_at },
+          receipt: {
+            version: row.version,
+            status: row.received_at ? "received" : "pending",
+            receivedAt: row.received_at
+          }
         };
       })
     };
