@@ -178,8 +178,80 @@ type SpaceCardPayload = {
   contact: { name: string; phone: string; notes: string };
   linkedCards: string[];
 };
-type CardCategory = "pet" | "person" | "space";
-type CardPayload = PetCardPayload | PersonCardPayload | SpaceCardPayload;
+type ItemCardPayload = {
+  name: string;
+  photo?: { id: string; mimeType: string; sizeBytes: number; width: number; height: number } | null;
+  vehicleType: string;
+  make: string;
+  model: string;
+  plate: string;
+  description: string;
+  instructions: string;
+  accessories: Array<{ id: string; name: string; location: string }>;
+  custody: { stayLocation: string; restrictions: string; care: string; contact: string };
+  driving: { instructions: string; fuelOrCharge: string; refueling: string };
+  documents: { registration: { status: string; location: string }; inspection: { status: string; location: string }; insurance: { status: string; location: string } };
+  assistance: { owner: string; provider: string };
+  components: Array<{ id: string; name: string; location: string }>;
+  use: { instructions: string; precautions: string; restrictions: string };
+  incident: { action: string; contact: string };
+  list: string[];
+  day: string;
+  time: string;
+  location: string;
+  precautions: string;
+  contacts: Array<{ id: string; name: string; phone: string; purpose: string }>;
+};
+type CardCategory = "pet" | "person" | "space" | "item";
+type CardPayload = PetCardPayload | PersonCardPayload | SpaceCardPayload | ItemCardPayload;
+
+function normalizeItemPayload(value: unknown, subtype: string): ItemCardPayload {
+  const source = object(value);
+  if (!source) throw new BadRequestException("La ficha no tiene un formato válido.");
+  const name = text(source.name, "El nombre o título", 100);
+  if (!name) throw new BadRequestException("Escribe un nombre o título para la ficha.");
+  const itemRows = <T>(input: unknown, label: string, convert: (item: Record<string, unknown>, index: number) => T): T[] => rows(input, label).map((entry, index) => {
+    const item = object(entry);
+    if (!item) throw new BadRequestException(`${label}: la fila ${index + 1} no es válida.`);
+    return convert(item, index);
+  });
+  const vehicle = subtype === "vehicle";
+  const objectCard = subtype === "object";
+  const custody = object(source.custody) ?? {};
+  const driving = object(source.driving) ?? {};
+  const documents = object(source.documents) ?? {};
+  const document = (key: string) => {
+    const row = object(documents[key]) ?? {};
+    const status = text(row.status, `El estado del documento ${key}`, 20);
+    if (status && !["present", "absent", "unknown"].includes(status)) throw new BadRequestException("El estado del documento solo puede ser presente, ausente o desconocido.");
+    return { status, location: text(row.location, `La ubicación del documento ${key}`, 240) };
+  };
+  const use = object(source.use) ?? {};
+  const incident = object(source.incident) ?? {};
+  return {
+    name,
+    vehicleType: vehicle ? text(source.vehicleType, "El tipo de vehículo", 80) : "",
+    make: vehicle ? text(source.make, "La marca", 100) : "",
+    model: vehicle ? text(source.model, "El modelo", 120) : "",
+    plate: vehicle ? text(source.plate, "La matrícula", 24) : "",
+    description: !vehicle && !objectCard ? text(source.description, "La descripción", 1000) : "",
+    instructions: !vehicle && !objectCard ? text(source.instructions, "Las instrucciones del encargo", 1000) : "",
+    accessories: vehicle ? itemRows(source.accessories, "Los accesorios", (item, index) => ({ id: spaceId(item.id, `El ID del accesorio ${index + 1}`), name: text(item.name, `El accesorio ${index + 1}`, 160), location: text(item.location, `La ubicación del accesorio ${index + 1}`, 240) })).filter((item) => item.name) : [],
+    custody: vehicle ? { stayLocation: text(custody.stayLocation, "Dónde debe permanecer", 300), restrictions: text(custody.restrictions, "Las restricciones de custodia", 500), care: text(custody.care, "Los cuidados del vehículo", 700), contact: text(custody.contact, "El contacto para custodia", 240) } : { stayLocation: "", restrictions: "", care: "", contact: "" },
+    driving: vehicle ? { instructions: text(driving.instructions, "Las indicaciones de conducción", 700), fuelOrCharge: text(driving.fuelOrCharge, "El combustible o carga", 160), refueling: text(driving.refueling, "Las instrucciones para repostar o recargar", 500) } : { instructions: "", fuelOrCharge: "", refueling: "" },
+    documents: vehicle ? { registration: document("registration"), inspection: document("inspection"), insurance: document("insurance") } : { registration: { status: "", location: "" }, inspection: { status: "", location: "" }, insurance: { status: "", location: "" } },
+    assistance: vehicle ? { owner: text(object(source.assistance)?.owner, "El contacto de la persona propietaria", 80), provider: text(object(source.assistance)?.provider, "El teléfono del seguro o asistencia", 80) } : { owner: "", provider: "" },
+    components: objectCard ? itemRows(source.components, "Los componentes", (item, index) => ({ id: spaceId(item.id, `El ID del componente ${index + 1}`), name: text(item.name, `El componente ${index + 1}`, 160), location: text(item.location, `La ubicación del componente ${index + 1}`, 240) })).filter((item) => item.name) : [],
+    use: objectCard ? { instructions: text(use.instructions, "Las instrucciones de uso", 700), precautions: text(use.precautions, "Las precauciones de uso", 500), restrictions: text(use.restrictions, "Las restricciones de uso", 500) } : { instructions: "", precautions: "", restrictions: "" },
+    incident: objectCard ? { action: text(incident.action, "Las instrucciones ante incidencias", 700), contact: text(incident.contact, "El contacto ante incidencias", 240) } : { action: "", contact: "" },
+    list: !vehicle && !objectCard ? rows(source.list, "La lista del encargo").map((item, index) => text(item, `El elemento ${index + 1}`, 200)).filter(Boolean) : [],
+    day: !vehicle && !objectCard ? text(source.day, "El día", 100) : "",
+    time: !vehicle && !objectCard ? text(source.time, "La franja o pauta", 160) : "",
+    location: !vehicle && !objectCard ? text(source.location, "La ubicación", 300) : "",
+    precautions: !vehicle && !objectCard ? text(source.precautions, "Las precauciones", 500) : "",
+    contacts: !vehicle && !objectCard ? itemRows(source.contacts, "Los contactos", (item, index) => ({ id: spaceId(item.id, `El ID del contacto ${index + 1}`), name: text(item.name, `El nombre del contacto ${index + 1}`, 120), phone: text(item.phone, `El teléfono del contacto ${index + 1}`, 40), purpose: text(item.purpose, `El motivo del contacto ${index + 1}`, 200) })).filter((item) => item.name || item.phone || item.purpose) : []
+  };
+}
 
 function spaceId(value: unknown, label: string): string {
   if (value === undefined || value === null || value === "") return randomUUID();
@@ -388,12 +460,13 @@ function normalizePersonPayload(value: unknown, subtype: string): PersonCardPayl
 function cardCategory(subtype: string): CardCategory {
   if (["adult", "older_adult", "child"].includes(subtype)) return "person";
   if (["plant", "home", "business"].includes(subtype)) return "space";
+  if (["vehicle", "object", "custom"].includes(subtype)) return "item";
   return "pet";
 }
 
 function normalizeCardPayload(value: unknown, subtype: string): CardPayload {
   const category = cardCategory(subtype);
-  return category === "person" ? normalizePersonPayload(value, subtype) : category === "space" ? normalizeSpacePayload(value, subtype) : normalizePayload(value);
+  return category === "person" ? normalizePersonPayload(value, subtype) : category === "space" ? normalizeSpacePayload(value, subtype) : category === "item" ? normalizeItemPayload(value, subtype === "custom" ? "other" : subtype) : normalizePayload(value);
 }
 
 function fromCiphertext(encryption: FieldEncryption, id: string, ciphertext: string, subtype: string): CardPayload {
@@ -460,7 +533,7 @@ export class CardsService {
 
   async create(token: string | null, input: PetCardInput) {
     const account = await this.requireAccount(token);
-    const supportedSubtypes = new Set(["dog", "cat", "other", "adult", "older_adult", "child", "plant", "home", "business"]);
+    const supportedSubtypes = new Set(["dog", "cat", "other", "adult", "older_adult", "child", "plant", "home", "business", "vehicle", "object", "custom"]);
     if (typeof input.subtype !== "string" || !supportedSubtypes.has(input.subtype)) {
       throw new BadRequestException("Elige un tipo de ficha válido.");
     }

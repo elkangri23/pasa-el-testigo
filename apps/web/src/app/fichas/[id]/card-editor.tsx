@@ -25,8 +25,9 @@ type SpaceZone = { id: string; name: string; permission: string; instructions: s
 type Equipment = { id: string; name: string; location: string; instructions: string; precautions: string };
 type Incident = { id: string; situation: string; action: string };
 type SpacePayload = { location: { address: string; arrival: string }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; plants: Plant[]; zones: SpaceZone[]; instructions: string; opening: string; closing: string; equipment: Equipment[]; incident: Incident[]; contact: { name: string; phone: string; notes: string }; linkedCards: string[] };
-type PetPayload = { name: string; preferredName: string; profile: PersonProfile; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; photo?: CardPhoto | null } & SpacePayload;
-type CardResult = { category: "pet" | "person" | "space"; payload: PetPayload; revision: number; subtype: string; permission?: "owner" | "read" | "edit" };
+type ItemPayload = { vehicleType: string; make: string; model: string; plate: string; description: string; instructions: string; accessories: Array<{ id: string; name: string; location: string }>; custody: { stayLocation: string; restrictions: string; care: string; contact: string }; driving: { instructions: string; fuelOrCharge: string; refueling: string }; documents: { registration: { status: string; location: string }; inspection: { status: string; location: string }; insurance: { status: string; location: string } }; assistance: { owner: string; provider: string }; components: Array<{ id: string; name: string; location: string }>; use: { instructions: string; precautions: string; restrictions: string }; incident: { action: string; contact: string }; list: string[]; day: string; time: string; location: string; precautions: string; contacts: Array<{ id: string; name: string; phone: string; purpose: string }> };
+type PetPayload = { name: string; preferredName: string; profile: PersonProfile; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; photo?: CardPhoto | null } & Record<string, any>;
+type CardResult = { category: "pet" | "person" | "space" | "item"; payload: PetPayload; revision: number; subtype: string; permission?: "owner" | "read" | "edit" };
 type Collaborator = { accountId: string; email: string; permission: "read" | "edit"; createdAt: string };
 type LinkedCardOption = { id: string; category: "pet" | "person" | "space"; name: string; subtype: string };
 type CardPhoto = { id: string; mimeType: string; sizeBytes: number; width: number; height: number };
@@ -58,7 +59,7 @@ function emptySpacePayload(): SpacePayload {
 }
 
 function emptyPayload(): PetPayload {
-  return { name: "", preferredName: "", profile: emptyPersonProfile(), feeding: [], walks: [], leashLocation: "", veterinarians: { trusted: emptyVet(), nearby: emptyVet() }, ...emptySpacePayload() };
+  return { name: "", preferredName: "", profile: emptyPersonProfile(), feeding: [], walks: [], leashLocation: "", veterinarians: { trusted: emptyVet(), nearby: emptyVet() }, ...emptySpacePayload(), vehicleType: "", make: "", model: "", plate: "", description: "", instructions: "", accessories: [], custody: { stayLocation: "", restrictions: "", care: "", contact: "" }, driving: { instructions: "", fuelOrCharge: "", refueling: "" }, documents: { registration: { status: "", location: "" }, inspection: { status: "", location: "" }, insurance: { status: "", location: "" } }, assistance: { owner: "", provider: "" }, components: [], use: { instructions: "", precautions: "", restrictions: "" }, incident: { action: "", contact: "" }, list: [], day: "", time: "", location: "", precautions: "", contacts: [] };
 }
 
 function readableError(body: unknown, fallback: string): string {
@@ -73,7 +74,7 @@ function readableError(body: unknown, fallback: string): string {
 export default function CardEditor({ cardId }: { cardId: string }) {
   const [payload, setPayload] = useState<PetPayload>(emptyPayload);
   const [subtype, setSubtype] = useState("dog");
-  const [category, setCategory] = useState<"pet" | "person" | "space">("pet");
+  const [category, setCategory] = useState<"pet" | "person" | "space" | "item">("pet");
   const [linkedCardOptions, setLinkedCardOptions] = useState<LinkedCardOption[]>([]);
   const [revision, setRevision] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -360,7 +361,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
     <main className="workspace-page">
       <header className="workspace-header card-editor-header">
         <Link className="back-link" href="/fichas">← Tus fichas</Link>
-        <p className="eyebrow">Ficha de {category === "person" ? subtype === "child" ? "niño o niña" : subtype === "older_adult" ? "persona mayor" : "persona adulta" : category === "space" ? subtype === "plant" ? "plantas y jardín" : subtype === "home" ? "vivienda" : "local" : "mascota"}</p>
+        <p className="eyebrow">Ficha de {category === "person" ? subtype === "child" ? "niño o niña" : subtype === "older_adult" ? "persona mayor" : "persona adulta" : category === "space" ? subtype === "plant" ? "plantas y jardín" : subtype === "home" ? "vivienda" : "local" : category === "item" ? subtype === "vehicle" ? "vehículo" : subtype === "object" ? "objeto o equipo" : "otro encargo" : "mascota"}</p>
         <h1>{payload.name || "Ficha"}</h1>
         {permission === "read" ? <p className="field-help">Tienes permiso de consulta. No puedes editar ni compartir esta ficha.</p> : null}
         {permission === "edit" ? <p className="field-help">Puedes editar esta ficha. Solo su titular puede incluirla en un relevo o invitar a otras personas.</p> : null}
@@ -404,7 +405,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
               <label htmlFor="pet-type">Tipo de mascota</label>
               <select id="pet-type" value={subtype} disabled aria-describedby="type-help"><option value="dog">Perro</option><option value="cat">Gato</option><option value="other">Otra mascota</option></select>
               <p id="type-help" className="field-help">El tipo de ficha se define al crearla.</p>
-            </> : <p className="field-help">Plantilla de espacio: {subtype === "plant" ? "plantas y jardín" : subtype === "home" ? "vivienda" : "local"}. El tipo se define al crear la ficha.</p>}
+            </> : category === "space" ? <p className="field-help">Plantilla de espacio: {subtype === "plant" ? "plantas y jardín" : subtype === "home" ? "vivienda" : "local"}. El tipo se define al crear la ficha.</p> : category === "item" ? <p className="field-help">Plantilla: {subtype === "vehicle" ? "vehículo" : subtype === "object" ? "objeto o equipo" : "otro encargo"}. El tipo se define al crear la ficha.</p> : null}
             <label htmlFor="pet-photo">Foto de identificación</label>
             <input id="pet-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadPhoto(event.target.files?.[0])} />
             <p className="field-help">JPEG, PNG o WebP; máximo 5 MB. Se procesa en el servidor para quitar metadatos y reducir imágenes grandes.</p>
@@ -592,12 +593,12 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             <label htmlFor="key-location">Dónde están las llaves</label>
             <input id="key-location" maxLength={160} value={payload.access.keyLocation} onChange={(event) => setPayload((current) => ({ ...current, access: { ...current.access, keyLocation: event.target.value } }))} />
           </section>
-          </> : <SpaceCardFields
+          </> : category === "space" ? <SpaceCardFields
             subtype={subtype}
-            space={payload}
+            space={payload as unknown as SpacePayload}
             linkedCardOptions={linkedCardOptions}
             onChange={(next) => setPayload((current) => ({ ...current, ...next }))}
-          />}
+          /> : <ItemCardFields subtype={subtype} item={payload as unknown as ItemPayload} onChange={(next) => setPayload((current) => ({ ...current, ...next } as PetPayload))} />}
           </fieldset>
         </form>
       ) : error ? <p className="field-help workspace-content">Vuelve a tus fichas o inténtalo de nuevo.</p> : <p className="field-help workspace-content">Cargando ficha…</p>}
@@ -733,6 +734,47 @@ function SpaceCardFields({ subtype, space, linkedCardOptions, onChange }: {
           <label>Teléfono<input maxLength={40} value={space.contact.phone} onChange={(event) => setField("contact", { ...space.contact, phone: event.target.value })} /></label>
           <label className="field-wide">Notas<textarea maxLength={500} rows={2} value={space.contact.notes} onChange={(event) => setField("contact", { ...space.contact, notes: event.target.value })} /></label></div>
       </section>
+    </> : null}
+  </>;
+}
+
+function ItemCardFields({ subtype, item, onChange }: { subtype: string; item: ItemPayload; onChange: (next: ItemPayload) => void }) {
+  const vehicle = subtype === "vehicle";
+  const objectCard = subtype === "object";
+  const setField = <K extends keyof ItemPayload>(key: K, value: ItemPayload[K]) => onChange({ ...item, [key]: value });
+  const documentField = (key: "registration" | "inspection" | "insurance", label: string) => <fieldset className="repeat-card" key={key}>
+    <legend>{label}</legend><div className="field-grid">
+      <label>Estado<select value={item.documents[key].status} onChange={(event) => setField("documents", { ...item.documents, [key]: { ...item.documents[key], status: event.target.value } })}>
+        <option value="">Sin indicar</option><option value="present">Está en el vehículo</option><option value="absent">No está a bordo</option><option value="unknown">No lo sé</option>
+      </select></label>
+      <label>Dónde encontrarla<input maxLength={240} value={item.documents[key].location} onChange={(event) => setField("documents", { ...item.documents, [key]: { ...item.documents[key], location: event.target.value } })} /></label>
+    </div>
+  </fieldset>;
+  return <>
+    {vehicle ? <>
+      <section className="editor-section"><h2>Identificación del vehículo</h2><div className="field-grid">
+        <label>Tipo<input maxLength={80} placeholder="Coche, moto…" value={item.vehicleType} onChange={(event) => setField("vehicleType", event.target.value)} /></label>
+        <label>Marca<input maxLength={100} value={item.make} onChange={(event) => setField("make", event.target.value)} /></label>
+        <label>Modelo<input maxLength={120} value={item.model} onChange={(event) => setField("model", event.target.value)} /></label>
+        <label>Matrícula (opcional)<input maxLength={24} autoComplete="off" value={item.plate} onChange={(event) => setField("plate", event.target.value)} /></label>
+      </div></section>
+      <section className="editor-section"><div className="section-heading"><div><h2>Cuidados habituales</h2><p className="field-help">Estas indicaciones se guardan en la ficha del vehículo.</p></div></div>
+        <h3>Custodia</h3><div className="field-grid"><label>Dónde debe permanecer<input maxLength={300} value={item.custody.stayLocation} onChange={(event) => setField("custody", { ...item.custody, stayLocation: event.target.value })} /></label><label>Restricciones<input maxLength={500} value={item.custody.restrictions} onChange={(event) => setField("custody", { ...item.custody, restrictions: event.target.value })} /></label><label className="field-wide">Cuidados necesarios<textarea maxLength={700} rows={2} value={item.custody.care} onChange={(event) => setField("custody", { ...item.custody, care: event.target.value })} /></label><label>Contacto si surge algo<input maxLength={240} value={item.custody.contact} onChange={(event) => setField("custody", { ...item.custody, contact: event.target.value })} /></label></div>
+        <h3>Conducción</h3><div className="field-grid"><label>Indicaciones de manejo<textarea maxLength={700} rows={2} value={item.driving.instructions} onChange={(event) => setField("driving", { ...item.driving, instructions: event.target.value })} /></label><label>Combustible o carga<input maxLength={160} value={item.driving.fuelOrCharge} onChange={(event) => setField("driving", { ...item.driving, fuelOrCharge: event.target.value })} /></label><label>Repostar o recargar<input maxLength={500} value={item.driving.refueling} onChange={(event) => setField("driving", { ...item.driving, refueling: event.target.value })} /></label></div>
+        <h3>Documentación a bordo</h3><p className="field-help">Elige «No lo sé» si no has comprobado si está en el vehículo.</p>{documentField("registration", "Permiso de circulación")}{documentField("inspection", "Documentación de ITV")}{documentField("insurance", "Documentación del seguro")}
+        <h3>Asistencia</h3><div className="field-grid"><label>Contacto de la persona propietaria<input maxLength={80} value={item.assistance.owner} onChange={(event) => setField("assistance", { ...item.assistance, owner: event.target.value })} /></label><label>Seguro o asistencia<input maxLength={80} value={item.assistance.provider} onChange={(event) => setField("assistance", { ...item.assistance, provider: event.target.value })} /></label></div>
+      </section>
+    </> : null}
+    {objectCard ? <>
+      <section className="editor-section"><div className="section-heading"><div><h2>Componentes</h2><p className="field-help">La lista pertenece a la ficha y se conserva en préstamos posteriores.</p></div><button className="small-action" disabled={item.components.length >= 12} type="button" onClick={() => setField("components", [...item.components, { id: crypto.randomUUID(), name: "", location: "" }])}>Añadir componente</button></div>
+        {item.components.map((part, index) => <fieldset className="repeat-card" key={part.id}><legend>Componente {index + 1}</legend><div className="field-grid"><label>Elemento<input maxLength={160} value={part.name} onChange={(event) => setField("components", item.components.map((row) => row.id === part.id ? { ...row, name: event.target.value } : row))} /></label><label>Dónde está<input maxLength={240} value={part.location} onChange={(event) => setField("components", item.components.map((row) => row.id === part.id ? { ...row, location: event.target.value } : row))} /></label></div><button className="text-action danger-action" type="button" onClick={() => setField("components", item.components.filter((row) => row.id !== part.id))}>Quitar componente</button></fieldset>)}
+      </section>
+      <section className="editor-section"><h2>Uso e incidencias</h2><label>Instrucciones de uso<textarea maxLength={700} rows={3} value={item.use.instructions} onChange={(event) => setField("use", { ...item.use, instructions: event.target.value })} /></label><div className="field-grid"><label>Precauciones<textarea maxLength={500} rows={2} value={item.use.precautions} onChange={(event) => setField("use", { ...item.use, precautions: event.target.value })} /></label><label>Restricciones<textarea maxLength={500} rows={2} value={item.use.restrictions} onChange={(event) => setField("use", { ...item.use, restrictions: event.target.value })} /></label></div><label>Qué hacer ante una incidencia<textarea maxLength={700} rows={2} value={item.incident.action} onChange={(event) => setField("incident", { ...item.incident, action: event.target.value })} /></label><label>Contacto<textarea maxLength={240} value={item.incident.contact} onChange={(event) => setField("incident", { ...item.incident, contact: event.target.value })} /></label></section>
+    </> : null}
+    {!vehicle && !objectCard ? <>
+      <section className="editor-section"><h2>Descripción y encargo</h2><label>Descripción (opcional)<textarea maxLength={1000} rows={3} value={item.description} onChange={(event) => setField("description", event.target.value)} /></label><label>Instrucciones<textarea maxLength={1000} rows={4} value={item.instructions} onChange={(event) => setField("instructions", event.target.value)} /></label><div className="field-grid"><label>Día<input maxLength={100} value={item.day} onChange={(event) => setField("day", event.target.value)} /></label><label>Franja o pauta<input maxLength={160} value={item.time} onChange={(event) => setField("time", event.target.value)} /></label><label>Ubicación<input maxLength={300} value={item.location} onChange={(event) => setField("location", event.target.value)} /></label><label>Precauciones<input maxLength={500} value={item.precautions} onChange={(event) => setField("precautions", event.target.value)} /></label></div></section>
+      <section className="editor-section"><div className="section-heading"><h2>Lista informativa</h2><button className="small-action" disabled={item.list.length >= 12} type="button" onClick={() => setField("list", [...item.list, ""])}>Añadir elemento</button></div>{item.list.map((entry, index) => <div className="field-grid" key={`list-${index}`}><label>Elemento {index + 1}<input maxLength={200} value={entry} onChange={(event) => setField("list", item.list.map((row, i) => i === index ? event.target.value : row))} /></label><button className="text-action danger-action" type="button" onClick={() => setField("list", item.list.filter((_, i) => i !== index))}>Quitar</button></div>)}</section>
+      <section className="editor-section"><h2>Contactos del encargo</h2><div className="field-grid"><label>Nombre<input maxLength={120} value={item.contacts[0]?.name ?? ""} onChange={(event) => setField("contacts", [{ id: item.contacts[0]?.id ?? crypto.randomUUID(), name: event.target.value, phone: item.contacts[0]?.phone ?? "", purpose: item.contacts[0]?.purpose ?? "" }])} /></label><label>Teléfono<input maxLength={40} value={item.contacts[0]?.phone ?? ""} onChange={(event) => setField("contacts", [{ id: item.contacts[0]?.id ?? crypto.randomUUID(), name: item.contacts[0]?.name ?? "", phone: event.target.value, purpose: item.contacts[0]?.purpose ?? "" }])} /></label><label>Motivo<input maxLength={200} value={item.contacts[0]?.purpose ?? ""} onChange={(event) => setField("contacts", [{ id: item.contacts[0]?.id ?? crypto.randomUUID(), name: item.contacts[0]?.name ?? "", phone: item.contacts[0]?.phone ?? "", purpose: event.target.value }])} /></label></div></section>
     </> : null}
   </>;
 }

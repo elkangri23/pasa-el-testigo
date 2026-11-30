@@ -70,7 +70,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Solo quien conduce ve documentación seleccionada. Un objeto conserva componentes al crear otro préstamo. Otro funciona con título.
 
-**Evidencia.** Tres resúmenes y dos modos del mismo vehículo.
+**Evidencia.** [Acta T18](../evidencia/t18/acta.md): proyecciones para custodia y conducción del mismo vehículo, denegación de documentos en custodia, dos préstamos separados para el mismo objeto y encargo «Otro» con título obligatorio.
 
 <a id="t19"></a>
 ## T19 · Calcular repeticiones y ampliar plazos

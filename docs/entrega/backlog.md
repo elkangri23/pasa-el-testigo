@@ -21,7 +21,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T15 · Completar persona adulta y mayor](tareas-h2.md#t15) | H2 | T05, T07 | Hecha | [PR #24](https://github.com/elkangri23/pasa-el-testigo/pull/24), merge `3bb2e6c`; [acta T15](../evidencia/t15/acta.md). |
 | [T16 · Preparar intercambio entre hogares](tareas-h2.md#t16) | H2 | T06, T15 | Hecha | [PR #26](https://github.com/elkangri23/pasa-el-testigo/pull/26), merge `0919830`; [acta](../evidencia/t16/acta.md). |
 | [T17 · Completar plantas y espacios](tareas-h2.md#t17) | H2 | T07, T14 | Hecha | [PR #28](https://github.com/elkangri23/pasa-el-testigo/pull/28), merge `a862ee5`; [acta T17](../evidencia/t17/acta.md). |
-| [T18 · Completar vehículo, objeto y Otro](tareas-h2.md#t18) | H2 | T06, T07 | Pendiente | — |
+| [T18 · Completar vehículo, objeto y Otro](tareas-h2.md#t18) | H2 | T06, T07 | En curso | Rama `feat/t18-vehiculo-objetos`. |
 | [T19 · Calcular repeticiones y ampliar plazos](tareas-h2.md#t19) | H2 | T06, T11 | Pendiente | — |
 | [T20 · Publicar cambios importantes](tareas-h2.md#t20) | H2 | T10, T13 | Pendiente | — |
 | [T21 · Archivar, recuperar y eliminar fichas](tareas-h2.md#t21) | H2 | T14, T20 | Pendiente | — |

@@ -15,7 +15,7 @@ El formulario comienza con categoría/subtipo y nombre visible. Guardar la ficha
 | Objeto §4.9 | Componentes y uso reutilizables, condiciones de entrega/devolución por préstamo. | Una segunda entrega conserva componentes y tiene condiciones propias. |
 | Otro §4.10 | Título e instrucciones, pauta, contexto y contacto opcionales. | Se omiten bloques vacíos. Las listas son informativas. |
 
-**Contrato de guardado propuesto.** Enviar identificador de revisión y solo bloques modificados. Un guardado obsoleto devuelve conflicto con opción de recargar conservando el texto local de la sesión. Quitar una fila repetible modifica solo esa fila. Campo vacío, «No lo sé» y «Ninguna conocida» son valores distinguibles.
+**Contrato de guardado.** La interfaz envía payload completo y revisión esperada. Un guardado obsoleto devuelve conflicto y no sobrescribe; las listas mantienen identificadores estables. Campo vacío, «No lo sé» y «Ninguna conocida» son valores distinguibles.
 
 ### Alcance implementado para T05 · Primera ficha de mascota
 
@@ -103,3 +103,11 @@ La categoría `space` admite los subtipos `plant`, `home` y `business`. Todos re
 Una vivienda puede guardar `linkedCards` con fichas propias y activas de plantas o mascotas. El servidor rechaza IDs ajenos, archivados, inexistentes o de otros subtipos. El vínculo ayuda al titular a organizar la vivienda, pero no añade la ficha vinculada al relevo ni concede permiso a quien lo recibe: se debe seleccionar la ficha por separado en el borrador. El listado de campos de la vivienda no ofrece `linkedCards`.
 
 Las parejas admitidas son `space/plant`, `space/home` y `space/business`; los subtipos no admiten cambios en PATCH. `GET /handoffs/{id}/fields` devuelve campos poblados y las zonas existentes sin valores de ficha. La selección rechaza campos de otra plantilla o duplicados. [CU11](../producto/casos-de-uso.md#cu11) · [Acta T17](../evidencia/t17/acta.md) · [ADR-013](../adr/013-espacios-y-zonas.md)
+
+### Alcance implementado para T18 · Vehículo, objeto y Otro
+
+La categoría técnica `item` admite `vehicle`, `object` y `custom` (etiqueta «Otro»); todos requieren nombre/título visible de 1–100 caracteres y admiten foto opcional. El servidor valida el subtipo inmutable y cifra el payload de ficha. `vehicle` conserva tipo, marca, modelo, matrícula, cuidados de custodia y conducción, estado de cada documento a bordo (`present`, `absent` o `unknown`) y asistencia. `object` guarda hasta 12 componentes con ubicación, instrucciones y precauciones de uso e incidencias. `custom` guarda descripción, instrucciones, una lista informativa de hasta 12 elementos, día, franja, ubicación, precauciones y contacto.
+
+La elección entre conducir o custodiar se hace por vehículo y por relevo, no modifica la ficha. El mapa `assetDetails` del borrador conserva, por ID de ficha, modo, recogida, devolución, estado/kilometraje y accesorios de esa ocasión. Si el modo es custodia, el servidor no ofrece ni proyecta las rutas `documents.*` o `driving`, aunque el titular intente incluirlas a mano en `PUT /handoffs/{id}/selections`. Conducción permite seleccionar permiso de circulación, documentación de ITV y seguro por separado. La UI distingue «No lo sé» de «Está en el vehículo» y «No está a bordo». Los datos de préstamo se cifran con contexto `handoffs:{id}:asset-details`, se recuperan solo desde el borrador del titular y forman parte del snapshot cifrado al previsualizar/publicar. La rotación de claves incluye esta columna.
+
+En `object`, la ficha reusable conserva componentes y condiciones de uso; `assetDetails[cardId]` guarda por separado estado/lugar/momento de entrega y devolución. Crear otro borrador no copia ni reemplaza las condiciones anteriores ni altera la lista de componentes. En `custom`, el título (`name`) es obligatorio; lista e instrucciones sirven como referencia y no crean marcas de tarea completada. [CU12](../producto/casos-de-uso.md#cu12) · [Acta T18](../evidencia/t18/acta.md) · [ADR-014](../adr/014-prestamos-por-ocasion.md)

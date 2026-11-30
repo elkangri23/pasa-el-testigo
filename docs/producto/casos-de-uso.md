@@ -150,9 +150,9 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Quién y cuándo.** Creador que prepara préstamo.
 
-**Recorrido.** Indica conducción o custodia, recogida y devolución. Para un objeto selecciona piezas y cuidados. En Otro escribe un título y encargo.
+**Recorrido.** Crea la ficha reusable del vehículo (tipo, identificación, cuidados, documentos y asistencia) y elige para esta ocasión si la persona lo conducirá o custodiará. Añade recogida, devolución, estado y accesorios de ese préstamo. Para un objeto conserva componentes e instrucciones en la ficha, y registra separadamente la entrega y devolución de cada ocasión. Para «Otro» escribe título obligatorio, instrucciones y bloques informativos opcionales.
 
-**Variantes.** Custodia omite la documentación a bordo. Un campo desconocido no afirma que un documento está presente.
+**Variantes.** Solo conducción permite seleccionar documentación a bordo y las indicaciones de manejo; custodia no puede recibirlas, incluso si se manipula la solicitud. «No lo sé» no afirma que un documento esté presente. Un segundo préstamo del mismo objeto mantiene su propio estado y no borra sus componentes. La lista de «Otro» orienta, pero no marca tareas como realizadas.
 
 **Resultado observable.** Cada destinatario recibe el resumen que corresponde a su encargo.
 

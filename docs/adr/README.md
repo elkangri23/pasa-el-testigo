@@ -17,3 +17,4 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | [ADR-011](011-sustitucion-de-destinatario.md) | Aceptada en T11 | Versionar una invitación corregida conservando su historial |
 | [ADR-012](012-intercambios-por-ocasion.md) | Aceptada en T16 | Mantener pertenencias en el relevo concreto |
 | [ADR-013](013-espacios-y-zonas.md) | Aceptada en T17 | Proyectar zonas por identificador y tratar los vínculos como referencias organizativas |
+| [ADR-014](014-prestamos-por-ocasion.md) | Aceptada en T18 | Separar los datos de préstamo del vehículo/objeto de su ficha reusable |

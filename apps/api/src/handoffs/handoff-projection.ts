@@ -75,7 +75,44 @@ const businessFields: PetFieldDefinition[] = [
   { path: "equipment", label: "Equipos y precauciones", protectedUntilStart: false }
 ];
 
-export const cardFields = [...commonFields, ...petFields, ...personFields, ...childFields, ...spaceCommonFields, ...plantFields, ...businessFields];
+const vehicleFields: PetFieldDefinition[] = [
+  { path: "vehicleType", label: "Tipo de vehículo", protectedUntilStart: false },
+  { path: "make", label: "Marca", protectedUntilStart: false },
+  { path: "model", label: "Modelo", protectedUntilStart: false },
+  { path: "plate", label: "Matrícula", protectedUntilStart: false },
+  { path: "occasion.mode", label: "Uso · conducción o custodia", protectedUntilStart: false },
+  { path: "occasion.pickup", label: "Recogida", protectedUntilStart: false },
+  { path: "occasion.return", label: "Devolución", protectedUntilStart: false },
+  { path: "occasion.condition", label: "Estado y kilometraje", protectedUntilStart: false },
+  { path: "occasion.accessories", label: "Accesorios entregados", protectedUntilStart: false },
+  { path: "custody", label: "Indicaciones de custodia", protectedUntilStart: false },
+  { path: "driving", label: "Indicaciones de conducción", protectedUntilStart: false },
+  { path: "documents.registration", label: "Permiso de circulación", protectedUntilStart: false },
+  { path: "documents.inspection", label: "Documentación de ITV", protectedUntilStart: false },
+  { path: "documents.insurance", label: "Documentación del seguro", protectedUntilStart: false },
+  { path: "assistance", label: "Asistencia", protectedUntilStart: false }
+];
+
+const objectFields: PetFieldDefinition[] = [
+  { path: "components", label: "Componentes y accesorios", protectedUntilStart: false },
+  { path: "use", label: "Uso y precauciones", protectedUntilStart: false },
+  { path: "incident", label: "Incidencias y contacto", protectedUntilStart: false },
+  { path: "occasion.delivery", label: "Condiciones de entrega", protectedUntilStart: false },
+  { path: "occasion.return", label: "Condiciones de devolución", protectedUntilStart: false }
+];
+
+const customFields: PetFieldDefinition[] = [
+  { path: "description", label: "Descripción", protectedUntilStart: false },
+  { path: "instructions", label: "Instrucciones del encargo", protectedUntilStart: false },
+  { path: "list", label: "Lista informativa", protectedUntilStart: false },
+  { path: "day", label: "Día", protectedUntilStart: false },
+  { path: "time", label: "Franja o pauta", protectedUntilStart: false },
+  { path: "location", label: "Ubicación", protectedUntilStart: false },
+  { path: "precautions", label: "Precauciones", protectedUntilStart: false },
+  { path: "contacts", label: "Contactos", protectedUntilStart: false }
+];
+
+export const cardFields = [...commonFields, ...petFields, ...personFields, ...childFields, ...spaceCommonFields, ...plantFields, ...businessFields, ...vehicleFields, ...objectFields, ...customFields];
 const fieldsByPath = new Map(cardFields.map((field) => [field.path, field]));
 const petPathSet = new Set([...commonFields, ...petFields].map((field) => field.path));
 const adultPathSet = new Set([...commonFields, ...personFields.filter((field) => !field.path.startsWith("profile.functioning."))].map((field) => field.path));
@@ -85,6 +122,9 @@ const plantPathSet = new Set([...commonFields, ...plantFields].map((field) => fi
 const accessFields = petFields.filter((field) => field.path.startsWith("access."));
 const homePathSet = new Set([...commonFields, ...accessFields, ...homeFields].map((field) => field.path));
 const businessPathSet = new Set([...commonFields, ...accessFields, ...businessFields].map((field) => field.path));
+const vehiclePathSet = new Set([...commonFields, ...vehicleFields].map((field) => field.path));
+const objectPathSet = new Set([...commonFields, ...objectFields].map((field) => field.path));
+const customPathSet = new Set([...commonFields, ...customFields].map((field) => field.path));
 const dynamicZonePattern = /^zones\.[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function object(value: unknown): Record<string, unknown> | null {
@@ -120,8 +160,13 @@ function fieldValues(payload: unknown, path: string): unknown[] {
 
 export function availableFields(payload: unknown, subtype: string): PetFieldDefinition[] {
   const source = object(payload);
-  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : subtype === "plant" ? plantPathSet : subtype === "home" ? homePathSet : subtype === "business" ? businessPathSet : petPathSet;
+  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : subtype === "plant" ? plantPathSet : subtype === "home" ? homePathSet : subtype === "business" ? businessPathSet : subtype === "vehicle" ? vehiclePathSet : subtype === "object" ? objectPathSet : subtype === "custom" ? customPathSet : petPathSet;
   const fields = cardFields.filter((field) => permitted.has(field.path) && fieldValues(payload, field.path).length > 0);
+  const occasion = object(source?.occasion);
+  if (subtype === "vehicle") {
+    if (occasion?.mode === "driving") return fields.filter((field) => field.path !== "custody");
+    return fields.filter((field) => !field.path.startsWith("documents.") && field.path !== "driving");
+  }
   if ((subtype === "home" || subtype === "business") && Array.isArray(source?.zones)) {
     for (const entry of source.zones) {
       const zone = object(entry);
@@ -133,7 +178,7 @@ export function availableFields(payload: unknown, subtype: string): PetFieldDefi
 }
 
 export function validateSelectedFields(value: unknown, subtype?: string): string[] {
-  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : subtype === "plant" ? plantPathSet : subtype === "home" ? homePathSet : subtype === "business" ? businessPathSet : subtype ? petPathSet : new Set(fieldsByPath.keys());
+  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : subtype === "plant" ? plantPathSet : subtype === "home" ? homePathSet : subtype === "business" ? businessPathSet : subtype === "vehicle" ? vehiclePathSet : subtype === "object" ? objectPathSet : subtype === "custom" ? customPathSet : subtype ? petPathSet : new Set(fieldsByPath.keys());
   if (!Array.isArray(value) || value.length > permitted.size + 12) {
     throw new BadRequestException("La selección de campos no es válida.");
   }
@@ -198,6 +243,10 @@ export function projectPetCard(payload: unknown, selectedPaths: string[], starts
         })()
       : undefined);
     if (!definition || fieldValues(source, path).length === 0) continue;
+    const occasion = object(source.occasion);
+    if (source.subtype === "vehicle" && path.startsWith("documents.") && occasion?.mode !== "driving") continue;
+    if (source.subtype === "vehicle" && path === "driving" && occasion?.mode !== "driving") continue;
+    if (source.subtype === "vehicle" && path === "custody" && occasion?.mode === "driving") continue;
     if (moment === "before" && definition.protectedUntilStart) {
       withheld.push({ path, label: definition.label, availableAt: startsAt });
       continue;

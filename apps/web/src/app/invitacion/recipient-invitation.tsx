@@ -85,7 +85,7 @@ const structuredLabels: Record<string, string> = {
   amount: "Cantidad", unit: "Unidad", durationMinutes: "Duración (minutos)", day: "Día o franja",
   frequency: "Frecuencia", light: "Luz o ubicación especial", precautions: "Precauciones",
   supplies: "Dónde encontrar útiles", permission: "Acceso permitido", restrictions: "Restricciones",
-  address: "Dirección", arrival: "Indicaciones de llegada"
+  address: "Dirección", arrival: "Indicaciones de llegada", vehicleType: "Tipo de vehículo", make: "Marca", model: "Modelo", plate: "Matrícula", mode: "Modo", pickup: "Recogida", return: "Devolución", condition: "Estado", mileage: "Kilometraje", accessories: "Accesorios", place: "Lugar", fuelOrCharge: "Combustible o carga", refueling: "Repostaje o recarga", registration: "Permiso de circulación", inspection: "Documentación de ITV", insurance: "Documentación del seguro", owner: "Persona propietaria", provider: "Seguro o asistencia", stayLocation: "Dónde debe permanecer", components: "Componentes", use: "Uso", list: "Lista", contacts: "Contactos"
 };
 
 function formatStructuredValue(value: unknown): string[] {
@@ -98,7 +98,8 @@ function formatStructuredValue(value: unknown): string[] {
     const meaning = (value as Record<string, unknown>).meaning;
     const duplicateMeaning = level === "unknown" && meaning === "No lo sé / no evaluado" || level === "not_applicable" && meaning === "No aplica";
     return entries.flatMap(([key, item]) => {
-      if (key === "status" && typeof item === "string") item = ({ carry: "Va con el niño", return: "Debe volver", stays: "Se queda aquí", forgotten: "Se ha olvidado" } as Record<string, string>)[item] ?? item;
+      if (key === "status" && typeof item === "string") item = ({ carry: "Va con el niño", return: "Debe volver", stays: "Se queda aquí", forgotten: "Se ha olvidado", present: "Está en el vehículo", absent: "No está a bordo", unknown: "No lo sé" } as Record<string, string>)[item] ?? item;
+      if (key === "mode" && typeof item === "string") item = ({ driving: "Conducción", custody: "Custodia" } as Record<string, string>)[item] ?? item;
       if (key === "meaning" && duplicateMeaning) return [];
       if (key === "level" && item === "unknown") item = "No lo sé / no evaluado";
       if (key === "level" && item === "not_applicable") item = "No aplica";
@@ -111,6 +112,7 @@ function formatStructuredValue(value: unknown): string[] {
 
 function valuesAtPath(payload: Record<string, unknown>, path: string): string[] {
   const parts = path.split(".");
+  if (path === "occasion.mode") return [({ driving: "Conducción", custody: "Custodia" } as Record<string, string>)[String((payload.occasion as Record<string, unknown> | undefined)?.mode ?? "")] ?? ""].filter(Boolean);
   if (parts.length === 2 && parts[0] === "zones") {
     const zones = Array.isArray(payload.zones) ? payload.zones as Array<Record<string, unknown>> : [];
     return formatStructuredValue(zones.find((zone) => zone.id === parts[1]));

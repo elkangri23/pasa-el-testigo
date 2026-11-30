@@ -26,6 +26,7 @@ export type HandoffInput = {
   timeZone: unknown;
   note: unknown;
   exchange: unknown;
+  assetDetails?: unknown;
   recipients: unknown;
 };
 export type HandoffUpdate = HandoffInput & { revision: unknown };
@@ -35,6 +36,10 @@ type HandoffSelection = {
   recipientId: string;
   cards: Array<{ cardId: string; fields: string[] }>;
 };
+type AssetDetails = Record<string,
+  | { kind: "vehicle"; mode: "" | "custody" | "driving"; pickup: { place: string; time: string; instructions: string }; return: { place: string; time: string; instructions: string }; condition: { note: string; mileage: string }; accessories: Array<{ name: string; location: string }> }
+  | { kind: "object"; delivery: { place: string; time: string; condition: string }; return: { place: string; time: string; condition: string } }
+>;
 type Handoff = {
   id: string;
   startsAt: Date;
@@ -42,6 +47,7 @@ type Handoff = {
   timeZone: string;
   note: string;
   exchange: Record<string, { note: string; belongings: Array<{ item: string; status: string; location: string }> }>;
+  assetDetails: AssetDetails;
   cardIds: string[];
   recipients: Array<Recipient & { id: string }>;
   selections: HandoffSelection[];
@@ -75,6 +81,10 @@ function shortText(value: unknown, label: string, max: number): string {
   const normalized = value.trim();
   if (normalized.length > max) throw new BadRequestException(`${label} es demasiado largo.`);
   return normalized;
+}
+
+function optionalText(value: unknown, label: string, max: number): string {
+  return shortText(value ?? "", label, max);
 }
 
 function normalizeIds(value: unknown): string[] {
@@ -134,6 +144,40 @@ function normalizeExchange(value: unknown): Handoff["exchange"] {
       return { item: name, status, location: shortText(row.location, `Dónde se queda la pertenencia ${index + 1}`, 200) };
     });
     output[cardId] = { note: shortText(item.note, "La nota del intercambio", 1000), belongings };
+  }
+  return output;
+}
+
+function normalizeAssetDetails(value: unknown): AssetDetails {
+  if (value === undefined || value === null) return {};
+  const source = record(value);
+  if (!source || Object.keys(source).length > 20) throw new BadRequestException("Los detalles del préstamo no tienen un formato válido.");
+  const output: AssetDetails = {};
+  for (const [cardId, entry] of Object.entries(source)) {
+    const item = record(entry);
+    if (!idPattern.test(cardId) || !item || (item.kind !== "vehicle" && item.kind !== "object")) throw new BadRequestException("Los detalles del préstamo incluyen una ficha no válida.");
+    const group = (key: string) => record(item[key]) ?? {};
+    if (item.kind === "vehicle") {
+      const mode = item.mode === undefined || item.mode === null ? "" : shortText(item.mode, "El uso del vehículo", 20);
+      if (!["", "custody", "driving"].includes(mode)) throw new BadRequestException("Elige conducción o custodia para el vehículo.");
+      const pickup = group("pickup"); const returned = group("return"); const condition = group("condition");
+      const accessories = item.accessories === undefined ? [] : item.accessories;
+      if (!Array.isArray(accessories) || accessories.length > 12) throw new BadRequestException("El relevo admite hasta 12 accesorios del vehículo.");
+      output[cardId] = {
+        kind: "vehicle", mode: mode as "" | "custody" | "driving",
+        pickup: { place: optionalText(pickup.place, "El lugar de recogida", 300), time: optionalText(pickup.time, "El momento de recogida", 120), instructions: optionalText(pickup.instructions, "Las instrucciones de recogida", 500) },
+        return: { place: optionalText(returned.place, "El lugar de devolución", 300), time: optionalText(returned.time, "El momento de devolución", 120), instructions: optionalText(returned.instructions, "Las instrucciones de devolución", 500) },
+        condition: { note: optionalText(condition.note, "El estado de entrega", 500), mileage: optionalText(condition.mileage, "El kilometraje", 40) },
+        accessories: accessories.map((row, index) => { const part = record(row); if (!part) throw new BadRequestException(`El accesorio ${index + 1} no es válido.`); return { name: optionalText(part.name, `El accesorio ${index + 1}`, 160), location: optionalText(part.location, `La ubicación del accesorio ${index + 1}`, 240) }; }).filter((part) => part.name)
+      };
+    } else {
+      const delivery = group("delivery"); const returned = group("return");
+      output[cardId] = {
+        kind: "object",
+        delivery: { place: optionalText(delivery.place, "El lugar de entrega", 300), time: optionalText(delivery.time, "El momento de entrega", 120), condition: optionalText(delivery.condition, "El estado al entregar", 500) },
+        return: { place: optionalText(returned.place, "El lugar de devolución", 300), time: optionalText(returned.time, "El momento de devolución", 120), condition: optionalText(returned.condition, "El estado esperado al devolver", 500) }
+      };
+    }
   }
   return output;
 }
@@ -238,16 +282,18 @@ export class HandoffsService {
     const data = this.normalize(input);
     await this.assertCards(account.id, data.cardIds);
     await this.assertChildExchanges(account.id, data.cardIds, data.exchange);
+    await this.assertAssetDetails(account.id, data.cardIds, data.assetDetails);
     const id = randomUUID();
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
       await client.query(
-        `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext, asset_details_ciphertext)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [id, account.id, data.startsAt, data.endsAt, data.timeZone,
           this.encryption.encrypt(data.note, `handoffs:${id}:note`),
-          this.encryption.encrypt(JSON.stringify(data.exchange), `handoffs:${id}:exchange`)]
+          this.encryption.encrypt(JSON.stringify(data.exchange), `handoffs:${id}:exchange`),
+          this.encryption.encrypt(JSON.stringify(data.assetDetails), `handoffs:${id}:asset-details`)]
       );
       await this.replaceCards(client, id, data.cardIds);
       await this.replaceRecipients(client, id, data.recipients);
@@ -270,16 +316,19 @@ export class HandoffsService {
     const data = this.normalize(input);
     await this.assertCards(account.id, data.cardIds);
     await this.assertChildExchanges(account.id, data.cardIds, data.exchange);
+    await this.assertAssetDetails(account.id, data.cardIds, data.assetDetails);
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
       const updated = await client.query(
         `UPDATE handoffs SET starts_at = $1, ends_at = $2, time_zone = $3,
-           note_ciphertext = $4, exchange_ciphertext = $5, revision = revision + 1, updated_at = now()
-         WHERE id = $6 AND owner_id = $7 AND revision = $8 AND status = 'draft'
+           note_ciphertext = $4, exchange_ciphertext = $5, asset_details_ciphertext = $6,
+           revision = revision + 1, updated_at = now()
+         WHERE id = $7 AND owner_id = $8 AND revision = $9 AND status = 'draft'
          RETURNING id`,
         [data.startsAt, data.endsAt, data.timeZone, this.encryption.encrypt(data.note, `handoffs:${id}:note`),
-          this.encryption.encrypt(JSON.stringify(data.exchange), `handoffs:${id}:exchange`), id, account.id, input.revision]
+          this.encryption.encrypt(JSON.stringify(data.exchange), `handoffs:${id}:exchange`),
+          this.encryption.encrypt(JSON.stringify(data.assetDetails), `handoffs:${id}:asset-details`), id, account.id, input.revision]
       );
       if (!updated.rowCount) {
         const existing = await client.query(
@@ -307,10 +356,11 @@ export class HandoffsService {
   async getFields(token: string | null, id: string) {
     const account = await this.auth.getSession(token);
     const draft = await this.readDraft(account.id, id);
-    const exchangeCiphertext = await this.database.pool.query<{ exchange_ciphertext: string }>(
-      "SELECT exchange_ciphertext FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft'", [id, account.id]
+    const exchangeCiphertext = await this.database.pool.query<{ exchange_ciphertext: string; asset_details_ciphertext: string }>(
+      "SELECT exchange_ciphertext, asset_details_ciphertext FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft'", [id, account.id]
     );
     const exchanges = this.decryptExchange(id, exchangeCiphertext.rows[0]?.exchange_ciphertext);
+    const assetDetails = this.decryptAssetDetails(id, exchangeCiphertext.rows[0]?.asset_details_ciphertext);
     const result = await this.database.pool.query<{
       id: string; subtype: string; payload_ciphertext: string; revision: number;
     }>(
@@ -324,6 +374,7 @@ export class HandoffsService {
       const payload = record(this.readCardPayload(card.id, card.payload_ciphertext)) ?? {};
       payload.photo = await this.photos.currentForCard(card.id);
       if (card.subtype === "child") payload.exchange = exchanges[card.id] ?? { note: "", belongings: [] };
+      if (assetDetails[card.id]) payload.occasion = assetDetails[card.id];
       return {
         id: card.id,
         subtype: card.subtype,
@@ -346,8 +397,8 @@ export class HandoffsService {
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
-      const handoff = await client.query<{ revision: number }>(
-        "SELECT revision FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft' FOR UPDATE",
+      const handoff = await client.query<{ revision: number; asset_details_ciphertext: string }>(
+        "SELECT revision, asset_details_ciphertext FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft' FOR UPDATE",
         [id, account.id]
       );
       if (!handoff.rowCount) throw new NotFoundException("No se ha encontrado este borrador.");
@@ -366,7 +417,8 @@ export class HandoffsService {
       );
       const cardIds = new Set(linkedCards.rows.map((row) => row.card_id));
       const subtypesByCardId = new Map(linkedCards.rows.map((row) => [row.card_id, row.subtype]));
-      const selections = this.normalizeSelections(input.selections, recipientIds, cardIds, subtypesByCardId);
+      const assetDetails = this.decryptAssetDetails(id, handoff.rows[0].asset_details_ciphertext);
+      const selections = this.normalizeSelections(input.selections, recipientIds, cardIds, subtypesByCardId, assetDetails);
       const existingSelections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[] }>(
         `SELECT recipient_id, card_id, selected_fields FROM handoff_recipient_selections
          WHERE recipient_id = ANY($1::uuid[]) ORDER BY recipient_id, card_id`,
@@ -428,8 +480,8 @@ export class HandoffsService {
     let preview: { recipientId: string; snapshot: string; generatedAt: Date; baseCardRevisions: Record<string, number> };
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
-      const handoff = await client.query<{ revision: number; starts_at: Date; note_ciphertext: string; exchange_ciphertext: string }>(
-        "SELECT revision, starts_at, note_ciphertext, exchange_ciphertext FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft' FOR UPDATE",
+      const handoff = await client.query<{ revision: number; starts_at: Date; note_ciphertext: string; exchange_ciphertext: string; asset_details_ciphertext: string }>(
+        "SELECT revision, starts_at, note_ciphertext, exchange_ciphertext, asset_details_ciphertext FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft' FOR UPDATE",
         [id, account.id]
       );
       const row = handoff.rows[0];
@@ -438,6 +490,7 @@ export class HandoffsService {
         throw new ConflictException({ code: "REVISION_CHANGED", message: "El borrador cambió en otra sesión. Recarga antes de previsualizar." });
       }
       const exchanges = this.decryptExchange(id, row.exchange_ciphertext);
+      const assetDetails = this.decryptAssetDetails(id, row.asset_details_ciphertext);
       const recipient = await client.query<{ id: string }>(
         "SELECT id FROM handoff_recipients WHERE id = $1 AND handoff_id = $2 FOR UPDATE",
         [input.recipientId, id]
@@ -464,10 +517,12 @@ export class HandoffsService {
         const card = cardRow.rows[0];
         if (!card) throw new NotFoundException("Una ficha seleccionada no está disponible.");
         const payload = record(this.readCardPayload(card.id, card.payload_ciphertext)) ?? {};
+        payload.subtype = card.subtype;
         payload.photo = await this.photos.currentForCard(card.id);
         if (card.subtype === "child") {
           payload.exchange = exchanges[card.id] ?? { note: "", belongings: [] };
         }
+        if (assetDetails[card.id]) payload.occasion = assetDetails[card.id];
         cards.push({
           id: card.id,
           revision: card.revision,
@@ -486,6 +541,7 @@ export class HandoffsService {
         startsAt: row.starts_at.toISOString(),
         note: this.encryption.decrypt(row.note_ciphertext, `handoffs:${id}:note`),
         exchange: this.decryptExchange(id, row.exchange_ciphertext),
+        assetDetails,
         cards
       });
       const encrypted = this.encryption.encrypt(snapshot, `handoffs:${id}:recipients:${input.recipientId}:preview`);
@@ -1001,7 +1057,7 @@ export class HandoffsService {
     };
   }
 
-  private normalizeSelections(value: unknown, recipientIds: string[], cardIds: Set<string>, subtypesByCardId: Map<string, string>): HandoffSelection[] {
+  private normalizeSelections(value: unknown, recipientIds: string[], cardIds: Set<string>, subtypesByCardId: Map<string, string>, assetDetails: AssetDetails): HandoffSelection[] {
     const source = value as Array<Record<string, unknown>>;
     const seenRecipients = new Set<string>();
     const selections = source.map((entry) => {
@@ -1021,6 +1077,13 @@ export class HandoffsService {
         seenCards.add(selectedCard.cardId);
         const fields = validateSelectedFields(selectedCard.fields, subtypesByCardId.get(selectedCard.cardId));
         if (!fields.length) throw new BadRequestException("Cada ficha seleccionada necesita al menos un campo.");
+        if (subtypesByCardId.get(selectedCard.cardId) === "vehicle") {
+          const use = assetDetails[selectedCard.cardId];
+          if (!use || use.kind !== "vehicle" || !use.mode) throw new BadRequestException("Indica si este relevo es para conducir o custodiar el vehículo.");
+          if (use.mode === "custody" && fields.some((field) => field.startsWith("documents.") || field === "driving")) {
+            throw new BadRequestException("La documentación y las indicaciones de conducción solo se comparten si la persona va a conducir.");
+          }
+        }
         return { cardId: selectedCard.cardId, fields };
       });
       return { recipientId: entry.recipientId as string, cards };
@@ -1075,6 +1138,7 @@ export class HandoffsService {
       cardIds: normalizeIds(input.cardIds),
       note: shortText(input.note, "La nota del periodo", 2000),
       exchange: normalizeExchange(input.exchange),
+      assetDetails: normalizeAssetDetails(input.assetDetails),
       recipients: normalizeRecipients(input.recipients)
     };
   }
@@ -1092,12 +1156,34 @@ export class HandoffsService {
     }
   }
 
+  private async assertAssetDetails(ownerId: string, cardIds: string[], details: AssetDetails): Promise<void> {
+    const ids = Object.keys(details);
+    if (ids.some((id) => !cardIds.includes(id))) throw new BadRequestException("Los detalles del préstamo solo pueden referirse a fichas de este relevo.");
+    if (!ids.length) return;
+    const result = await this.database.pool.query<{ id: string; subtype: string }>(
+      "SELECT id, subtype FROM cards WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND archived_at IS NULL",
+      [ids, ownerId]
+    );
+    if (result.rowCount !== ids.length || result.rows.some((card) => details[card.id]?.kind !== card.subtype)) {
+      throw new BadRequestException("Los detalles deben corresponder a una ficha de vehículo u objeto seleccionada.");
+    }
+  }
+
   private decryptExchange(id: string, ciphertext?: string): Handoff["exchange"] {
     if (!ciphertext) return {};
     try {
       return normalizeExchange(JSON.parse(this.encryption.decrypt(ciphertext, `handoffs:${id}:exchange`)));
     } catch {
       throw new InternalServerErrorException("No se ha podido leer el intercambio guardado.");
+    }
+  }
+
+  private decryptAssetDetails(id: string, ciphertext?: string): AssetDetails {
+    if (!ciphertext) return {};
+    try {
+      return normalizeAssetDetails(JSON.parse(this.encryption.decrypt(ciphertext, `handoffs:${id}:asset-details`)));
+    } catch {
+      throw new InternalServerErrorException("No se han podido leer los detalles del préstamo guardados.");
     }
   }
 
@@ -1157,9 +1243,9 @@ export class HandoffsService {
 
   private async readDraft(ownerId: string, id: string): Promise<Handoff> {
     const result = await this.database.pool.query<{
-      id: string; starts_at: Date; ends_at: Date; time_zone: string; note_ciphertext: string; exchange_ciphertext: string; revision: number; updated_at: Date;
+      id: string; starts_at: Date; ends_at: Date; time_zone: string; note_ciphertext: string; exchange_ciphertext: string; asset_details_ciphertext: string; revision: number; updated_at: Date;
     }>(
-      `SELECT id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext, revision, updated_at
+      `SELECT id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext, asset_details_ciphertext, revision, updated_at
        FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft'`,
       [id, ownerId]
     );
@@ -1183,6 +1269,7 @@ export class HandoffsService {
       timeZone: row.time_zone,
       note: this.encryption.decrypt(row.note_ciphertext, `handoffs:${id}:note`),
       exchange: this.decryptExchange(id, row.exchange_ciphertext),
+      assetDetails: this.decryptAssetDetails(id, row.asset_details_ciphertext),
       cardIds: cards.rows.map((card) => card.card_id),
       recipients: recipientRows.rows.map((recipient) => ({
         id: recipient.id,
