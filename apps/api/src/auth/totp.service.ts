@@ -190,7 +190,7 @@ export class TotpService {
       const candidate = await client.query<{ account_id: string }>("SELECT account_id FROM account_mfa_challenges WHERE token_hash = $1", [tokenHash(token)]);
       const candidateAccountId = candidate.rows[0]?.account_id;
       if (!candidateAccountId) throw new UnauthorizedException("El segundo factor no es válido o ha caducado.");
-      const account = await client.query<{ email: string }>("SELECT email FROM accounts WHERE id = $1 FOR UPDATE", [candidateAccountId]);
+      const account = await client.query<{ email: string }>("SELECT email FROM accounts WHERE id = $1 AND closure_requested_at IS NULL FOR UPDATE", [candidateAccountId]);
       if (!account.rowCount) throw new UnauthorizedException("El segundo factor no es válido o ha caducado.");
       const challengeResult = await client.query<MfaChallengeRow>(
         `SELECT * FROM account_mfa_challenges WHERE token_hash = $1 AND consumed_at IS NULL AND expires_at > now() AND attempts < 5 FOR UPDATE`, [tokenHash(token)]

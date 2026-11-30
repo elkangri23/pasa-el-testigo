@@ -11,6 +11,7 @@ import { CardsModule } from "./cards/cards.module";
 import { HandoffsModule } from "./handoffs/handoffs.module";
 import { InvitationsModule } from "./invitations/invitations.module";
 import { ExportsModule } from "./exports/exports.module";
+import { RetentionModule } from "./retention/retention.module";
 
 const localEnvironment = resolve(__dirname, "../../../.env");
 
@@ -51,7 +52,7 @@ class AppController {
   }
 }
 
-@Module({ imports: [DatabaseModule, AuthModule, CardsModule, HandoffsModule, InvitationsModule, ExportsModule], controllers: [AppController] })
+@Module({ imports: [DatabaseModule, AuthModule, CardsModule, HandoffsModule, InvitationsModule, ExportsModule, RetentionModule], controllers: [AppController] })
 class AppModule {}
 
 async function bootstrap() {

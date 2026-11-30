@@ -241,9 +241,9 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Quién y cuándo.** Titular reautenticado y responsable de instancia.
 
-**Recorrido.** El titular solicita cierre. Se retiran enlaces y sesiones y comienza la ventana cancelable de 30 días.
+  **Recorrido.** El titular reautenticado solicita el cierre. Se retiran enlaces, sesiones y colaboraciones en ambos sentidos; comienza la ventana cancelable de 30 días. El correo verificado recibe el enlace de cancelación de un solo uso. Al vencer el plazo, la purga elimina la cuenta y sus datos.
 
-**Variantes.** Una petición de supresión se tramita por su vía propia. Un historial eliminado antes del límite se retira de inmediato.
+  **Variantes.** Cancelar desde el correo permite volver a iniciar sesión, pero no reactiva enlaces ni sesiones retirados. La supresión inmediata es otro flujo, exige reautenticación y confirmación explícita, y no tiene recuperación. El historial de un relevo publicado o cancelado se conserva 90 días desde su fin; una ficha eliminada se retira de inmediato.
 
 **Resultado observable.** Vencido el plazo se completa el borrado y queda evidencia operativa mínima.
 

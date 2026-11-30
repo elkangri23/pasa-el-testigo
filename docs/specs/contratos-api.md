@@ -37,7 +37,9 @@ Borrador de diseño para las rutas bajo `/api/v1`. Implementar y publicar OpenAP
 | POST /handoffs/{id}/invitations/{invitationId}/revoke | Titular del relevo publicado; no recibe datos del cliente. | `204`; fija la revocación y corta sesiones/desafíos, impide usar el enlace y detiene envíos aún no reclamados. Es idempotente. Las demás invitaciones no cambian; `401` sesión inválida, `404` publicación/invitación ajena o inexistente. `Cache-Control: no-store`. |
 | POST /cards/{id}/archive y DELETE /cards/{id} | Titular, revisión y confirmación de impacto para borrado | Archivo recuperable. Borrado deniega lecturas al confirmar y permite observar progreso de purga al titular. |
 | POST /exports y GET /exports/{id} | Titular, formato y alcance | 202 al iniciar. Solo titular vigente descarga contenido que siga autorizado. |
-| POST /account/closure | Titular reautenticado | 202 con fin del plazo de 30 días y retirada inmediata de sesiones/enlaces. |
+| POST /account/closure | Titular con sesión reautenticada en los últimos 5 minutos | 202 con fecha de borrado a 30 días; revoca sesiones, enlaces, retos MFA pendientes y colaboraciones en ambos sentidos. Envía al correo verificado un enlace de cancelación de un solo uso. `Cache-Control: no-store`; borra la cookie de sesión. |
+| POST /account/closure/cancel | Token de cancelación recibido en el correo | 204 una sola vez si el token sigue vigente dentro de los 30 días. Reactiva la posibilidad de iniciar sesión, no las sesiones, invitaciones ni permisos de colaboración anteriores. `400` para token inválido, usado o vencido. |
+| DELETE /account | Titular con reautenticación reciente y confirmación explícita de la interfaz | 204 tras borrar inmediatamente cuenta y datos en PostgreSQL, y encolar fotos para purga física reintentable. Borra la cookie de sesión. No es cancelable. `401` sin reautenticación reciente. |
 
 ## Ejemplo de selección y vista
 

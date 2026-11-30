@@ -228,6 +228,27 @@ export default function AccountPage() {
     finally { setBusy(""); }
   }
 
+  async function requestAccountClosure() {
+    if (!window.confirm("Se cerrará la cuenta durante 30 días. Ahora se revocarán todas tus sesiones y los enlaces de tus relevos. Puedes cancelar desde el correo; las invitaciones retiradas no se reactivarán.")) return;
+    setBusy("account-closure"); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/account/closure`, { method: "POST", credentials: "include", cache: "no-store" });
+      if (!response.ok) throw new Error(await errorMessage(response, "Reautentícate y vuelve a solicitar el cierre."));
+      window.location.assign("/acceso?cierre=solicitado");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido solicitar el cierre."); setBusy(""); }
+  }
+
+  async function eraseAccountNow() {
+    if (!window.confirm("La supresión inmediata es irreversible. Se borrarán la cuenta, fichas, fotos e historial; también se revocarán las invitaciones.")) return;
+    if (window.prompt('Escribe ELIMINAR para confirmar la supresión inmediata:') !== "ELIMINAR") return;
+    setBusy("account-erasure"); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/account`, { method: "DELETE", credentials: "include", cache: "no-store" });
+      if (!response.ok) throw new Error(await errorMessage(response, "Reautentícate y vuelve a intentarlo."));
+      window.location.assign("/");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido suprimir la cuenta."); setBusy(""); }
+  }
+
   const methodCount = Number(Boolean(methods?.password)) + Number(Boolean(methods?.google)) + (methods?.passkeys.length ?? 0);
 
   return (
@@ -317,6 +338,15 @@ export default function AccountPage() {
               </li>)}
             </ul>
             {sessions.filter((session) => !session.current).length > 0 ? <button className="secondary-action" disabled={busy !== "" || methods.reauthenticationRequired} onClick={() => void revokeOtherSessions()} type="button">Cerrar todas las demás sesiones</button> : null}
+          </section>
+          <section className="totp-panel" aria-labelledby="account-deletion-title">
+            <h3 id="account-deletion-title">Cerrar o suprimir cuenta</h3>
+            <p className="field-help">El cierre conserva la cuenta durante 30 días para que puedas cancelarlo desde tu correo. Revoca inmediatamente sesiones, enlaces e invitaciones de colaboración. La supresión inmediata es irreversible y elimina los datos de la cuenta sin periodo de espera. Ambas acciones requieren reautenticación reciente.</p>
+            <div className="actions">
+              <button className="secondary-action" disabled={busy !== "" || methods.reauthenticationRequired} onClick={() => void requestAccountClosure()} type="button">{busy === "account-closure" ? "Solicitando…" : "Solicitar cierre de cuenta"}</button>
+              <button className="text-action danger-action" disabled={busy !== "" || methods.reauthenticationRequired} onClick={() => void eraseAccountNow()} type="button">{busy === "account-erasure" ? "Suprimiendo…" : "Suprimir cuenta ahora"}</button>
+            </div>
+            {methods.reauthenticationRequired ? <p className="field-help">Reautentícate arriba antes de iniciar el cierre o la supresión.</p> : null}
           </section>
         </section> : null}
 
