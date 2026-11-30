@@ -1,6 +1,6 @@
 # Acta T20 · Publicar cambios importantes
 
-**Estado:** implementación y verificación local completas; pendiente de integración de la PR.
+**Estado:** integrada en `main` mediante [PR #34](https://github.com/elkangri23/pasa-el-testigo/pull/34), commit de merge `04bf53c`.
 
 ## Resultado observado
 
@@ -21,6 +21,9 @@
 | `pnpm db:migrate` | Aplicó `0021_important_changes`; esquema al día. |
 | `pnpm auth:verify` | Correcto: aislamiento por destinatario, campos automáticos y manuales, correo depurado, cambios informativos/críticos, confirmación, historial e idempotencia. |
 | `git diff --check` | Sin errores de formato en el diff. |
+| `pnpm crypto:verify` | Correcto antes de la integración. |
+| `pnpm calendar:verify` | Correcto antes de la integración. |
+| GitGuardian Security Checks | Correcto en PR #34; ningún secreto detectado. |
 
 ## Alcance
 
