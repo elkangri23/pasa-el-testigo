@@ -18,7 +18,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T12 · Demostrar el MVP de Lilo](tareas-h1.md#t12) | H1 | T11 | Hecha | [PR #18](https://github.com/elkangri23/pasa-el-testigo/pull/18) · merge `8cb5a83`; recorrido y comprobaciones completados, [acta](../evidencia/t12/acta.md). |
 | [T13 · Asignar permisos de colaboración](tareas-h2.md#t13) | H2 | T05 | Hecha | [PR #20](https://github.com/elkangri23/pasa-el-testigo/pull/20), merge `b48ae0e`; [acta T13](../evidencia/t13/acta.md). |
 | [T14 · Adjuntar y servir fotos autorizadas](tareas-h2.md#t14) | H2 | T07, T11 | Hecha | [PR #22](https://github.com/elkangri23/pasa-el-testigo/pull/22), merge `7221b7f`; [acta T14](../evidencia/t14/acta.md). |
-| [T15 · Completar persona adulta y mayor](tareas-h2.md#t15) | H2 | T05, T07 | Pendiente | — |
+| [T15 · Completar persona adulta y mayor](tareas-h2.md#t15) | H2 | T05, T07 | En revisión | Rama `feat/t15-fichas-persona`; [acta T15](../evidencia/t15/acta.md). |
 | [T16 · Preparar intercambio entre hogares](tareas-h2.md#t16) | H2 | T06, T15 | Pendiente | — |
 | [T17 · Completar plantas y espacios](tareas-h2.md#t17) | H2 | T07, T14 | Pendiente | — |
 | [T18 · Completar vehículo, objeto y Otro](tareas-h2.md#t18) | H2 | T06, T07 | Pendiente | — |

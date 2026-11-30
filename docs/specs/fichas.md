@@ -19,7 +19,7 @@ El formulario comienza con categoría/subtipo y nombre visible. Guardar la ficha
 
 ### Alcance implementado para T05 · Primera ficha de mascota
 
-El recorrido inicial solo habilita la categoría `pet` y los subtipos `dog`, `cat` y `other`. El primer formulario solicita nombre visible (1–100 caracteres) y subtipo. Al confirmar crea la ficha vacía; la edición posterior no necesita un botón Guardar.
+La primera entrega habilitó la categoría `pet` y los subtipos `dog`, `cat` y `other`. T15 amplía el selector con fichas de persona y conserva el contrato de mascota. El primer formulario solicita nombre visible (1–100 caracteres) y plantilla. Al confirmar crea la ficha vacía; la edición posterior no necesita un botón Guardar.
 
 La carga útil de mascota implementada es:
 
@@ -42,10 +42,44 @@ Una toma incluye alimento, cantidad opcional, unidad, hora local, preparación y
 
 Las rutas `POST /cards`, `GET /cards`, `GET /cards/{id}` y `PATCH /cards/{id}` requieren cookie de cuenta. El POST recibe `{ "subtype": "dog", "payload": { ... } }`. GET por id devuelve `payload` y `revision`. PATCH recibe `{ "revision": 1, "payload": { ... } }`; la respuesta entrega revisión incrementada. El propietario se deriva de la sesión, no del cuerpo. Una ficha ajena o ausente devuelve la misma respuesta `404`; una sesión ausente o revocada devuelve `401`. Una revisión anterior devuelve `409 REVISION_CHANGED`.
 
-La interfaz persiste nombre, bloques y filas repetibles con una pausa de 700 ms. Las peticiones se serializan por pestaña, las respuestas se marcan `Cache-Control: no-store` y un error de red queda visible como estado de guardado fallido. El contenido JSON completo se cifra como un sobre AES-256-GCM ligado a `cards:{id}:payload`; véase [ADR-010](../adr/010-persistencia-de-fichas.md). El alcance no incluye aún fotos, salud ampliada, colaboradores ni compartir la ficha en un relevo.
+La interfaz persiste nombre, bloques y filas repetibles con una pausa de 700 ms. Las peticiones se serializan por pestaña, las respuestas se marcan `Cache-Control: no-store` y un error de red queda visible como estado de guardado fallido. El contenido JSON completo se cifra como un sobre AES-256-GCM ligado a `cards:{id}:payload`; véase [ADR-010](../adr/010-persistencia-de-fichas.md).
 
 **Fotos.** La ficha de mascota admite una foto de identificación. `GET /cards/{id}` devuelve `payload.photo` como metadatos, nunca los bytes. `POST /cards/{id}/photo` recibe un único archivo `multipart/form-data` llamado `photo`; `DELETE /cards/{id}/photo` retira la asociación actual. Titular y colaborador editor pueden gestionar la imagen; cualquier colaborador asignado puede leerla. La API limita el original a 5 MiB y 40 megapíxeles, valida el contenido real, acepta JPEG/PNG/WebP, recodifica y aplica orientación, elimina EXIF/XMP/ICC/IPTC, limita la imagen a 2048 × 2048 y comprueba el tamaño resultante. Cada cambio incrementa la revisión de la ficha.
 
 Los bytes procesados se cifran con AES-256-GCM en el volumen privado. Al previsualizar/publicar se incluye una imagen solo si `photo` está seleccionado para esa persona; se crea una referencia por versión. `GET /invitation/photos/{photoId}` sirve el archivo solo con sesión vigente, invitación activa y referencia en la versión actual. La retirada, expiración, cierre de sesión o falta de selección impiden la descarga. Toda respuesta usa `Cache-Control: private, no-store` y `X-Content-Type-Options: nosniff`. Una foto antigua se conserva mientras una versión publicada dependa de ella; al borrar la ficha se eliminan referencias y metadatos asociados. [ADR-005](../adr/005-fotos.md)
 
 **Colaboración.** El creador asigna una cuenta ya verificada a cada ficha con permiso de consulta o edición, y puede cambiar o retirar el permiso. Comprobar la asignación en el servidor para listar, leer y modificar; una cuenta no asignada recibe `404` y una cuenta de consulta recibe `403` al escribir. Un editor modifica la base. El permiso no se delega: solo el titular administra colaboradores y prepara o publica relevos. La proyección de un relevo sigue siendo una versión separada que decide el titular. [Matriz de permisos](../tecnica/dominio.md)
+
+### Alcance implementado para T15 · Persona adulta y persona mayor
+
+La API deriva `category: "person"` de los subtipos `adult` y `older_adult`; rechaza una categoría que contradiga el subtipo. Las dos plantillas tienen nombre visible obligatorio y nombre preferido opcional. Guardan los bloques dentro de `profile`: rutinas repetibles, apoyos repetibles, comunicación, salud, contacto de referencia y urgencias. Una persona mayor añade `functioning.mobility`, `functioning.vision` y `functioning.hearing`; cada dimensión conserva `{level, meaning, note}`. El nivel puede ser `1`–`5`, `unknown`, `not_applicable` o `null` (sin respuesta). No se preselecciona. El servidor valida los niveles y genera `meaning` con el catálogo compartido; nunca agrega puntuaciones ni infiere diagnósticos.
+
+La carga completa se cifra dentro de `payload_ciphertext`. Salud reúne alergias, indicaciones facilitadas y pautas ya indicadas; la aplicación las reproduce y no prescribe. El bloque aparece como una opción «Salud» al configurar cada destinatario, sin selección automática. La selección de salud de una persona no se copia a las demás. El titular puede incluir o excluir rutinas, apoyos, comunicación, salud, contacto, urgencia y cada dimensión de funcionamiento por separado. Una dimensión sin nivel ni nota no se ofrece; `unknown` y `not_applicable` se conservan con su significado.
+
+Ejemplo sintético de ficha mayor:
+
+```json
+{
+  "category": "person",
+  "subtype": "older_adult",
+  "payload": {
+    "name": "Elena Ejemplo",
+    "preferredName": "Elena",
+    "profile": {
+      "routines": [{"activity":"Paseo corto","time":"Después del desayuno","description":"A ritmo tranquilo"}],
+      "supports": [{"need":"Preparar el abrigo","preferredHelp":"Dejarlo a su alcance","technicalAid":"Bastón","location":"Junto a la puerta"}],
+      "communication": {"preferredMethod":"Conversación","instructions":"Hablar de frente"},
+      "health": {"allergies":"","instructions":"","medications":[]},
+      "contact": {"name":"Contacto Ejemplo","relationship":"Familiar","phone":"+34 600 000 010","email":"contacto@example.invalid","notes":""},
+      "emergency": {"situation":"","action":"","contact":""},
+      "functioning": {
+        "mobility":{"level":3,"meaning":"Necesita apoyo en determinados desplazamientos habituales.","note":"Usa el andador en la calle"},
+        "vision":{"level":"unknown","meaning":"No lo sé / no evaluado","note":""},
+        "hearing":{"level":null,"meaning":"","note":""}
+      }
+    }
+  }
+}
+```
+
+`POST /cards` acepta `category` y `subtype`; una creación antigua que envía solo un subtipo de mascota sigue siendo válida. `GET /cards` incluye categoría y subtipo. `PATCH` valida el payload según el subtipo inmutable. `GET /handoffs/{id}/fields` devuelve etiquetas disponibles, nunca valores. La API comprueba que cada selección corresponde a la plantilla y proyecta solo lo elegido. La salud que no se selecciona no aparece en la vista previa ni en la invitación. [CU09](../producto/casos-de-uso.md#cu09) · [Acta T15](../evidencia/t15/acta.md)
