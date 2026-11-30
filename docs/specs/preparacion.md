@@ -2,6 +2,14 @@
 
 **Entrada.** Cuenta verificada, al menos una ficha propia disponible y un periodo con fin. El flujo guarda automáticamente un borrador recuperable al retroceder o reabrir. [v1.2 §§3–5 y 18](../../Pasa_el_Testigo_Especificacion.md)
 
+### Relevo puntual implementado para T06
+
+La primera pantalla muestra solo fichas propias disponibles para selección. Requiere al menos una, inicio, fin y zona IANA del lugar; propone la zona del dispositivo. El servidor interpreta ambos `datetime-local` en esa zona, rechaza fechas inválidas, `fin <= inicio`, zona inválida y horas ambiguas/inexistentes por el cambio horario. Guarda ambos instantes UTC y la zona elegida. La nota es opcional (máximo 2000 caracteres) y pertenece al borrador, no se escribe en la ficha. Después de seleccionar una ficha, los cambios se guardan automáticamente con una pausa de 700 ms; el borrador se puede reabrir desde `/relevos`.
+
+La segunda pantalla permite cero, uno o dos destinatarios en filas separadas. Cada fila requiere nombre y correo válidos y los correos deben ser distintos. El nombre y correo se cifran separadamente en la base con contexto vinculado al relevo y a la fila. T06 no crea invitaciones ni comparte todavía datos. Volver a la pantalla del periodo guarda la revisión actual. La lista `/relevos` permite reabrir borradores.
+
+`POST /handoffs` crea el borrador con `cardIds`, `startLocal`, `endLocal`, `timeZone`, `note` y `recipients`. `GET /handoffs` lista los borradores propios; `GET /handoffs/{id}` recupera uno y sus selecciones; `PATCH /handoffs/{id}` guarda esos mismos campos junto a `revision`. El servidor deriva `owner_id` de la sesión, exige fichas propias no archivadas, cifra nota/nombres/correos y aplica actualización condicional por revisión. Un conflicto devuelve `409 REVISION_CHANGED`; un borrador ajeno o inexistente devuelve `404`.
+
 1. Elegir fichas, periodo y zona. Proponer la zona del dispositivo y permitir corregirla. Para vehículo preguntar si habrá conducción o custodia.
 2. Añadir nombre y correo por persona. Elegir fichas, secciones, campos sensibles y fotos de forma explícita e independiente. Añadir notas del periodo.
 3. Generar vista previa individual con dos momentos, «Antes del inicio» y «Durante el relevo». El servidor usa la misma selección, revisión y filtro que al consultar.

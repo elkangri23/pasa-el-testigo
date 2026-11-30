@@ -56,7 +56,7 @@ export default function CardsPage() {
             ))}
           </ul>
         ) : null}
-        {cards.length > 0 ? <Link className="primary-action" href="/fichas/nueva">Crear otra ficha</Link> : null}
+        {cards.length > 0 ? <div className="actions"><Link className="primary-action" href="/relevos/nuevo">Preparar un relevo</Link><Link className="secondary-action" href="/fichas/nueva">Crear otra ficha</Link></div> : null}
       </section>
     </main>
   );

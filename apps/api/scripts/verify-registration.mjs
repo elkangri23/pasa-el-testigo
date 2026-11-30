@@ -144,6 +144,87 @@ async function verifyCards(cookie) {
     body: JSON.stringify({ revision: current.revision, payload: detailedPayload })
   });
   assert.equal(forbiddenUpdate.status, 404);
+  return { cardId: initial.id, otherCookie };
+}
+
+async function verifyHandoffs(cookie, cardId, otherCookie) {
+  const handoffInput = {
+    cardIds: [cardId],
+    startLocal: "2027-01-15T16:00",
+    endLocal: "2027-01-17T11:00",
+    timeZone: "Europe/Madrid",
+    note: "Nota privada sintética de este relevo",
+    recipients: [
+      { name: "Ana Ejemplo", email: "ana-t06@example.invalid" },
+      { name: "Luis Ejemplo", email: "luis-t06@example.invalid" }
+    ]
+  };
+  const invalidInterval = await fetch(apiBase + "/handoffs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ ...handoffInput, endLocal: handoffInput.startLocal })
+  });
+  assert.equal(invalidInterval.status, 400);
+
+  for (const invalidStart of ["2027-03-28T02:30", "2027-10-31T02:30"]) {
+    const invalidClock = await fetch(apiBase + "/handoffs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ ...handoffInput, startLocal: invalidStart })
+    });
+    assert.equal(invalidClock.status, 400);
+  }
+
+  const created = await fetch(apiBase + "/handoffs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify(handoffInput)
+  });
+  assert.equal(created.status, 201);
+  const draft = await created.json();
+  assert.equal(draft.timeZone, "Europe/Madrid");
+  assert.equal(draft.revision, 1);
+  assert.equal(draft.note, handoffInput.note);
+  assert.deepEqual(draft.cardIds, [cardId]);
+  assert.deepEqual(draft.recipients, handoffInput.recipients);
+
+  const resumed = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id), { headers: { Cookie: cookie } });
+  assert.equal(resumed.status, 200);
+  assert.equal((await resumed.json()).note, handoffInput.note);
+  const listed = await fetch(apiBase + "/handoffs", { headers: { Cookie: cookie } });
+  assert.equal(listed.status, 200);
+  assert.ok((await listed.json()).some((item) => item.id === draft.id));
+
+  const changedInput = { ...handoffInput, note: "Nota privada actualizada" };
+  const updated = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ ...changedInput, revision: draft.revision })
+  });
+  assert.equal(updated.status, 200);
+  const current = await updated.json();
+  assert.equal(current.revision, 2);
+  assert.equal(current.note, changedInput.note);
+
+  const stale = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ ...handoffInput, revision: draft.revision })
+  });
+  assert.equal(stale.status, 409);
+  const privateRows = await pool.query(
+    `SELECT h.note_ciphertext, r.name_ciphertext, r.email_ciphertext
+     FROM handoffs h JOIN handoff_recipients r ON r.handoff_id = h.id WHERE h.id = $1`,
+    [draft.id]
+  );
+  assert.equal(privateRows.rowCount, 2);
+  assert.equal(privateRows.rows.some((row) => row.note_ciphertext.includes("Nota privada")), false);
+  assert.equal(privateRows.rows.some((row) => row.name_ciphertext.includes("Ana Ejemplo") || row.email_ciphertext.includes("ana-t06@example.invalid")), false);
+  const unchangedCard = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), { headers: { Cookie: cookie } });
+  assert.equal(unchangedCard.status, 200);
+  assert.equal((await unchangedCard.json()).payload.name, "Lilo");
+  assert.equal((await fetch(apiBase + "/handoffs")).status, 401);
+  assert.equal((await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id), { headers: { Cookie: otherCookie } })).status, 404);
 }
 
 try {
@@ -174,7 +255,8 @@ try {
   const current = await sessionRequest("/sessions/current", "GET", initialCookie);
   assert.equal(current.status, 200);
   assert.equal((await current.json()).email, email);
-  await verifyCards(initialCookie);
+  const cardFixture = await verifyCards(initialCookie);
+  await verifyHandoffs(initialCookie, cardFixture.cardId, cardFixture.otherCookie);
 
   const storedAccount = await pool.query(
     "SELECT password_hash FROM accounts WHERE email = $1",
@@ -246,7 +328,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration and card verified: email challenge, password/session lifecycle, encrypted card persistence, repeated meal values and stale revision rejection.\n"
+    "Registration, card and draft verified: encrypted records, independent recipients, saved draft resumption, interval and daylight-saving validation, and stale revision rejection.\n"
   );
 } catch {
   process.stderr.write("Registration verification failed. Check the API, database and local mailbox.\n");
