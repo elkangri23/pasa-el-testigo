@@ -1,6 +1,6 @@
 # Acta T21 · Archivar, recuperar y eliminar fichas
 
-**Estado:** implementación y recorrido de aceptación completados; pendiente de revisión e integración de la PR.
+**Estado:** integrada en `main` mediante [PR #36](https://github.com/elkangri23/pasa-el-testigo/pull/36), commit de merge `151b1f4`.
 
 ## Resultado observado
 
@@ -19,6 +19,7 @@
 | `docker compose -f compose.example.yaml up -d --build --wait api` | Correcto; API local reconstruida y saludable. |
 | `pnpm auth:verify` | Correcto: archivar/recuperar, token obsoleto, relevo de dos fichas, conservación de la restante, revocación al borrar la última y purga de foto cifrada. |
 | `git diff --check` | Sin errores de formato en el diff. |
+| GitGuardian Security Checks | Correcto en PR #36; ningún secreto detectado. |
 
 ## Alcance
 

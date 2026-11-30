@@ -24,7 +24,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T18 · Completar vehículo, objeto y Otro](tareas-h2.md#t18) | H2 | T06, T07 | Hecha | [PR #30](https://github.com/elkangri23/pasa-el-testigo/pull/30), merge `ea90094`; [acta T18](../evidencia/t18/acta.md). |
 | [T19 · Calcular repeticiones y ampliar plazos](tareas-h2.md#t19) | H2 | T06, T11 | Hecha | [PR #32](https://github.com/elkangri23/pasa-el-testigo/pull/32), merge `97f0338`; [acta T19](../evidencia/t19/acta.md). |
 | [T20 · Publicar cambios importantes](tareas-h2.md#t20) | H2 | T10, T13 | Hecha | [PR #34](https://github.com/elkangri23/pasa-el-testigo/pull/34), merge `04bf53c`; [acta T20](../evidencia/t20/acta.md). |
-| [T21 · Archivar, recuperar y eliminar fichas](tareas-h2.md#t21) | H2 | T14, T20 | En revisión | Rama `feat/t21-archivar-eliminar`; implementación, compilación y recorrido integrado completados; [acta T21](../evidencia/t21/acta.md). |
+| [T21 · Archivar, recuperar y eliminar fichas](tareas-h2.md#t21) | H2 | T14, T20 | Hecha | [PR #36](https://github.com/elkangri23/pasa-el-testigo/pull/36), merge `151b1f4`; [acta T21](../evidencia/t21/acta.md). |
 | [T22 · Completar navegación y recordatorios](tareas-h2.md#t22) | H2 | T10, T19 | Pendiente | — |
 | [T23 · Incorporar passkeys y Google](tareas-h3.md#t23) | H3 | T04 | Pendiente | — |
 | [T24 · Activar TOTP y códigos de recuperación](tareas-h3.md#t24) | H3 | T04 | Pendiente | — |
