@@ -10,7 +10,7 @@ Las contraseñas válidas deben superar la regla de longitud y caracteres de S1 
 
 **Alternativas y coste.** Crear la cuenta antes de verificar permitiría reservas de direcciones y añadiría estados y recuperación. Guardar un hash directo del PIN permite búsqueda exhaustiva de un espacio pequeño si se filtra la base. Un KMS independiente para el PIN no compensa el coste operativo en esta fase. La integración de correo de producción se definirá con el despliegue.
 
-**Consecuencias.** No se imprime el PIN, la contraseña, el token ni el digest en logs. Las respuestas de solicitud y acceso no confirman si una cuenta existe. Las cookies exigen TLS en producción. La evaluación de contraseña es local y no consulta bases de contraseñas comprometidas en línea; una integración privada de comprobación remota requiere una decisión específica. La autenticación Google, passkeys, TOTP, recuperación y protección antiabuso por IP siguen en sus tarjetas correspondientes.
+**Consecuencias.** No se imprime el PIN, la contraseña, el token ni el digest en logs. Las respuestas de solicitud y acceso no confirman si una cuenta existe. Las cookies exigen TLS en producción. La evaluación de contraseña es local y no consulta bases de contraseñas comprometidas en línea; una integración privada de comprobación remota requiere una decisión específica. Google y passkeys se incorporan en [ADR-015](015-passkeys-y-google.md); TOTP, recuperación y protección antiabuso por IP siguen en sus tarjetas correspondientes.
 
 **Evidencia para revisión.** T04 verifica PIN correcto e incorrecto, expiración, quinto intento, sustitución por reenvío, creación única, inicio de sesión, cookie de sesión, consulta actual y revocación.
 
