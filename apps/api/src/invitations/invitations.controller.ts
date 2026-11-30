@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -7,6 +8,7 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Res
 } from "@nestjs/common";
@@ -16,6 +18,7 @@ import { InvitationsService } from "./invitations.service";
 
 const sessionCookiePath = "/api/v1/invitation";
 const sessionDurationMs = 7 * 24 * 60 * 60 * 1000;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function setInvitationCookie(response: Response, token: string): void {
   response.cookie(invitationSessionCookieName, token, {
@@ -59,6 +62,26 @@ export class InvitationsController {
   @Header("Cache-Control", "no-store")
   getInvitationView(@Headers("cookie") cookieHeader?: string) {
     return this.invitations.getInvitationView(readInvitationSessionCookie(cookieHeader));
+  }
+
+  @Get("invitation/photos/:photoId")
+  @Header("Cache-Control", "no-store")
+  async getInvitationPhoto(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("photoId") photoId: string,
+    @Res() response: Response
+  ): Promise<void> {
+    if (!uuidPattern.test(photoId)) throw new BadRequestException("No se ha encontrado esta foto.");
+    const { metadata, bytes } = await this.invitations.getInvitationPhoto(readInvitationSessionCookie(cookieHeader), photoId);
+    response.set({
+      "Content-Type": metadata.mimeType,
+      "Content-Length": String(bytes.length),
+      "Cache-Control": "private, no-store, max-age=0",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Disposition": `inline; filename="photo.${metadata.mimeType === "image/jpeg" ? "jpg" : metadata.mimeType.slice(6)}"`
+    });
+    response.send(bytes);
   }
 
   @Post("invitation/receipts")

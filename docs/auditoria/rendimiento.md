@@ -11,6 +11,8 @@
 - Repetir tres veces con la misma semilla restablecida y las mismas condiciones. Registrar caché fría por separado de caché caliente. Aislar peticiones de preparación, descargas y fallos deliberados del perfil normal. No usar caché compartida de contenido privado como optimización.
 - Móvil sintético: viewport 390 × 844, CPU ralentizada ×4, bajada 1,6 Mbit/s, subida 0,75 Mbit/s y latencia añadida de 150 ms. Documentar herramienta, versión y semántica de latencia. Ejecutar 20 navegaciones frías por pantalla para landing y resumen verificado. Repetir en escritorio indicando el perfil exacto. Realizar interacciones reproducibles de selección, expansión de bloque y confirmación.
 
+**Ruta de fotos.** Medir por separado carga de imágenes sintéticas de 100 KiB, 1 MiB, 4 MiB y cerca del límite de 5 MiB, más una carga rechazada. Registrar tiempo total y p95 de recodificación/carga, descarga autorizada, consumo máximo de memoria, bytes procesados, CPU y disco. Incluir JPEG, PNG y WebP, imagen normalizada de 2048 px, una foto histórica enlazada a versión y la denegación después de revocación. Las respuestas privadas no se cachean; medir lectura real del volumen cifrado, no un mock de la ruta.
+
 | Indicador | Presupuesto candidato | Cómo interpretarlo |
 |---|---|---|
 | GET resumen y lista | p95 ≤ 400 ms por ruta | Medir desde el cliente de carga hasta respuesta completa. Publicar p50, p95, p99, tamaño de muestra y peticiones/s reales. |

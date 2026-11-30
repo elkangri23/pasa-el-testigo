@@ -10,6 +10,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { AuthService } from "../auth/auth.service";
 import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
+import { PhotoStorageService } from "../photos/photo-storage.service";
 import {
   availablePetFields,
   petFields,
@@ -55,6 +56,16 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : null;
+}
+
+function photoIdsFromSnapshot(serialized: string): string[] {
+  const snapshot = JSON.parse(serialized) as { cards?: Array<{ payload?: unknown; selectedFields?: unknown }> };
+  const ids = (snapshot.cards ?? []).flatMap((card) => {
+    if (!Array.isArray(card.selectedFields) || !card.selectedFields.includes("photo")) return [];
+    const photo = record(record(card.payload)?.photo);
+    return typeof photo?.id === "string" && idPattern.test(photo.id) ? [photo.id] : [];
+  });
+  return [...new Set(ids)];
 }
 
 function shortText(value: unknown, label: string, max: number): string {
@@ -162,7 +173,8 @@ export class HandoffsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly auth: AuthService,
-    private readonly invitationMailer: InvitationMailer
+    private readonly invitationMailer: InvitationMailer,
+    private readonly photos: PhotoStorageService
   ) {}
 
   async list(token: string | null) {
@@ -267,17 +279,18 @@ export class HandoffsService {
        ORDER BY c.id`,
       [id, account.id]
     );
-    return result.rows.map((card) => {
-      const payload = this.readCardPayload(card.id, card.payload_ciphertext);
+    return Promise.all(result.rows.map(async (card) => {
+      const payload = record(this.readCardPayload(card.id, card.payload_ciphertext)) ?? {};
+      payload.photo = await this.photos.currentForCard(card.id);
       return {
         id: card.id,
         subtype: card.subtype,
         fields: availablePetFields(payload)
       };
-    }).map((card) => ({ ...card, selectedByRecipient: draft.selections.map((selection) => ({
+    })).then((cards) => cards.map((card) => ({ ...card, selectedByRecipient: draft.selections.map((selection) => ({
       recipientId: selection.recipientId,
       fields: selection.cards.find((selected) => selected.cardId === card.id)?.fields ?? []
-    })) }));
+    })) })));
   }
 
   async updateSelections(token: string | null, id: string, input: { revision: unknown; selections: unknown }): Promise<Handoff> {
@@ -405,10 +418,12 @@ export class HandoffsService {
         );
         const card = cardRow.rows[0];
         if (!card) throw new NotFoundException("Una ficha seleccionada no está disponible.");
+        const payload = record(this.readCardPayload(card.id, card.payload_ciphertext)) ?? {};
+        payload.photo = await this.photos.currentForCard(card.id);
         cards.push({
           id: card.id,
           revision: card.revision,
-          payload: this.readCardPayload(card.id, card.payload_ciphertext),
+          payload,
           selectedFields: selection.selected_fields
         });
         baseCardRevisions[card.id] = card.revision;
@@ -577,6 +592,12 @@ export class HandoffsService {
              VALUES ($1, 1, $2)`,
             [invitationId, publishedSnapshot]
           );
+          for (const photoId of photoIdsFromSnapshot(previewSnapshot)) {
+            await client.query(
+              "INSERT INTO invitation_version_photos (invitation_id, version, photo_id) VALUES ($1, 1, $2)",
+              [invitationId, photoId]
+            );
+          }
           await client.query(
             `INSERT INTO invitation_outbox (invitation_id, version) VALUES ($1, 1)`,
             [invitationId]
@@ -705,6 +726,12 @@ export class HandoffsService {
            VALUES ($1, $2, $3)`,
           [invitationId, nextVersion, snapshotCiphertext]
         );
+        for (const photoId of photoIdsFromSnapshot(snapshot)) {
+          await client.query(
+            "INSERT INTO invitation_version_photos (invitation_id, version, photo_id) VALUES ($1, $2, $3)",
+            [invitationId, nextVersion, photoId]
+          );
+        }
         await client.query(
           `UPDATE handoff_recipients SET name_ciphertext = $1, email_ciphertext = $2 WHERE id = $3`,
           [nameCiphertext, this.encryption.encrypt(

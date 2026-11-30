@@ -77,6 +77,70 @@ export class FieldEncryption {
     return Buffer.from(JSON.stringify(envelope), "utf8").toString("base64url");
   }
 
+  encryptBytes(plaintext: Buffer, context: string): Buffer {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", this.keyring.keys[this.keyring.activeKeyId], nonce);
+    cipher.setAAD(Buffer.from(context, "utf8"));
+    const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+    const header = Buffer.from(JSON.stringify({
+      version: 1,
+      algorithm: "A256GCM",
+      keyId: this.keyring.activeKeyId,
+      nonce: nonce.toString("base64url"),
+      tag: cipher.getAuthTag().toString("base64url")
+    }), "utf8");
+    const prefix = Buffer.alloc(8);
+    prefix.write("PTB1", 0, "ascii");
+    prefix.writeUInt32BE(header.length, 4);
+    return Buffer.concat([prefix, header, ciphertext]);
+  }
+
+  decryptBytes(encryptedValue: Buffer, context: string): Buffer {
+    if (encryptedValue.length < 8 || encryptedValue.toString("ascii", 0, 4) !== "PTB1") {
+      throw new Error("The encrypted binary value has an unsupported format.");
+    }
+    const headerLength = encryptedValue.readUInt32BE(4);
+    if (headerLength < 1 || headerLength > 4096 || encryptedValue.length <= 8 + headerLength) {
+      throw new Error("The encrypted binary value has an unsupported format.");
+    }
+    let envelope: { version: number; algorithm: string; keyId: string; nonce: string; tag: string };
+    try {
+      envelope = JSON.parse(encryptedValue.toString("utf8", 8, 8 + headerLength)) as typeof envelope;
+    } catch {
+      throw new Error("The encrypted binary value has an unsupported format.");
+    }
+    const key = this.keyring.keys[envelope.keyId];
+    if (envelope.version !== 1 || envelope.algorithm !== "A256GCM" || !key || typeof envelope.nonce !== "string" || typeof envelope.tag !== "string") {
+      throw new Error("The encrypted binary value has an unsupported format.");
+    }
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.nonce, "base64url"));
+    decipher.setAAD(Buffer.from(context, "utf8"));
+    decipher.setAuthTag(Buffer.from(envelope.tag, "base64url"));
+    return Buffer.concat([
+      decipher.update(encryptedValue.subarray(8 + headerLength)),
+      decipher.final()
+    ]);
+  }
+
+  rotateBytes(encryptedValue: Buffer, context: string): Buffer {
+    if (this.binaryKeyId(encryptedValue) === this.keyring.activeKeyId) return encryptedValue;
+    return this.encryptBytes(this.decryptBytes(encryptedValue, context), context);
+  }
+
+  binaryKeyId(encryptedValue: Buffer): string {
+    if (encryptedValue.length < 8 || encryptedValue.toString("ascii", 0, 4) !== "PTB1") {
+      throw new Error("The encrypted binary value has an unsupported format.");
+    }
+    const headerLength = encryptedValue.readUInt32BE(4);
+    try {
+      const header = JSON.parse(encryptedValue.toString("utf8", 8, 8 + headerLength)) as { keyId?: unknown };
+      if (typeof header.keyId !== "string") throw new Error("invalid");
+      return header.keyId;
+    } catch {
+      throw new Error("The encrypted binary value has an unsupported format.");
+    }
+  }
+
   decrypt(encryptedValue: string, context: string): string {
     const envelope = this.parseEnvelope(encryptedValue);
     const key = this.keyring.keys[envelope.keyId];

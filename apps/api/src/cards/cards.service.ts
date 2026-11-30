@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { AuthService } from "../auth/auth.service";
 import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
+import { PhotoStorageService } from "../photos/photo-storage.service";
 
 type Meal = {
   food: string;
@@ -22,6 +23,7 @@ export type PetCardPayload = {
   leashLocation: string;
   veterinarians: { trusted: Vet; nearby: Vet };
   access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string };
+  photo?: { id: string; mimeType: string; sizeBytes: number; width: number; height: number } | null;
 };
 
 export type PetCardInput = { subtype: unknown; payload: unknown };
@@ -152,7 +154,7 @@ function fromCiphertext(encryption: FieldEncryption, id: string, ciphertext: str
 export class CardsService {
   private readonly encryption = FieldEncryption.fromEnvironment();
 
-  constructor(private readonly database: DatabaseService, private readonly auth: AuthService) {}
+  constructor(private readonly database: DatabaseService, private readonly auth: AuthService, private readonly photos: PhotoStorageService) {}
 
   async list(token: string | null) {
     const account = await this.requireAccount(token);
@@ -190,11 +192,12 @@ export class CardsService {
     );
     const card = result.rows[0];
     if (!card) throw new NotFoundException("No se ha encontrado esta ficha.");
+    const photo = await this.photos.currentForCard(id);
     return {
       id: card.id,
       category: "pet" as const,
       subtype: card.subtype,
-      payload: fromCiphertext(this.encryption, card.id, card.payload_ciphertext),
+      payload: { ...fromCiphertext(this.encryption, card.id, card.payload_ciphertext), photo },
       revision: card.revision,
       updatedAt: card.updated_at,
       permission: card.owner_id === account.id ? "owner" : card.permission
@@ -254,8 +257,9 @@ export class CardsService {
         message: "La ficha cambió en otra sesión. Recarga para ver la versión guardada."
       });
     }
+    const photo = await this.photos.currentForCard(id);
     return {
-      id, category: "pet" as const, subtype: card.subtype, payload,
+      id, category: "pet" as const, subtype: card.subtype, payload: { ...payload, photo },
       revision: card.revision, updatedAt: card.updated_at
     };
   }

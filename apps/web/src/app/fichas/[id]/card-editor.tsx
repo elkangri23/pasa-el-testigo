@@ -7,9 +7,10 @@ const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1
 type Meal = { food: string; quantity: number | null; unit: string; time: string; preparation: string; storageLocation: string };
 type Walk = { time: string; durationMinutes: number | null; notes: string };
 type Vet = { name: string; phone: string; address: string; hours: string };
-type PetPayload = { name: string; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string } };
+type PetPayload = { name: string; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; photo?: CardPhoto | null };
 type CardResult = { payload: PetPayload; revision: number; subtype: string; permission?: "owner" | "read" | "edit" };
 type Collaborator = { accountId: string; email: string; permission: "read" | "edit"; createdAt: string };
+type CardPhoto = { id: string; mimeType: string; sizeBytes: number; width: number; height: number };
 
 const emptyMeal = (): Meal => ({ food: "", quantity: null, unit: "g", time: "", preparation: "", storageLocation: "" });
 const emptyWalk = (): Walk => ({ time: "", durationMinutes: null, notes: "" });
@@ -36,6 +37,9 @@ export default function CardEditor({ cardId }: { cardId: string }) {
   const [saveState, setSaveState] = useState<"loading" | "saved" | "saving" | "error">("loading");
   const [error, setError] = useState("");
   const [permission, setPermission] = useState<"owner" | "read" | "edit" | null>(null);
+  const [photo, setPhoto] = useState<CardPhoto | null>(null);
+  const [photoStatus, setPhotoStatus] = useState("");
+  const [photoError, setPhotoError] = useState("");
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [collaboratorEmail, setCollaboratorEmail] = useState("");
   const [collaboratorPermission, setCollaboratorPermission] = useState<"read" | "edit">("read");
@@ -51,6 +55,9 @@ export default function CardEditor({ cardId }: { cardId: string }) {
   useEffect(() => {
     let active = true;
     setPermission(null);
+    setPhoto(null);
+    setPhotoStatus("");
+    setPhotoError("");
     setLoaded(false);
     setSaveState("loading");
     setError("");
@@ -76,6 +83,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
         setRevision(card.revision);
         revisionRef.current = card.revision;
         setPermission(card.permission ?? "owner");
+        setPhoto(card.payload.photo ?? null);
         savedSnapshot.current = JSON.stringify(nextPayload);
         setSaveState("saved");
         setLoaded(true);
@@ -221,6 +229,55 @@ export default function CardEditor({ cardId }: { cardId: string }) {
     } }));
   }
 
+  async function uploadPhoto(file?: File) {
+    if (!file) return;
+    setPhotoError("");
+    setPhotoStatus("Subiendo y limpiando la foto…");
+    const form = new FormData();
+    form.append("photo", file);
+    try {
+      const response = await fetch(`${apiBase}/cards/${encodeURIComponent(cardId)}/photo`, {
+        method: "POST", credentials: "include", cache: "no-store", body: form
+      });
+      const body = await response.json().catch(() => ({})) as CardPhoto & { revision?: number; message?: unknown };
+      if (response.status === 401) {
+        window.location.replace("/acceso");
+        return;
+      }
+      if (!response.ok || !body.id || typeof body.revision !== "number") throw new Error(readableError(body, "No se ha podido guardar la foto."));
+      setPhoto(body);
+      revisionRef.current = body.revision;
+      setRevision(body.revision);
+      setPhotoStatus("Foto guardada. Se han eliminado sus metadatos y ajustado su tamaño.");
+    } catch (caught) {
+      setPhotoStatus("");
+      setPhotoError(caught instanceof Error ? caught.message : "No se ha podido guardar la foto.");
+    }
+  }
+
+  async function removePhoto() {
+    setPhotoError("");
+    setPhotoStatus("Retirando la foto…");
+    try {
+      const response = await fetch(`${apiBase}/cards/${encodeURIComponent(cardId)}/photo`, {
+        method: "DELETE", credentials: "include", cache: "no-store"
+      });
+      if (response.status === 401) {
+        window.location.replace("/acceso");
+        return;
+      }
+      const body = await response.json().catch(() => ({})) as { revision?: number };
+      if (!response.ok || typeof body.revision !== "number") throw new Error("No se ha podido retirar la foto.");
+      setPhoto(null);
+      revisionRef.current = body.revision;
+      setRevision(body.revision);
+      setPhotoStatus("Foto retirada.");
+    } catch (caught) {
+      setPhotoStatus("");
+      setPhotoError(caught instanceof Error ? caught.message : "No se ha podido retirar la foto.");
+    }
+  }
+
   const statusText = saveState === "loading" ? "Cargando ficha…" : saveState === "saving" ? "Guardando…" : saveState === "saved" ? "Todos los cambios están guardados" : "No se pudo guardar";
   const canEdit = permission === "owner" || permission === "edit";
 
@@ -268,6 +325,17 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             <label htmlFor="pet-type">Tipo de mascota</label>
             <select id="pet-type" value={subtype} disabled aria-describedby="type-help"><option value="dog">Perro</option><option value="cat">Gato</option><option value="other">Otra mascota</option></select>
             <p id="type-help" className="field-help">El tipo de ficha se define al crearla.</p>
+            <label htmlFor="pet-photo">Foto de identificación</label>
+            <input id="pet-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadPhoto(event.target.files?.[0])} />
+            <p className="field-help">JPEG, PNG o WebP; máximo 5 MB. Se procesa en el servidor para quitar metadatos y reducir imágenes grandes.</p>
+            {photo ? <div className="card-photo-preview">
+              {/* The API rechecks the signed-in account on every image request. */}
+              <img src={`${apiBase}/cards/${encodeURIComponent(cardId)}/photo/${encodeURIComponent(photo.id)}`} alt={`Foto de identificación de ${payload.name || "la mascota"}`} />
+              <p className="field-help">{photo.width} × {photo.height} px · {Math.ceil(photo.sizeBytes / 1024)} KB</p>
+              <button className="text-action danger-action" type="button" onClick={() => void removePhoto()}>Retirar foto</button>
+            </div> : null}
+            {photoError ? <p className="form-error" role="alert">{photoError}</p> : null}
+            {photoStatus ? <p className="success-message" role="status">{photoStatus}</p> : null}
           </section>
 
           <section className="editor-section" aria-labelledby="feeding-title">

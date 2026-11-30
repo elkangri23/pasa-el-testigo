@@ -649,9 +649,16 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               {(previewMoment === "before" ? preview.before : preview.during).cards.map((card) => {
                 const fields = fieldCards.find((item) => item.id === card.id)?.fields ?? [];
                 const selectedPaths = selections[selectedRecipientId]?.find((item) => item.cardId === card.id)?.fields ?? [];
+                const photo = card.payload.photo && typeof card.payload.photo === "object" && "id" in card.payload.photo
+                  ? card.payload.photo as { id: string }
+                  : null;
                 return <article className="preview-card" key={card.id}>
                   <h3>{typeof card.payload.name === "string" ? card.payload.name : "Ficha compartida"}</h3>
-                  <dl>{selectedPaths.filter((path) => path !== "name").map((path) => {
+                  {selectedPaths.includes("photo") && photo ? <figure className="recipient-photo">
+                    <img src={`${apiBase}/cards/${encodeURIComponent(card.id)}/photo/${encodeURIComponent(photo.id)}`} alt={`Foto de identificación de ${typeof card.payload.name === "string" ? card.payload.name : "la ficha"}`} />
+                    <figcaption>Foto seleccionada para esta persona</figcaption>
+                  </figure> : null}
+                  <dl>{selectedPaths.filter((path) => path !== "name" && path !== "photo").map((path) => {
                     const field = fields.find((item) => item.path === path);
                     const value = previewValue(card.payload, path);
                     return value ? <div key={path}><dt>{field?.label ?? path}</dt><dd>{value}</dd></div> : null;

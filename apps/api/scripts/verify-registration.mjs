@@ -2,13 +2,18 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { readFile, rm } from "node:fs/promises";
 import { Pool } from "pg";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, "../../..");
+const require = createRequire(import.meta.url);
+const sharp = require("sharp");
 if (process.env.DATABASE_URL === undefined && process.loadEnvFile) {
   process.loadEnvFile(resolve(repositoryRoot, ".env"));
 }
+const photoDirectory = resolve(repositoryRoot, process.env.PHOTO_STORAGE_PATH ?? ".data/photos");
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
 const mailpitBase = process.env.MAILPIT_API_URL ?? "http://127.0.0.1:8025/api/v1";
@@ -16,6 +21,7 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTi
 const addresses = Array.from({ length: 7 }, () => "t04-" + randomUUID() + "@example.invalid");
 const syntheticEmails = [...addresses];
 const messages = new Set();
+const photoIdsForCleanup = new Set();
 const syntheticCandidate = "Relevo-" + randomBytes(48).toString("base64url") + "!1";
 
 async function requestCode(email) {
@@ -158,6 +164,59 @@ async function verifyCards(cookie) {
     [80, "g", "08:00"], [120, "g", "19:30"]
   ]);
 
+  const photoFormats = [
+    { format: "jpeg", mimeType: "image/jpeg", extension: "jpg" },
+    { format: "png", mimeType: "image/png", extension: "png" },
+    { format: "webp", mimeType: "image/webp", extension: "webp" }
+  ];
+  let sharedPhoto;
+  for (const format of photoFormats) {
+    const image = sharp({ create: { width: 8, height: 6, channels: 3, background: { r: 30, g: 110, b: 90 } } });
+    const bytes = await image[format.format]().toBuffer();
+    const form = new FormData();
+    form.append("photo", new Blob([bytes], { type: format.mimeType }), "synthetic." + format.extension);
+    const uploaded = await fetch(apiBase + `/cards/${encodeURIComponent(initial.id)}/photo`, {
+      method: "POST", headers: { Cookie: cookie }, body: form
+    });
+    assert.equal(uploaded.status, 201, format.format + ": " + await uploaded.clone().text());
+    sharedPhoto = await uploaded.json();
+    photoIdsForCleanup.add(sharedPhoto.id);
+    assert.equal(sharedPhoto.mimeType, format.mimeType);
+    assert.equal(sharedPhoto.width, 8);
+    assert.equal(sharedPhoto.height, 6);
+    assert.ok(sharedPhoto.sizeBytes > 0 && sharedPhoto.sizeBytes <= 5 * 1024 * 1024);
+    const storedPhoto = await readFile(resolve(photoDirectory, sharedPhoto.id + ".enc"));
+    assert.equal(storedPhoto.toString("ascii", 0, 4), "PTB1");
+    assert.equal(storedPhoto.includes(bytes), false);
+    const read = await fetch(apiBase + `/cards/${encodeURIComponent(initial.id)}/photo/${encodeURIComponent(sharedPhoto.id)}`, { headers: { Cookie: cookie } });
+    assert.equal(read.status, 200);
+    assert.equal(read.headers.get("content-type"), format.mimeType);
+    const processed = await read.arrayBuffer();
+    const processedMetadata = await sharp(Buffer.from(processed)).metadata();
+    assert.equal(processedMetadata.exif, undefined);
+    assert.equal(processedMetadata.icc, undefined);
+  }
+  const invalidPhotoForm = new FormData();
+  invalidPhotoForm.append("photo", new Blob(["not an image"]), "invalid.png");
+  const invalidPhoto = await fetch(apiBase + `/cards/${encodeURIComponent(initial.id)}/photo`, {
+    method: "POST", headers: { Cookie: cookie }, body: invalidPhotoForm
+  });
+  assert.equal(invalidPhoto.status, 400);
+  const largePhotoForm = new FormData();
+  largePhotoForm.append("photo", new Blob([Buffer.alloc(5 * 1024 * 1024 + 1)]), "large.png");
+  const largePhoto = await fetch(apiBase + `/cards/${encodeURIComponent(initial.id)}/photo`, {
+    method: "POST", headers: { Cookie: cookie }, body: largePhotoForm
+  });
+  assert.equal(largePhoto.status, 413);
+  const excessivePixels = await sharp({ create: { width: 7000, height: 6000, channels: 3, background: "#000" } })
+    .jpeg({ quality: 5 }).toBuffer();
+  const excessivePixelsForm = new FormData();
+  excessivePixelsForm.append("photo", new Blob([excessivePixels], { type: "image/jpeg" }), "too-many-pixels.jpg");
+  const rejectedPixels = await fetch(apiBase + `/cards/${encodeURIComponent(initial.id)}/photo`, {
+    method: "POST", headers: { Cookie: cookie }, body: excessivePixelsForm
+  });
+  assert.equal(rejectedPixels.status, 400);
+
   const stale = await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Cookie: cookie },
@@ -186,6 +245,7 @@ async function verifyCards(cookie) {
   );
   const otherCookie = "pasa_sesion=" + encodeURIComponent(otherToken);
   assert.equal((await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), { headers: { Cookie: otherCookie } })).status, 404);
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(initial.id)}/photo/${encodeURIComponent(sharedPhoto.id)}`, { headers: { Cookie: otherCookie } })).status, 404);
   const forbiddenUpdate = await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Cookie: otherCookie },
@@ -235,6 +295,13 @@ async function verifyCards(cookie) {
   });
   assert.equal(ownerGrantReader.status, 201);
   assert.equal((await ownerGrantReader.json()).permission, "read");
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(initial.id)}/photo/${encodeURIComponent(sharedPhoto.id)}`, { headers: { Cookie: editorCookie } })).status, 200);
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(initial.id)}/photo/${encodeURIComponent(sharedPhoto.id)}`, { headers: { Cookie: readerCookie } })).status, 404);
+  const readerPhotoUpload = new FormData();
+  readerPhotoUpload.append("photo", new Blob([Buffer.from("invalid")]), "reader.png");
+  assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(secondCard.id)}/photo`, {
+    method: "POST", headers: { Cookie: readerCookie }, body: readerPhotoUpload
+  })).status, 403);
   const ownerCollaborators = await fetch(apiBase + collaborationPath(initial.id), { headers: { Cookie: cookie } });
   assert.equal(ownerCollaborators.status, 200);
   assert.equal((await ownerCollaborators.json()).length, 1);
@@ -284,10 +351,10 @@ async function verifyCards(cookie) {
   });
   assert.equal(revokeCollaborator.status, 200);
   assert.equal((await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), { headers: { Cookie: editorCookie } })).status, 404);
-  return { cardId: initial.id, otherCookie };
+  return { cardId: initial.id, otherCookie, photoId: sharedPhoto.id };
 }
 
-async function verifyHandoffs(cookie, cardId, otherCookie) {
+async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
   const inviteEmails = ["ana-" + randomUUID() + "@example.invalid", "luis-" + randomUUID() + "@example.invalid"];
   syntheticEmails.push(...inviteEmails);
   const handoffInput = {
@@ -377,7 +444,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.ok(availableFields.some((field) => field.path === "feeding.quantity" && !field.protectedUntilStart));
 
   const selections = [
-    { recipientId: draft.recipients[0].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.unit", "feeding.time", "access.code", "access.keyLocation", "veterinarians.trusted.name", "veterinarians.trusted.phone"] }] },
+    { recipientId: draft.recipients[0].id, cards: [{ cardId, fields: ["name", "photo", "feeding.quantity", "feeding.unit", "feeding.time", "access.code", "access.keyLocation", "veterinarians.trusted.name", "veterinarians.trusted.phone"] }] },
     { recipientId: draft.recipients[1].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.time"] }] }
   ];
   const saveSelections = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/selections", {
@@ -404,6 +471,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   const before = previews[0].before.cards[0];
   const during = previews[0].during.cards[0];
   assert.equal(before.payload.name, "Lilo");
+  assert.equal(before.payload.photo.id, photoId);
   assert.deepEqual(before.payload.feeding.map((meal) => [meal.quantity, meal.unit, meal.time]), [[80, "g", "08:00"], [120, "g", "19:30"]]);
   assert.equal(JSON.stringify(before).includes("CODIGO-SINTETICO-123"), false);
   assert.equal(JSON.stringify(before).includes("Buzón ficticio de pruebas"), false);
@@ -413,7 +481,8 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.equal(JSON.stringify(during).includes("ALARMA-SINTETICA-987"), false);
   assert.equal(JSON.stringify(previews[1].during).includes("CODIGO-SINTETICO-123"), false);
   assert.equal(JSON.stringify(previews[1].during).includes("Buzón ficticio de pruebas"), false);
-  assert.deepEqual(Object.keys(previews[0].before.cards[0].payload), ["name", "feeding", "veterinarians"]);
+  assert.deepEqual(Object.keys(previews[0].before.cards[0].payload).sort(), ["feeding", "name", "photo", "veterinarians"]);
+  assert.equal(previews[1].before.cards[0].payload.photo, undefined);
 
   const snapshotRows = await pool.query(
     `SELECT p.snapshot_ciphertext, s.selected_fields
@@ -539,7 +608,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.equal(retriedPublication.invitations[0].delivery.status, "sent");
   assert.ok((await getLatestMessage(inviteEmails[0])).Text.includes(publication.invitations[0].url));
 
-  await verifyInvitationAccess(publication.invitations, inviteEmails, cookie, draft.id);
+  await verifyInvitationAccess(publication.invitations, inviteEmails, cookie, draft.id, photoId);
 
   for (const method of ["PATCH", "PUT", "POST"]) {
     const preflight = await fetch(apiBase + "/handoffs", {
@@ -557,7 +626,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   }
 }
 
-async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffId) {
+async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffId, photoId) {
   const [first, second] = invitations;
   const firstToken = first.url.split("/").at(-1);
   const secondToken = second.url.split("/").at(-1);
@@ -623,6 +692,12 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   assert.equal(firstView.moment, "before_start");
   assert.equal(firstView.receipt.status, "pending");
   assert.equal(firstView.cards[0].payload.name, "Lilo actualizada");
+  assert.equal(firstView.cards[0].payload.photo.id, photoId);
+  assert.ok(firstView.cards[0].includedFields.includes("photo"));
+  const invitationPhotoResponse = await fetch(apiBase + `/invitation/photos/${encodeURIComponent(photoId)}`, { headers: { Cookie: browserOneCookie } });
+  assert.equal(invitationPhotoResponse.status, 200);
+  assert.match(invitationPhotoResponse.headers.get("cache-control") ?? "", /no-store/);
+  assert.equal((await sharp(Buffer.from(await invitationPhotoResponse.arrayBuffer())).metadata()).exif, undefined);
   assert.deepEqual(Object.keys(firstView.cards[0].payload.feeding[0]).sort(), ["quantity", "time", "unit"]);
   assert.equal(firstView.cards[0].payload.veterinarians.trusted.phone, "+34 600 000 001");
   assert.ok(firstView.cards[0].withheld.some((field) => field.path === "access.code"));
@@ -662,6 +737,8 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   assert.equal(secondViewResponse.status, 200);
   const secondView = await secondViewResponse.json();
   assert.equal(secondView.receipt.status, "pending");
+  assert.equal(secondView.cards[0].payload.photo, undefined);
+  assert.equal((await fetch(apiBase + `/invitation/photos/${encodeURIComponent(photoId)}`, { headers: { Cookie: secondCookie } })).status, 401);
   assert.deepEqual(Object.keys(secondView.cards[0].payload.feeding[0]).sort(), ["quantity", "time"]);
   const receivedPublicationResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(handoffId)}/publication`, { headers: { Cookie: ownerCookie } });
   assert.equal(receivedPublicationResponse.status, 200);
@@ -682,6 +759,7 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
 
   assert.equal((await fetch(apiBase + "/invitation/session", { method: "DELETE", headers: { Cookie: browserOneCookie } })).status, 204);
   assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserOneCookie } })).status, 401);
+  assert.equal((await fetch(apiBase + `/invitation/photos/${encodeURIComponent(photoId)}`, { headers: { Cookie: browserOneCookie } })).status, 401);
   assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserTwoCookie } })).status, 200);
   await pool.query(
     "UPDATE invitation_sessions SET last_seen_at = now() - interval '7 days 1 second', expires_at = now() + interval '1 day' WHERE token_hash = $1",
@@ -830,7 +908,7 @@ try {
   assert.equal(current.status, 200);
   assert.equal((await current.json()).email, email);
   const cardFixture = await verifyCards(initialCookie);
-  await verifyHandoffs(initialCookie, cardFixture.cardId, cardFixture.otherCookie);
+  await verifyHandoffs(initialCookie, cardFixture.cardId, cardFixture.otherCookie, cardFixture.photoId);
 
   const storedAccount = await pool.query(
     "SELECT password_hash FROM accounts WHERE email = $1",
@@ -900,7 +978,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, per-card collaborator permissions, encrypted publication, recipient verification, filtered views, protected field timing, per-version receipts, replacement/revocation, and clock-based expiry verified.\n"
+    "Registration, per-card collaborator permissions, sanitized and encrypted private photos, photo selection and revocation, encrypted publication, recipient verification, filtered views, protected field timing, per-version receipts, replacement/revocation, and clock-based expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");
@@ -910,6 +988,7 @@ try {
   await pool
     .query("DELETE FROM accounts WHERE email = ANY($1)", [addresses])
     .catch(() => {});
+  await Promise.all([...photoIdsForCleanup].map((id) => rm(resolve(photoDirectory, id + ".enc"), { force: true }).catch(() => {})));
   await pool
     .query("DELETE FROM registration_challenges WHERE email = ANY($1)", [addresses])
     .catch(() => {});
