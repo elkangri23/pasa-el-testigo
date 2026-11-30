@@ -23,8 +23,7 @@ export function RecipientVerification({ token }: { token?: string }) {
   const [sessionActive, setSessionActive] = useState(false);
 
   useEffect(() => {
-    if (token) window.history.replaceState(window.history.state, "", "/invitacion");
-    else {
+    if (!token) {
       fetch(`${apiBase}/invitation/session`, { credentials: "include", cache: "no-store", referrerPolicy: "no-referrer" })
         .then((response) => setSessionActive(response.ok))
         .catch(() => setSessionActive(false));
