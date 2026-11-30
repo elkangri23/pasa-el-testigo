@@ -159,11 +159,11 @@ async function verifyAccountAuthenticators(cookie) {
     "INSERT INTO account_sessions (account_id, token_hash, expires_at, reauthenticated_at) VALUES ($1, $2, now() + interval '1 hour', now())",
     [accountId, createHash("sha256").update(accountSessionToken, "utf8").digest("hex")]
   );
-  const passwordlessCookie = "pasa_sesion=" + encodeURIComponent(accountSessionToken);
-  const passwordlessMethods = await fetch(apiBase + "/accounts/auth-methods", { headers: { Cookie: passwordlessCookie } }).then((response) => response.json());
+  const syntheticSessionHeader = "pasa_sesion=" + encodeURIComponent(accountSessionToken);
+  const passwordlessMethods = await fetch(apiBase + "/accounts/auth-methods", { headers: { Cookie: syntheticSessionHeader } }).then((response) => response.json());
   assert.equal(passwordlessMethods.password, false);
   assert.equal(passwordlessMethods.google, true);
-  assert.equal((await fetch(apiBase + "/accounts/google", { method: "DELETE", headers: { Cookie: passwordlessCookie } })).status, 409);
+  assert.equal((await fetch(apiBase + "/accounts/google", { method: "DELETE", headers: { Cookie: syntheticSessionHeader } })).status, 409);
 
   const fakePasskey = await pool.query(
     `INSERT INTO account_passkeys (account_id, credential_id, public_key, sign_count, device_type, name)
@@ -171,13 +171,13 @@ async function verifyAccountAuthenticators(cookie) {
     [accountId, randomBytes(24).toString("base64url"), Buffer.from("public key sintética de prueba")]
   );
   const concurrentRemovalResponses = await Promise.all([
-    fetch(apiBase + "/accounts/google", { method: "DELETE", headers: { Cookie: passwordlessCookie } }),
-    fetch(apiBase + "/accounts/passkeys/" + encodeURIComponent(fakePasskey.rows[0].id), { method: "DELETE", headers: { Cookie: passwordlessCookie } })
+    fetch(apiBase + "/accounts/google", { method: "DELETE", headers: { Cookie: syntheticSessionHeader } }),
+    fetch(apiBase + "/accounts/passkeys/" + encodeURIComponent(fakePasskey.rows[0].id), { method: "DELETE", headers: { Cookie: syntheticSessionHeader } })
   ]);
   assert.deepEqual(concurrentRemovalResponses.map((response) => response.status).sort(), [200, 409]);
-  const methodsAfterConcurrentRemoval = await fetch(apiBase + "/accounts/auth-methods", { headers: { Cookie: passwordlessCookie } }).then((response) => response.json());
+  const methodsAfterConcurrentRemoval = await fetch(apiBase + "/accounts/auth-methods", { headers: { Cookie: syntheticSessionHeader } }).then((response) => response.json());
   const remainingMethodPath = methodsAfterConcurrentRemoval.google ? "/accounts/google" : "/accounts/passkeys/" + encodeURIComponent(fakePasskey.rows[0].id);
-  const lastMethodRemoval = await fetch(apiBase + remainingMethodPath, { method: "DELETE", headers: { Cookie: passwordlessCookie } });
+  const lastMethodRemoval = await fetch(apiBase + remainingMethodPath, { method: "DELETE", headers: { Cookie: syntheticSessionHeader } });
   assert.equal(lastMethodRemoval.status, 409);
   assert.equal((await lastMethodRemoval.json()).code, "LAST_AUTH_METHOD");
 }
