@@ -53,11 +53,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [Procedimiento de operación](../auditoria/operacion.md).
 
-**Entrega.** Implementar cierre cancelable, retirada inmediata, borrado de historial y registros, y circuito diferenciado de supresión.
+**Entrega.** Implementar el cierre cancelable a 30 días, retirada inmediata de sesiones, enlaces y colaboraciones, purga automática de historiales y datos temporales, supresión inmediata diferenciada y documentación de la retención del proveedor de logs.
 
-**Aceptación.** A los 30 días termina el periodo de cierre. Historial completado hasta 90 días. Registros técnicos con retención de 90 días. Cancelar no reactiva invitaciones antiguas en el diseño propuesto.
+**Aceptación.** A los 30 días se elimina una cuenta no cancelada. El historial publicado o cancelado se purga a los 90 días desde `ends_at`; el de 89 días permanece. La supresión inmediata exige reautenticación y confirmación explícita. Cancelar requiere un token de un solo uso, invalida el cierre pendiente y no reactiva invitaciones, sesiones ni colaboraciones anteriores. Los registros técnicos de la instalación se limitan a 90 días y excluyen contenido privado; esta política se documenta y se verifica en el proveedor antes del despliegue.
 
-**Evidencia.** Ensayo con reloj y registro de alcance saneado.
+**Evidencia.** `pnpm auth:verify` usa cuentas sintéticas, adelanta la fecha de solicitud y espera a la purga real; compara un relevo de 91 días con otro de 89, y comprueba la cola y borrado del archivo de foto. Acta saneada; comprobación del proveedor de logs queda para T30.
 
 <a id="t28"></a>
 ## T28 · Denunciar, bloquear y limitar abuso

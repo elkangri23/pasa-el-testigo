@@ -272,19 +272,20 @@ export class AuthService {
       email: string;
       password_hash: string | null;
       verified_at: Date | null;
-    }>("SELECT id, email, password_hash, verified_at FROM accounts WHERE email = $1", [email]);
+      closure_requested_at: Date | null;
+    }>("SELECT id, email, password_hash, verified_at, closure_requested_at FROM accounts WHERE email = $1", [email]);
     const account = result.rows[0];
     const hash = account?.password_hash ?? (await this.dummyPasswordHash);
     const matches = await argon2Verify({ password: password || "invalid-password", hash });
 
-    if (!account || !account.verified_at || !matches) {
+    if (!account || !account.verified_at || account.closure_requested_at || !matches) {
       throw new UnauthorizedException(invalidSessionMessage);
     }
 
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
-      const currentAccount = await client.query("SELECT id FROM accounts WHERE id = $1 AND verified_at IS NOT NULL FOR UPDATE", [account.id]);
+      const currentAccount = await client.query("SELECT id FROM accounts WHERE id = $1 AND verified_at IS NOT NULL AND closure_requested_at IS NULL FOR UPDATE", [account.id]);
       if (!currentAccount.rowCount) throw new UnauthorizedException(invalidSessionMessage);
       const session = await this.createSessionOrMfa(client, account.id);
       await client.query("COMMIT");
@@ -307,7 +308,7 @@ export class AuthService {
     const session = await this.database.pool.query<{ account_id: string; session_id: string; email: string; reauthenticated_at: Date | null }>(
       `SELECT a.id AS account_id, s.id AS session_id, a.email, s.reauthenticated_at
        FROM account_sessions s JOIN accounts a ON a.id = s.account_id
-       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
+       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now() AND a.closure_requested_at IS NULL`,
       [opaqueTokenHash(token)]
     );
     if (!session.rowCount) throw new UnauthorizedException("La sesión ha caducado. Inicia sesión otra vez.");
@@ -346,7 +347,7 @@ export class AuthService {
     const message = "Si la dirección corresponde a una cuenta, recibirás un enlace para continuar.";
     const email = normalizeEmail(emailInput);
     if (!email) return { message };
-    const account = await this.database.pool.query<{ id: string }>("SELECT id FROM accounts WHERE email = $1 AND verified_at IS NOT NULL", [email]);
+    const account = await this.database.pool.query<{ id: string }>("SELECT id FROM accounts WHERE email = $1 AND verified_at IS NOT NULL AND closure_requested_at IS NULL", [email]);
     if (!account.rowCount) return { message };
     const token = randomBytes(32).toString("base64url");
     const inserted = await this.database.pool.query<{ account_id: string }>(
@@ -378,7 +379,7 @@ export class AuthService {
       await client.query("BEGIN");
       const reset = await client.query<{ account_id: string }>("SELECT account_id FROM account_password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now() FOR UPDATE", [tokenHash]);
       if (!reset.rowCount) throw new BadRequestException("El enlace no es válido o ha caducado.");
-      const account = await client.query<{ email: string }>("SELECT email FROM accounts WHERE id = $1 AND verified_at IS NOT NULL FOR UPDATE", [reset.rows[0].account_id]);
+      const account = await client.query<{ email: string }>("SELECT email FROM accounts WHERE id = $1 AND verified_at IS NOT NULL AND closure_requested_at IS NULL FOR UPDATE", [reset.rows[0].account_id]);
       if (!account.rowCount) throw new BadRequestException("El enlace no es válido o ha caducado.");
       email = account.rows[0].email;
       await client.query("UPDATE accounts SET password_hash = $2 WHERE id = $1", [reset.rows[0].account_id, passwordHash]);
@@ -478,6 +479,143 @@ export class AuthService {
     return { message: "Si se puede cambiar a esa dirección, recibirás un enlace de confirmación." };
   }
 
+  async requestAccountClosure(token: string | null): Promise<{ requestedAt: Date; scheduledDeletionAt: Date }> {
+    const session = await this.requireRecentSession(token);
+    const cancellationToken = randomBytes(32).toString("base64url");
+    const client = await this.database.pool.connect();
+    let requestedAt = new Date();
+    try {
+      await client.query("BEGIN");
+      await this.lockRecentSession(client, session.accountId, session.sessionId);
+      const account = await client.query<{ closure_requested_at: Date | null }>(
+        "SELECT closure_requested_at FROM accounts WHERE id = $1 FOR UPDATE", [session.accountId]
+      );
+      if (!account.rowCount || account.rows[0].closure_requested_at) throw new ConflictException("El cierre de esta cuenta ya está solicitado.");
+      const marked = await client.query<{ closure_requested_at: Date }>(
+        "UPDATE accounts SET closure_requested_at = clock_timestamp() WHERE id = $1 RETURNING closure_requested_at", [session.accountId]
+      );
+      requestedAt = marked.rows[0].closure_requested_at;
+      await client.query(
+        `INSERT INTO account_closure_cancellations (account_id, token_hash, expires_at, token_ciphertext)
+         VALUES ($1, $2, $3::timestamptz + interval '30 days', $4)`,
+        [session.accountId, opaqueTokenHash(cancellationToken), requestedAt, this.encryption.encrypt(cancellationToken, `account_closure_cancellations:${session.accountId}:token`)]
+      );
+      await client.query("UPDATE account_sessions SET revoked_at = clock_timestamp() WHERE account_id = $1 AND revoked_at IS NULL", [session.accountId]);
+      await client.query("DELETE FROM card_collaborators WHERE account_id = $1", [session.accountId]);
+      await client.query("DELETE FROM card_collaborators cc USING cards c WHERE cc.card_id = c.id AND c.owner_id = $1", [session.accountId]);
+      await client.query(
+        `UPDATE invitations i SET revoked_at = COALESCE(i.revoked_at, clock_timestamp())
+         FROM handoffs h WHERE i.handoff_id = h.id AND h.owner_id = $1`, [session.accountId]
+      );
+      await client.query(
+        `UPDATE invitation_sessions s SET revoked_at = COALESCE(s.revoked_at, clock_timestamp())
+         FROM invitations i JOIN handoffs h ON h.id = i.handoff_id
+         WHERE s.invitation_id = i.id AND h.owner_id = $1 AND s.revoked_at IS NULL`, [session.accountId]
+      );
+      await client.query(
+        `UPDATE invitation_challenges c SET used_at = COALESCE(c.used_at, clock_timestamp())
+         FROM invitations i JOIN handoffs h ON h.id = i.handoff_id
+         WHERE c.invitation_id = i.id AND h.owner_id = $1 AND c.used_at IS NULL`, [session.accountId]
+      );
+      await client.query(
+        `UPDATE invitation_outbox o SET status = 'failed', error_code = 'INVITATION_REVOKED', processing_started_at = NULL
+         FROM invitations i JOIN handoffs h ON h.id = i.handoff_id
+         WHERE o.invitation_id = i.id AND h.owner_id = $1 AND o.status IN ('queued', 'failed')`, [session.accountId]
+      );
+      await client.query("DELETE FROM account_password_resets WHERE account_id = $1", [session.accountId]);
+      await client.query("DELETE FROM account_email_changes WHERE account_id = $1", [session.accountId]);
+      await client.query("DELETE FROM account_auth_flows WHERE account_id = $1 OR session_id IN (SELECT id FROM account_sessions WHERE account_id = $1)", [session.accountId]);
+      await client.query("DELETE FROM account_mfa_challenges WHERE account_id = $1", [session.accountId]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally { client.release(); }
+    await this.dispatchClosureNotifications().catch(() => process.stderr.write("Account closure notification dispatch failed.\n"));
+    return { requestedAt, scheduledDeletionAt: new Date(requestedAt.getTime() + 30 * 24 * 60 * 60 * 1000) };
+  }
+
+  async dispatchClosureNotifications(): Promise<void> {
+    const client = await this.database.pool.connect();
+    let jobs: Array<{ account_id: string; email: string; token_ciphertext: string; notification_attempts: number }> = [];
+    try {
+      await client.query("BEGIN");
+      const due = await client.query<{ account_id: string; email: string; token_ciphertext: string; notification_attempts: number }>(
+        `SELECT c.account_id, a.email, c.token_ciphertext, c.notification_attempts
+         FROM account_closure_cancellations c JOIN accounts a ON a.id = c.account_id
+         WHERE c.notification_sent_at IS NULL AND c.token_ciphertext IS NOT NULL
+           AND c.expires_at > clock_timestamp() AND c.notification_available_at <= clock_timestamp()
+         ORDER BY c.notification_available_at, c.created_at LIMIT 20 FOR UPDATE OF c SKIP LOCKED`
+      );
+      jobs = due.rows;
+      if (jobs.length) await client.query(
+        `UPDATE account_closure_cancellations SET notification_attempts = notification_attempts + 1,
+           notification_available_at = clock_timestamp() + interval '5 minutes'
+         WHERE account_id = ANY($1::uuid[])`, [jobs.map((job) => job.account_id)]
+      );
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+
+    for (const job of jobs) {
+      try {
+        const token = this.encryption.decrypt(job.token_ciphertext, `account_closure_cancellations:${job.account_id}:token`);
+        const link = `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}/cancelar-cierre#token=${encodeURIComponent(token)}`;
+        await this.transport.sendMail({
+          from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>", to: job.email,
+          subject: "Cierre solicitado para tu cuenta",
+          text: `Tu cuenta se eliminará en 30 días. Las sesiones y los enlaces de tus relevos se han revocado. Si no has solicitado este cierre, cancélalo desde este enlace de un solo uso, que caduca en 30 días:\n\n${link}\n\nLa cancelación no reactiva enlaces ni sesiones anteriores.`
+        });
+        await this.database.pool.query(
+          `UPDATE account_closure_cancellations SET notification_sent_at = clock_timestamp(), token_ciphertext = NULL
+           WHERE account_id = $1 AND notification_sent_at IS NULL`, [job.account_id]
+        );
+      } catch {
+        await this.database.pool.query(
+          `UPDATE account_closure_cancellations SET notification_available_at = clock_timestamp() +
+             make_interval(secs => LEAST(3600, GREATEST(60, notification_attempts * 60)))
+           WHERE account_id = $1 AND notification_sent_at IS NULL`, [job.account_id]
+        ).catch(() => {});
+      }
+    }
+  }
+
+  async cancelAccountClosure(tokenInput: unknown): Promise<void> {
+    if (typeof tokenInput !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(tokenInput)) throw new BadRequestException("El enlace no es válido o ha caducado.");
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const cancellation = await client.query<{ account_id: string }>(
+        `SELECT c.account_id FROM account_closure_cancellations c JOIN accounts a ON a.id = c.account_id
+         WHERE c.token_hash = $1 AND c.expires_at > clock_timestamp() AND a.closure_requested_at > clock_timestamp() - interval '30 days'
+         FOR UPDATE OF c, a`, [opaqueTokenHash(tokenInput)]
+      );
+      if (!cancellation.rowCount) throw new BadRequestException("El enlace no es válido o ha caducado.");
+      await client.query("UPDATE accounts SET closure_requested_at = NULL WHERE id = $1", [cancellation.rows[0].account_id]);
+      await client.query("DELETE FROM account_closure_cancellations WHERE account_id = $1", [cancellation.rows[0].account_id]);
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+  }
+
+  async eraseAccountNow(token: string | null): Promise<void> {
+    const session = await this.requireRecentSession(token);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await this.lockRecentSession(client, session.accountId, session.sessionId);
+      await client.query(
+        `INSERT INTO photo_purge_queue (photo_id)
+         SELECT p.id FROM photos p JOIN cards c ON c.id = p.card_id WHERE c.owner_id = $1
+         ON CONFLICT (photo_id) DO NOTHING`, [session.accountId]
+      );
+      const removed = await client.query("DELETE FROM accounts WHERE id = $1 RETURNING id", [session.accountId]);
+      if (!removed.rowCount) throw new UnauthorizedException("La sesión ha caducado. Inicia sesión otra vez.");
+      await client.query("COMMIT");
+    } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
+    finally { client.release(); }
+  }
+
   async confirmEmailChange(tokenInput: unknown): Promise<void> {
     if (typeof tokenInput !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(tokenInput)) throw new BadRequestException("El enlace no es válido o ha caducado.");
     const client = await this.database.pool.connect();
@@ -533,7 +671,7 @@ export class AuthService {
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
-      const account = await client.query("SELECT id FROM accounts WHERE id = $1 AND verified_at IS NOT NULL FOR UPDATE", [accountId]);
+        const account = await client.query("SELECT id FROM accounts WHERE id = $1 AND verified_at IS NOT NULL AND closure_requested_at IS NULL FOR UPDATE", [accountId]);
       if (!account.rowCount) throw new UnauthorizedException("No se ha podido iniciar sesión con ese método.");
       if (googleSubject) {
         const identity = await client.query(
@@ -558,7 +696,7 @@ export class AuthService {
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
-      const account = await client.query("SELECT id FROM accounts WHERE id = $1 AND verified_at IS NOT NULL FOR UPDATE", [accountId]);
+      const account = await client.query("SELECT id FROM accounts WHERE id = $1 AND verified_at IS NOT NULL AND closure_requested_at IS NULL FOR UPDATE", [accountId]);
       if (!account.rowCount) throw new UnauthorizedException("El segundo factor no es válido o ha caducado.");
       const session = await this.createSession(client, accountId);
       await client.query("COMMIT");

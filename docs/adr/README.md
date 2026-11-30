@@ -22,3 +22,4 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | [ADR-016](016-totp-y-recuperacion.md) | Aceptada para T24 | Segundo factor TOTP, códigos de recuperación y avisos |
 | [ADR-017](017-recuperacion-y-sesiones.md) | Aceptada para T25 | Recuperación de cuenta, cambios sensibles y sesiones revocables |
 | [ADR-018](018-exportaciones.md) | Aceptada para T26 | Exportación regenerada bajo demanda y autorizada por propiedad |
+| [ADR-019](019-cierre-y-retencion.md) | Aceptada para T27 | Cierre cancelable, supresión inmediata y purga en lotes |

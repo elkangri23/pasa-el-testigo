@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { readFile, rm } from "node:fs/promises";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { Pool } from "pg";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
@@ -98,9 +98,10 @@ async function getLatestMessage(email, subject = "", timeoutMs = 10000) {
 
 async function getLinkToken(email, subject, route) {
   const message = await getLatestMessage(email, subject);
-  const link = (message.Text ?? "").split(/\s+/).find((part) => part.includes(route + "?token="));
+  const link = (message.Text ?? "").split(/\s+/).find((part) => part.includes(route + "?token=") || part.includes(route + "#token="));
   assert.ok(link, `Expected a ${route} link in the local mailbox.`);
-  return new URL(link).searchParams.get("token");
+  const url = new URL(link);
+  return url.searchParams.get("token") ?? new URLSearchParams(url.hash.slice(1)).get("token");
 }
 
 async function mailboxMessageCount() {
@@ -2153,8 +2154,129 @@ try {
   const newAddressLogin = await fetch(apiBase + "/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: newEmail, password: recoveredPassword }) });
   assert.equal(newAddressLogin.status, 202);
 
+  // T27: cerrar de inmediato el acceso, permitir la cancelación verificada por correo y no reactivar invitaciones.
+  const closureChallenge = await fetch(apiBase + "/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: newEmail, password: recoveredPassword }) });
+  assert.equal(closureChallenge.status, 202);
+  const closureMfaCookie = cookiePair(closureChallenge, "pasa_mfa");
+  const closureCounterState = await pool.query("SELECT last_counter::text FROM account_totp_factors WHERE account_id = (SELECT id FROM accounts WHERE email = $1)", [newEmail]);
+  const closureCounter = Math.max(Math.floor(Date.now() / 30_000), Number(closureCounterState.rows[0].last_counter) + 1);
+  while (Math.floor(Date.now() / 30_000) < closureCounter) await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+  const closureMfa = await fetch(apiBase + "/accounts/mfa/verify", { method: "POST", headers: { "Content-Type": "application/json", Cookie: closureMfaCookie }, body: JSON.stringify({ code: codeForTotp(setupAfterPasswordBody.secret, closureCounter) }) });
+  assert.equal(closureMfa.status, 204);
+  const closureCookie = cookiePair(closureMfa, "pasa_sesion");
+  const closureOwner = await pool.query("SELECT id FROM accounts WHERE email = $1", [newEmail]);
+  const closureHandoffId = randomUUID();
+  const closureRecipientId = randomUUID();
+  const closureInvitationId = randomUUID();
+  const closureInviteToken = randomBytes(32).toString("base64url");
+  const closureInviteSession = randomBytes(32).toString("base64url");
+  await pool.query(
+    `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext, status, publication_key, publication_fingerprint, published_at)
+     VALUES ($1, $2, now() + interval '1 day', now() + interval '2 days', 'Europe/Madrid', 'synthetic', 'published', $3, repeat('a', 64), now())`,
+    [closureHandoffId, closureOwner.rows[0].id, randomUUID()]
+  );
+  await pool.query("INSERT INTO handoff_recipients (id, handoff_id, name_ciphertext, email_ciphertext, position) VALUES ($1, $2, 'synthetic', 'synthetic', 1)", [closureRecipientId, closureHandoffId]);
+  await pool.query("INSERT INTO invitations (id, handoff_id, recipient_id, token_hash, token_ciphertext) VALUES ($1, $2, $3, $4, 'synthetic')", [closureInvitationId, closureHandoffId, closureRecipientId, createHash("sha256").update(closureInviteToken).digest("hex")]);
+  await pool.query("INSERT INTO invitation_sessions (invitation_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '2 days')", [closureInvitationId, createHash("sha256").update(closureInviteSession).digest("hex")]);
+  const closureRequest = await fetch(apiBase + "/account/closure", { method: "POST", headers: { Cookie: closureCookie } });
+  assert.equal(closureRequest.status, 202, await closureRequest.clone().text());
+  assert.match(closureRequest.headers.get("set-cookie") ?? "", /pasa_sesion=/);
+  assert.ok(new Date((await closureRequest.json()).scheduledDeletionAt).getTime() > Date.now() + 29 * 24 * 60 * 60 * 1000);
+  assert.equal((await sessionRequest("/sessions/current", "GET", closureCookie)).status, 401);
+  assert.equal((await fetch(apiBase + "/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: newEmail, password: recoveredPassword }) })).status, 401);
+  assert.equal((await fetch(apiBase + "/accounts/mfa/verify", { method: "POST", headers: { "Content-Type": "application/json", Cookie: closureMfaCookie }, body: JSON.stringify({ code: codeForTotp(setupAfterPasswordBody.secret, closureCounter + 1) }) })).status, 401);
+  const revokedInvite = await pool.query("SELECT revoked_at FROM invitations WHERE id = $1", [closureInvitationId]);
+  assert.ok(revokedInvite.rows[0].revoked_at);
+  assert.ok((await pool.query("SELECT revoked_at FROM invitation_sessions WHERE invitation_id = $1", [closureInvitationId])).rows[0].revoked_at);
+  const closureToken = await getLinkToken(newEmail, "Cierre solicitado para tu cuenta", "/cancelar-cierre");
+  const closureNoticeState = await pool.query("SELECT notification_sent_at, token_ciphertext FROM account_closure_cancellations WHERE account_id = $1", [closureOwner.rows[0].id]);
+  assert.ok(closureNoticeState.rows[0].notification_sent_at);
+  assert.equal(closureNoticeState.rows[0].token_ciphertext, null);
+  assert.equal((await fetch(apiBase + "/account/closure/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: closureToken }) })).status, 204);
+  assert.equal((await pool.query("SELECT closure_requested_at FROM accounts WHERE id = $1", [closureOwner.rows[0].id])).rows[0].closure_requested_at, null);
+  assert.ok((await pool.query("SELECT revoked_at FROM invitations WHERE id = $1", [closureInvitationId])).rows[0].revoked_at);
+  assert.equal((await fetch(apiBase + "/account/closure/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: closureToken }) })).status, 400);
+  assert.equal((await fetch(apiBase + "/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: newEmail, password: recoveredPassword }) })).status, 202);
+
+  // La supresión inmediata es una operación distinta, exige reautenticación y elimina la identidad.
+  const otherToken = decodeURIComponent(cardFixture.otherCookie.slice("pasa_sesion=".length));
+  await pool.query("UPDATE account_sessions SET reauthenticated_at = now() WHERE token_hash = $1", [createHash("sha256").update(otherToken, "utf8").digest("hex")]);
+  const erasedOwner = await pool.query("SELECT id FROM accounts WHERE email = $1", [addresses[4]]);
+  const eraseNow = await fetch(apiBase + "/account", { method: "DELETE", headers: { Cookie: cardFixture.otherCookie } });
+  assert.equal(eraseNow.status, 204);
+  assert.match(eraseNow.headers.get("set-cookie") ?? "", /pasa_sesion=/);
+  assert.equal((await pool.query("SELECT 1 FROM accounts WHERE id = $1", [erasedOwner.rows[0].id])).rowCount, 0);
+  assert.equal((await sessionRequest("/sessions/current", "GET", cardFixture.otherCookie)).status, 401);
+
+  // Ensayo de reloj: el worker elimina una cuenta vencida, el historial tras 90 días y las fotos físicas encoladas.
+  const overdueEmail = "retention-closure-" + randomUUID() + "@example.invalid";
+  const historyEmail = "retention-history-" + randomUUID() + "@example.invalid";
+  syntheticEmails.push(overdueEmail, historyEmail);
+  const overdue = await pool.query(
+    `INSERT INTO accounts (email, password_hash, verified_at, closure_requested_at)
+     VALUES ($1, NULL, now(), now() - interval '31 days') RETURNING id`, [overdueEmail]
+  );
+  const retentionCardId = randomUUID();
+  const retentionPhotoId = randomUUID();
+  await pool.query("INSERT INTO cards (id, owner_id, category, subtype, payload_ciphertext) VALUES ($1, $2, 'pet', 'dog', 'synthetic')", [retentionCardId, overdue.rows[0].id]);
+  await pool.query("INSERT INTO photos (id, card_id, mime_type, size_bytes, width, height) VALUES ($1, $2, 'image/jpeg', 8, 1, 1)", [retentionPhotoId, retentionCardId]);
+  await pool.query("INSERT INTO card_photos (card_id, photo_id) VALUES ($1, $2)", [retentionCardId, retentionPhotoId]);
+  photoIdsForCleanup.add(retentionPhotoId);
+  const blockedPhotoPath = resolve(photoDirectory, retentionPhotoId + ".enc");
+  await mkdir(blockedPhotoPath, { recursive: true });
+  await writeFile(resolve(blockedPhotoPath, "synthetic-blocker"), randomBytes(8), { flag: "wx" });
+  const historyOwner = await pool.query("INSERT INTO accounts (email, password_hash, verified_at) VALUES ($1, NULL, now()) RETURNING id", [historyEmail]);
+  const expiredHandoffId = randomUUID();
+  const retainedHandoffId = randomUUID();
+  await pool.query(
+    `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext, status)
+     VALUES ($1, $2, now() - interval '92 days', now() - interval '91 days', 'Europe/Madrid', 'synthetic', 'cancelled')`,
+    [expiredHandoffId, historyOwner.rows[0].id]
+  );
+  await pool.query(
+    `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext, status)
+     VALUES ($1, $2, now() - interval '90 days', now() - interval '89 days', 'Europe/Madrid', 'synthetic', 'cancelled')`,
+    [retainedHandoffId, historyOwner.rows[0].id]
+  );
+  const retentionDeadline = Date.now() + 75_000;
+  let retainedRows;
+  do {
+    retainedRows = await pool.query(
+      `SELECT (SELECT count(*)::int FROM accounts WHERE id = $1) AS account_count,
+              (SELECT count(*)::int FROM handoffs WHERE id = $2) AS handoff_count,
+              (SELECT count(*)::int FROM handoffs WHERE id = $3) AS retained_handoff_count,
+              (SELECT count(*)::int FROM photo_purge_queue WHERE photo_id = $4) AS photo_queue_count,
+              (SELECT attempts FROM photo_purge_queue WHERE photo_id = $4) AS photo_attempts`,
+      [overdue.rows[0].id, expiredHandoffId, retainedHandoffId, retentionPhotoId]
+    );
+    try { await access(blockedPhotoPath); retainedRows.rows[0].photo_file = 1; }
+    catch { retainedRows.rows[0].photo_file = 0; }
+    if (!retainedRows.rows[0].account_count && !retainedRows.rows[0].handoff_count && retainedRows.rows[0].retained_handoff_count === 1 && retainedRows.rows[0].photo_queue_count === 1 && retainedRows.rows[0].photo_attempts > 0 && retainedRows.rows[0].photo_file) break;
+    if (Date.now() >= retentionDeadline) break;
+    await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+  } while (true);
+  assert.equal(retainedRows.rows[0].account_count, 0);
+  assert.equal(retainedRows.rows[0].handoff_count, 0);
+  assert.equal(retainedRows.rows[0].retained_handoff_count, 1);
+  assert.equal(retainedRows.rows[0].photo_queue_count, 1);
+  assert.ok(retainedRows.rows[0].photo_attempts > 0);
+  assert.equal(retainedRows.rows[0].photo_file, 1);
+  await rm(blockedPhotoPath, { recursive: true, force: true });
+  await pool.query("UPDATE photo_purge_queue SET available_at = clock_timestamp() WHERE photo_id = $1", [retentionPhotoId]);
+  const retryDeadline = Date.now() + 75_000;
+  let photoRetry;
+  do {
+    photoRetry = await pool.query("SELECT count(*)::int AS queued FROM photo_purge_queue WHERE photo_id = $1", [retentionPhotoId]);
+    try { await access(blockedPhotoPath); photoRetry.rows[0].file_exists = 1; }
+    catch { photoRetry.rows[0].file_exists = 0; }
+    if (!photoRetry.rows[0].queued && !photoRetry.rows[0].file_exists) break;
+    if (Date.now() >= retryDeadline) break;
+    await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+  } while (true);
+  assert.deepEqual(photoRetry.rows[0], { queued: 0, file_exists: 0 });
+
   process.stdout.write(
-    "Registration, authorized JSON/PDF exports, deleted-data exclusion, password recovery, email changes, session revocation, password change, MFA preservation, TOTP activation, password MFA, concurrent recovery-code consumption, TOTP replay rejection, challenge and factor lockout, TOTP reauthentication, security notifications, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
+    "Registration, account closure and cancellation, immediate erasure, scheduled account and history retention, photo purge retries, authorized JSON/PDF exports, deleted-data exclusion, password recovery, email changes, session revocation, password change, MFA preservation, TOTP activation, password MFA, concurrent recovery-code consumption, TOTP replay rejection, challenge and factor lockout, TOTP reauthentication, security notifications, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");
@@ -2164,7 +2286,7 @@ try {
   await pool
     .query("DELETE FROM accounts WHERE email = ANY($1)", [syntheticEmails])
     .catch(() => {});
-  await Promise.all([...photoIdsForCleanup].map((id) => rm(resolve(photoDirectory, id + ".enc"), { force: true }).catch(() => {})));
+  await Promise.all([...photoIdsForCleanup].map((id) => rm(resolve(photoDirectory, id + ".enc"), { force: true, recursive: true }).catch(() => {})));
   await pool
     .query("DELETE FROM registration_challenges WHERE email = ANY($1)", [addresses])
     .catch(() => {});

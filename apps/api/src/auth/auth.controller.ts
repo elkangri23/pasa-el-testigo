@@ -36,6 +36,15 @@ function setSessionCookie(response: Response, token: string): void {
   });
 }
 
+function clearSessionCookie(response: Response): void {
+  response.clearCookie(sessionCookieName, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: cookiePath
+  });
+}
+
 function setMfaChallengeCookie(response: Response, token: string): void {
   response.cookie(mfaChallengeCookieName, token, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: cookiePath, maxAge: 5 * 60 * 1000
@@ -305,5 +314,29 @@ export class AuthController {
   @Header("Cache-Control", "no-store")
   confirmEmailChange(@Body() body: { token?: unknown }): Promise<void> {
     return this.auth.confirmEmailChange(body?.token);
+  }
+
+  @Post("account/closure")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Header("Cache-Control", "no-store")
+  async requestAccountClosure(@Headers("cookie") cookieHeader: string | undefined, @Res({ passthrough: true }) response: Response) {
+    const result = await this.auth.requestAccountClosure(readSessionCookie(cookieHeader));
+    clearSessionCookie(response);
+    return result;
+  }
+
+  @Post("account/closure/cancel")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header("Cache-Control", "no-store")
+  cancelAccountClosure(@Body() body: { token?: unknown }): Promise<void> {
+    return this.auth.cancelAccountClosure(body?.token);
+  }
+
+  @Delete("account")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header("Cache-Control", "no-store")
+  async eraseAccountNow(@Headers("cookie") cookieHeader: string | undefined, @Res({ passthrough: true }) response: Response): Promise<void> {
+    await this.auth.eraseAccountNow(readSessionCookie(cookieHeader));
+    clearSessionCookie(response);
   }
 }

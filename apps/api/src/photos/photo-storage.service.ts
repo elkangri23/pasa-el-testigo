@@ -181,8 +181,12 @@ export class PhotoStorageService {
     return { metadata, bytes: await this.readStored(metadata) };
   }
 
-  async removeStoredFiles(photoIds: string[]): Promise<void> {
-    await Promise.all(photoIds.map((photoId) => rm(this.filePath(photoId), { force: true }).catch(() => {})));
+  async removeStoredFiles(photoIds: string[]): Promise<string[]> {
+    const results = await Promise.all(photoIds.map(async (photoId) => {
+      try { await rm(this.filePath(photoId), { force: true }); return null; }
+      catch { return photoId; }
+    }));
+    return results.filter((photoId): photoId is string => photoId !== null);
   }
 
   private async readStored(metadata: PhotoMetadata): Promise<Buffer> {
