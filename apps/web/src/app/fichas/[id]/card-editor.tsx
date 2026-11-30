@@ -2,22 +2,43 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { personScaleDescriptors, personScaleMeaning, type PersonScaleDimension, type PersonScaleLevel } from "@relevame/contracts";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
 type Meal = { food: string; quantity: number | null; unit: string; time: string; preparation: string; storageLocation: string };
 type Walk = { time: string; durationMinutes: number | null; notes: string };
 type Vet = { name: string; phone: string; address: string; hours: string };
-type PetPayload = { name: string; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; photo?: CardPhoto | null };
-type CardResult = { payload: PetPayload; revision: number; subtype: string; permission?: "owner" | "read" | "edit" };
+type PersonProfile = {
+  routines: Array<{ activity: string; time: string; description: string }>;
+  supports: Array<{ need: string; preferredHelp: string; technicalAid: string; location: string }>;
+  communication: { preferredMethod: string; instructions: string };
+  health: { allergies: string; instructions: string; medications: Array<{ name: string; dose: string; when: string; instructions: string; consult: string }> };
+  contact: { name: string; relationship: string; phone: string; email: string; notes: string };
+  emergency: { situation: string; action: string; contact: string };
+  functioning: Record<PersonScaleDimension, { level: PersonScaleLevel; meaning: string; note: string }>;
+};
+type PetPayload = { name: string; preferredName: string; profile: PersonProfile; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; photo?: CardPhoto | null };
+type CardResult = { category: "pet" | "person"; payload: PetPayload; revision: number; subtype: string; permission?: "owner" | "read" | "edit" };
 type Collaborator = { accountId: string; email: string; permission: "read" | "edit"; createdAt: string };
 type CardPhoto = { id: string; mimeType: string; sizeBytes: number; width: number; height: number };
 
 const emptyMeal = (): Meal => ({ food: "", quantity: null, unit: "g", time: "", preparation: "", storageLocation: "" });
 const emptyWalk = (): Walk => ({ time: "", durationMinutes: null, notes: "" });
 const emptyVet = (): Vet => ({ name: "", phone: "", address: "", hours: "" });
+const emptyScale = (dimension: PersonScaleDimension) => ({ level: null as PersonScaleLevel, meaning: "", note: "" });
+
+function emptyPersonProfile(): PersonProfile {
+  return {
+    routines: [], supports: [], communication: { preferredMethod: "", instructions: "" },
+    health: { allergies: "", instructions: "", medications: [] },
+    contact: { name: "", relationship: "", phone: "", email: "", notes: "" },
+    emergency: { situation: "", action: "", contact: "" },
+    functioning: { mobility: emptyScale("mobility"), vision: emptyScale("vision"), hearing: emptyScale("hearing") }
+  };
+}
 
 function emptyPayload(): PetPayload {
-  return { name: "", feeding: [], walks: [], leashLocation: "", veterinarians: { trusted: emptyVet(), nearby: emptyVet() }, access: { entryInstructions: "", code: "", alarmCode: "", keyLocation: "" } };
+  return { name: "", preferredName: "", profile: emptyPersonProfile(), feeding: [], walks: [], leashLocation: "", veterinarians: { trusted: emptyVet(), nearby: emptyVet() }, access: { entryInstructions: "", code: "", alarmCode: "", keyLocation: "" } };
 }
 
 function readableError(body: unknown, fallback: string): string {
@@ -32,6 +53,7 @@ function readableError(body: unknown, fallback: string): string {
 export default function CardEditor({ cardId }: { cardId: string }) {
   const [payload, setPayload] = useState<PetPayload>(emptyPayload);
   const [subtype, setSubtype] = useState("dog");
+  const [category, setCategory] = useState<"pet" | "person">("pet");
   const [revision, setRevision] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [saveState, setSaveState] = useState<"loading" | "saved" | "saving" | "error">("loading");
@@ -73,13 +95,21 @@ export default function CardEditor({ cardId }: { cardId: string }) {
         if (!response.ok) throw new Error("No se ha podido abrir esta ficha.");
         const card = await response.json() as CardResult;
         if (!active) return;
-        const nextPayload = { ...emptyPayload(), ...card.payload, veterinarians: {
+        const nextPayload = { ...emptyPayload(), ...card.payload, profile: {
+          ...emptyPersonProfile(), ...card.payload.profile,
+          communication: { ...emptyPersonProfile().communication, ...card.payload.profile?.communication },
+          health: { ...emptyPersonProfile().health, ...card.payload.profile?.health },
+          contact: { ...emptyPersonProfile().contact, ...card.payload.profile?.contact },
+          emergency: { ...emptyPersonProfile().emergency, ...card.payload.profile?.emergency },
+          functioning: { ...emptyPersonProfile().functioning, ...card.payload.profile?.functioning }
+        }, veterinarians: {
           trusted: { ...emptyVet(), ...card.payload.veterinarians?.trusted },
           nearby: { ...emptyVet(), ...card.payload.veterinarians?.nearby }
         }, access: { ...emptyPayload().access, ...card.payload.access } };
         setPayload(nextPayload);
         latestPayload.current = nextPayload;
         setSubtype(card.subtype);
+        setCategory(card.category);
         setRevision(card.revision);
         revisionRef.current = card.revision;
         setPermission(card.permission ?? "owner");
@@ -155,6 +185,21 @@ export default function CardEditor({ cardId }: { cardId: string }) {
   const setField = useCallback(<K extends keyof PetPayload>(key: K, value: PetPayload[K]) => {
     setPayload((current) => ({ ...current, [key]: value }));
   }, []);
+
+  function updateProfile<K extends keyof PersonProfile>(key: K, value: PersonProfile[K]) {
+    setPayload((current) => ({ ...current, profile: { ...current.profile, [key]: value } }));
+  }
+
+  function updateScale(dimension: PersonScaleDimension, field: "level" | "note", value: PersonScaleLevel | string) {
+    setPayload((current) => {
+      const nextLevel = field === "level" ? value as PersonScaleLevel : current.profile.functioning[dimension].level;
+      const nextNote = field === "note" ? value as string : current.profile.functioning[dimension].note;
+      return { ...current, profile: { ...current.profile, functioning: {
+        ...current.profile.functioning,
+        [dimension]: { level: nextLevel, meaning: personScaleMeaning(dimension, nextLevel), note: nextNote }
+      } } };
+    });
+  }
 
   async function addCollaborator(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -285,7 +330,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
     <main className="workspace-page">
       <header className="workspace-header card-editor-header">
         <Link className="back-link" href="/fichas">← Tus fichas</Link>
-        <p className="eyebrow">Ficha de mascota</p>
+        <p className="eyebrow">Ficha de {category === "person" ? subtype === "older_adult" ? "persona mayor" : "persona adulta" : "mascota"}</p>
         <h1>{payload.name || "Ficha"}</h1>
         {permission === "read" ? <p className="field-help">Tienes permiso de consulta. No puedes editar ni compartir esta ficha.</p> : null}
         {permission === "edit" ? <p className="field-help">Puedes editar esta ficha. Solo su titular puede incluirla en un relevo o invitar a otras personas.</p> : null}
@@ -322,15 +367,20 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             <h2 id="identity-title">Lo básico</h2>
             <label htmlFor="pet-name">Nombre</label>
             <input id="pet-name" maxLength={100} value={payload.name} onChange={(event) => setField("name", event.target.value)} />
-            <label htmlFor="pet-type">Tipo de mascota</label>
-            <select id="pet-type" value={subtype} disabled aria-describedby="type-help"><option value="dog">Perro</option><option value="cat">Gato</option><option value="other">Otra mascota</option></select>
-            <p id="type-help" className="field-help">El tipo de ficha se define al crearla.</p>
+            {category === "person" ? <>
+              <label htmlFor="preferred-name">Nombre por el que prefiere que la llamen</label>
+              <input id="preferred-name" maxLength={120} value={payload.preferredName} onChange={(event) => setField("preferredName", event.target.value)} />
+            </> : <>
+              <label htmlFor="pet-type">Tipo de mascota</label>
+              <select id="pet-type" value={subtype} disabled aria-describedby="type-help"><option value="dog">Perro</option><option value="cat">Gato</option><option value="other">Otra mascota</option></select>
+              <p id="type-help" className="field-help">El tipo de ficha se define al crearla.</p>
+            </>}
             <label htmlFor="pet-photo">Foto de identificación</label>
             <input id="pet-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadPhoto(event.target.files?.[0])} />
             <p className="field-help">JPEG, PNG o WebP; máximo 5 MB. Se procesa en el servidor para quitar metadatos y reducir imágenes grandes.</p>
             {photo ? <div className="card-photo-preview">
               {/* The API rechecks the signed-in account on every image request. */}
-              <img src={`${apiBase}/cards/${encodeURIComponent(cardId)}/photo/${encodeURIComponent(photo.id)}`} alt={`Foto de identificación de ${payload.name || "la mascota"}`} />
+              <img src={`${apiBase}/cards/${encodeURIComponent(cardId)}/photo/${encodeURIComponent(photo.id)}`} alt={`Foto de identificación de ${payload.name || "la ficha"}`} />
               <p className="field-help">{photo.width} × {photo.height} px · {Math.ceil(photo.sizeBytes / 1024)} KB</p>
               <button className="text-action danger-action" type="button" onClick={() => void removePhoto()}>Retirar foto</button>
             </div> : null}
@@ -338,6 +388,90 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             {photoStatus ? <p className="success-message" role="status">{photoStatus}</p> : null}
           </section>
 
+          {category === "person" ? <>
+          <section className="editor-section" aria-labelledby="routines-title">
+            <div className="section-heading"><div><h2 id="routines-title">Día a día</h2><p className="field-help">Añade rutinas y actividades que ayuden a preparar el relevo.</p></div>
+              <button className="small-action" disabled={payload.profile.routines.length >= 12} type="button" onClick={() => updateProfile("routines", [...payload.profile.routines, { activity: "", time: "", description: "" }])}>Añadir rutina</button></div>
+            {payload.profile.routines.map((routine, index) => <fieldset className="repeat-card" key={`routine-${index}`}>
+              <legend>Rutina {index + 1}</legend>
+              <div className="field-grid"><label>Actividad<input maxLength={200} value={routine.activity} onChange={(event) => updateProfile("routines", payload.profile.routines.map((row, i) => i === index ? { ...row, activity: event.target.value } : row))} /></label>
+                <label>Momento del día<input maxLength={100} placeholder="Por ejemplo, después del desayuno" value={routine.time} onChange={(event) => updateProfile("routines", payload.profile.routines.map((row, i) => i === index ? { ...row, time: event.target.value } : row))} /></label>
+                <label className="field-wide">Explicación breve<input maxLength={500} value={routine.description} onChange={(event) => updateProfile("routines", payload.profile.routines.map((row, i) => i === index ? { ...row, description: event.target.value } : row))} /></label></div>
+              <button className="text-action danger-action" type="button" onClick={() => updateProfile("routines", payload.profile.routines.filter((_, i) => i !== index))}>Quitar rutina</button>
+            </fieldset>)}
+            {payload.profile.routines.length === 0 ? <p className="empty-inline">No hay rutinas añadidas.</p> : null}
+          </section>
+          <section className="editor-section" aria-labelledby="supports-title">
+            <div className="section-heading"><div><h2 id="supports-title">Apoyos</h2><p className="field-help">Describe la ayuda concreta y cómo prefiere recibirla.</p></div>
+              <button className="small-action" disabled={payload.profile.supports.length >= 12} type="button" onClick={() => updateProfile("supports", [...payload.profile.supports, { need: "", preferredHelp: "", technicalAid: "", location: "" }])}>Añadir apoyo</button></div>
+            {payload.profile.supports.map((support, index) => <fieldset className="repeat-card" key={`support-${index}`}>
+              <legend>Apoyo {index + 1}</legend>
+              <div className="field-grid"><label>En qué necesita ayuda<input maxLength={240} value={support.need} onChange={(event) => updateProfile("supports", payload.profile.supports.map((row, i) => i === index ? { ...row, need: event.target.value } : row))} /></label>
+                <label className="field-wide">Cómo prefiere recibir la ayuda<input maxLength={500} value={support.preferredHelp} onChange={(event) => updateProfile("supports", payload.profile.supports.map((row, i) => i === index ? { ...row, preferredHelp: event.target.value } : row))} /></label>
+                <label>Ayuda técnica que utiliza<input maxLength={160} value={support.technicalAid} onChange={(event) => updateProfile("supports", payload.profile.supports.map((row, i) => i === index ? { ...row, technicalAid: event.target.value } : row))} /></label>
+                <label>Dónde encontrarla<input maxLength={200} value={support.location} onChange={(event) => updateProfile("supports", payload.profile.supports.map((row, i) => i === index ? { ...row, location: event.target.value } : row))} /></label></div>
+              <button className="text-action danger-action" type="button" onClick={() => updateProfile("supports", payload.profile.supports.filter((_, i) => i !== index))}>Quitar apoyo</button>
+            </fieldset>)}
+            {payload.profile.supports.length === 0 ? <p className="empty-inline">No hay apoyos añadidos.</p> : null}
+          </section>
+          <section className="editor-section" aria-labelledby="communication-title">
+            <h2 id="communication-title">Comunicación</h2>
+            <label>Forma preferida de comunicarse<input maxLength={200} value={payload.profile.communication.preferredMethod} onChange={(event) => updateProfile("communication", { ...payload.profile.communication, preferredMethod: event.target.value })} /></label>
+            <label>Indicaciones prácticas<textarea maxLength={500} rows={3} value={payload.profile.communication.instructions} onChange={(event) => updateProfile("communication", { ...payload.profile.communication, instructions: event.target.value })} /></label>
+          </section>
+          <section className="editor-section" aria-labelledby="health-title">
+            <h2 id="health-title">Salud (opcional)</h2>
+            <p className="field-help">Esta información es privada por defecto. En cada relevo decidirás expresamente si compartirla.</p>
+            <label>Alergias relevantes<textarea maxLength={1000} rows={3} value={payload.profile.health.allergies} onChange={(event) => updateProfile("health", { ...payload.profile.health, allergies: event.target.value })} /></label>
+            <label>Indicaciones facilitadas por la persona responsable<textarea maxLength={1000} rows={4} value={payload.profile.health.instructions} onChange={(event) => updateProfile("health", { ...payload.profile.health, instructions: event.target.value })} /></label>
+            <div className="section-heading"><div><h3>Pautas de medicación indicadas</h3><p className="field-help">La ficha transmite lo que escribes; no recomienda ni calcula tratamientos.</p></div>
+              <button className="small-action" disabled={payload.profile.health.medications.length >= 12} type="button" onClick={() => updateProfile("health", { ...payload.profile.health, medications: [...payload.profile.health.medications, { name: "", dose: "", when: "", instructions: "", consult: "" }] })}>Añadir pauta</button></div>
+            {payload.profile.health.medications.map((medication, index) => <fieldset className="repeat-card" key={`medication-${index}`}>
+              <legend>Pauta {index + 1}</legend><div className="field-grid">
+                <label>Nombre<input maxLength={160} value={medication.name} onChange={(event) => updateProfile("health", { ...payload.profile.health, medications: payload.profile.health.medications.map((row, i) => i === index ? { ...row, name: event.target.value } : row) })} /></label>
+                <label>Cantidad indicada<input maxLength={120} value={medication.dose} onChange={(event) => updateProfile("health", { ...payload.profile.health, medications: payload.profile.health.medications.map((row, i) => i === index ? { ...row, dose: event.target.value } : row) })} /></label>
+                <label>Cuándo seguirla<input maxLength={200} value={medication.when} onChange={(event) => updateProfile("health", { ...payload.profile.health, medications: payload.profile.health.medications.map((row, i) => i === index ? { ...row, when: event.target.value } : row) })} /></label>
+                <label>Indicaciones<textarea maxLength={500} rows={2} value={medication.instructions} onChange={(event) => updateProfile("health", { ...payload.profile.health, medications: payload.profile.health.medications.map((row, i) => i === index ? { ...row, instructions: event.target.value } : row) })} /></label>
+                <label>A quién consultar<input maxLength={200} value={medication.consult} onChange={(event) => updateProfile("health", { ...payload.profile.health, medications: payload.profile.health.medications.map((row, i) => i === index ? { ...row, consult: event.target.value } : row) })} /></label>
+              </div><button className="text-action danger-action" type="button" onClick={() => updateProfile("health", { ...payload.profile.health, medications: payload.profile.health.medications.filter((_, i) => i !== index) })}>Quitar pauta</button>
+            </fieldset>)}
+          </section>
+          {subtype === "older_adult" ? <section className="editor-section" aria-labelledby="functioning-title">
+            <h2 id="functioning-title">Cómo se desenvuelve habitualmente</h2>
+            <p className="field-help">Valora cada dimensión con las ayudas que ya utiliza. No sumes niveles ni infieras diagnósticos.</p>
+            {(["mobility", "vision", "hearing"] as const).map((dimension) => {
+              const labels = { mobility: "Movilidad", vision: "Visión", hearing: "Audición" };
+              const item = payload.profile.functioning[dimension];
+              return <fieldset className="repeat-card" key={dimension}>
+                <legend>{labels[dimension]}</legend>
+                <label htmlFor={`functioning-${dimension}`}>Nivel (opcional)</label>
+                <select id={`functioning-${dimension}`} value={item.level ?? ""} onChange={(event) => updateScale(dimension, "level", event.target.value === "" ? null : ["unknown", "not_applicable"].includes(event.target.value) ? event.target.value as PersonScaleLevel : Number(event.target.value) as PersonScaleLevel)}>
+                  <option value="">Sin responder</option>
+                  {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>{level} · {personScaleDescriptors[dimension][level as 1 | 2 | 3 | 4 | 5]}</option>)}
+                  <option value="unknown">No lo sé / no evaluado</option><option value="not_applicable">No aplica</option>
+                </select>
+                {item.meaning ? <p className="field-help" role="status">{item.meaning}</p> : null}
+                <label htmlFor={`functioning-note-${dimension}`}>Nota práctica</label>
+                <textarea id={`functioning-note-${dimension}`} maxLength={500} rows={2} value={item.note} onChange={(event) => updateScale(dimension, "note", event.target.value)} />
+              </fieldset>;
+            })}
+          </section> : null}
+          <section className="editor-section" aria-labelledby="contact-title">
+            <h2 id="contact-title">Contacto de referencia</h2>
+            <div className="field-grid"><label>Nombre<input maxLength={120} value={payload.profile.contact.name} onChange={(event) => updateProfile("contact", { ...payload.profile.contact, name: event.target.value })} /></label>
+              <label>Relación<input maxLength={100} value={payload.profile.contact.relationship} onChange={(event) => updateProfile("contact", { ...payload.profile.contact, relationship: event.target.value })} /></label>
+              <label>Teléfono<input maxLength={40} value={payload.profile.contact.phone} onChange={(event) => updateProfile("contact", { ...payload.profile.contact, phone: event.target.value })} /></label>
+              <label>Correo electrónico<input maxLength={254} type="email" value={payload.profile.contact.email} onChange={(event) => updateProfile("contact", { ...payload.profile.contact, email: event.target.value })} /></label>
+              <label className="field-wide">Indicaciones para contactar<textarea maxLength={500} rows={2} value={payload.profile.contact.notes} onChange={(event) => updateProfile("contact", { ...payload.profile.contact, notes: event.target.value })} /></label></div>
+          </section>
+          <section className="editor-section" aria-labelledby="emergency-title">
+            <h2 id="emergency-title">Contacto y urgencias</h2>
+            <p className="field-help">Anota acciones y contactos indicados por quien prepara la ficha.</p>
+            <label>Situación descrita<input maxLength={300} value={payload.profile.emergency.situation} onChange={(event) => updateProfile("emergency", { ...payload.profile.emergency, situation: event.target.value })} /></label>
+            <label>Qué hacer<textarea maxLength={700} rows={3} value={payload.profile.emergency.action} onChange={(event) => updateProfile("emergency", { ...payload.profile.emergency, action: event.target.value })} /></label>
+            <label>A quién consultar<input maxLength={200} value={payload.profile.emergency.contact} onChange={(event) => updateProfile("emergency", { ...payload.profile.emergency, contact: event.target.value })} /></label>
+          </section>
+          </> : <>
           <section className="editor-section" aria-labelledby="feeding-title">
             <div className="section-heading"><div><h2 id="feeding-title">Alimentación</h2><p className="field-help">Añade una fila por cada toma diferente.</p></div>
               <button className="small-action" type="button" onClick={() => setPayload((current) => ({ ...current, feeding: [...current.feeding, emptyMeal()] }))}>Añadir toma</button></div>
@@ -403,6 +537,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             <label htmlFor="key-location">Dónde están las llaves</label>
             <input id="key-location" maxLength={160} value={payload.access.keyLocation} onChange={(event) => setPayload((current) => ({ ...current, access: { ...current.access, keyLocation: event.target.value } }))} />
           </section>
+          </>}
           </fieldset>
         </form>
       ) : error ? <p className="field-help workspace-content">Vuelve a tus fichas o inténtalo de nuevo.</p> : <p className="field-help workspace-content">Cargando ficha…</p>}

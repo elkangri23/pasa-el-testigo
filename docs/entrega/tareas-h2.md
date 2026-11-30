@@ -37,7 +37,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Cada dimensión del 1 al 5 muestra texto y nota. Desconocido y no aplica se distinguen del vacío. Un destinatario sin salud recibe únicamente sus bloques.
 
-**Evidencia.** Dos vistas de la misma ficha y una escala sin responder.
+**Evidencia.** [Acta T15](../evidencia/t15/acta.md): payload adulto y mayor sintéticos, vista previa de una misma ficha para dos destinatarios (salud seleccionada para uno, excluida para otro), y escala sin responder distinta de desconocido y no aplica.
 
 <a id="t16"></a>
 ## T16 · Preparar intercambio entre hogares

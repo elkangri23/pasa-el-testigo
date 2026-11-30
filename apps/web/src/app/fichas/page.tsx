@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
-type CardSummary = { id: string; name: string; subtype: string; revision: number; updatedAt: string; permission: "owner" | "read" | "edit" };
+type CardSummary = { id: string; category: "pet" | "person"; name: string; subtype: string; revision: number; updatedAt: string; permission: "owner" | "read" | "edit" };
 
 export default function CardsPage() {
   const [cards, setCards] = useState<CardSummary[]>([]);
@@ -39,7 +39,7 @@ export default function CardsPage() {
         {!loading && cards.length === 0 ? (
           <div className="empty-state">
             <h2>Aún no tienes fichas</h2>
-            <p className="field-help">Empieza con una ficha de mascota. Puedes completar los demás bloques poco a poco.</p>
+            <p className="field-help">Empieza con una ficha de mascota o persona. Puedes completar los bloques poco a poco.</p>
             <Link className="primary-action" href="/fichas/nueva">Crear ficha</Link>
           </div>
         ) : null}
@@ -48,8 +48,8 @@ export default function CardsPage() {
             {cards.map((card) => (
               <li key={card.id}>
                 <Link className="card-link" href={`/fichas/${card.id}`}>
-                  <span className="card-icon" aria-hidden="true">🐾</span>
-                  <span><strong>{card.name}</strong><small>Mascota · {card.subtype === "dog" ? "perro" : card.subtype === "cat" ? "gato" : "otra mascota"} · {card.permission === "owner" ? "Titular" : card.permission === "edit" ? "Puede editar" : "Solo consulta"}</small></span>
+                  <span className="card-icon" aria-hidden="true">{card.category === "person" ? "👤" : "🐾"}</span>
+                  <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "older_adult" ? "Persona · persona mayor" : "Persona · adulta" : `Mascota · ${card.subtype === "dog" ? "perro" : card.subtype === "cat" ? "gato" : "otra mascota"}`} · {card.permission === "owner" ? "Titular" : card.permission === "edit" ? "Puede editar" : "Solo consulta"}</small></span>
                   <span className="card-arrow" aria-hidden="true">›</span>
                 </Link>
               </li>

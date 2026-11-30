@@ -2,9 +2,12 @@ import { BadRequestException } from "@nestjs/common";
 
 export type PetFieldDefinition = { path: string; label: string; protectedUntilStart: boolean };
 
-export const petFields: PetFieldDefinition[] = [
+const commonFields: PetFieldDefinition[] = [
   { path: "name", label: "Nombre", protectedUntilStart: false },
-  { path: "photo", label: "Identificación · foto", protectedUntilStart: false },
+  { path: "photo", label: "Identificación · foto", protectedUntilStart: false }
+];
+
+const petFields: PetFieldDefinition[] = [
   { path: "feeding.food", label: "Alimentación · comida", protectedUntilStart: false },
   { path: "feeding.quantity", label: "Alimentación · cantidad", protectedUntilStart: false },
   { path: "feeding.unit", label: "Alimentación · unidad", protectedUntilStart: false },
@@ -29,7 +32,24 @@ export const petFields: PetFieldDefinition[] = [
   { path: "access.keyLocation", label: "Acceso · dónde están las llaves", protectedUntilStart: true }
 ];
 
-const fieldsByPath = new Map(petFields.map((field) => [field.path, field]));
+const personFields: PetFieldDefinition[] = [
+  { path: "preferredName", label: "Nombre preferido", protectedUntilStart: false },
+  { path: "profile.routines", label: "Día a día · rutinas y actividades", protectedUntilStart: false },
+  { path: "profile.supports", label: "Apoyos · ayuda y ayudas técnicas", protectedUntilStart: false },
+  { path: "profile.communication", label: "Comunicación · preferencias e indicaciones", protectedUntilStart: false },
+  { path: "profile.health", label: "Salud · información seleccionada", protectedUntilStart: false },
+  { path: "profile.contact", label: "Contacto de referencia", protectedUntilStart: false },
+  { path: "profile.emergency", label: "Qué hacer ante una urgencia", protectedUntilStart: false },
+  { path: "profile.functioning.mobility", label: "Movilidad · nivel, significado y nota", protectedUntilStart: false },
+  { path: "profile.functioning.vision", label: "Visión · nivel, significado y nota", protectedUntilStart: false },
+  { path: "profile.functioning.hearing", label: "Audición · nivel, significado y nota", protectedUntilStart: false }
+];
+
+export const cardFields = [...commonFields, ...petFields, ...personFields];
+const fieldsByPath = new Map(cardFields.map((field) => [field.path, field]));
+const petPathSet = new Set([...commonFields, ...petFields].map((field) => field.path));
+const adultPathSet = new Set([...commonFields, ...personFields.filter((field) => !field.path.startsWith("profile.functioning."))].map((field) => field.path));
+const olderAdultPathSet = new Set([...commonFields, ...personFields].map((field) => field.path));
 
 function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -40,32 +60,35 @@ function object(value: unknown): Record<string, unknown> | null {
 function hasValue(value: unknown): boolean {
   if (typeof value === "string") return value.trim().length > 0;
   if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.some(hasValue);
+  if (object(value)) return Object.values(value as Record<string, unknown>).some(hasValue);
   return value !== undefined && value !== null;
 }
 
 function fieldValues(payload: unknown, path: string): unknown[] {
   const source = object(payload);
   if (!source) return [];
-  if (path.startsWith("feeding.") || path.startsWith("walks.")) {
-    const [section, field] = path.split(".");
-    const rows = Array.isArray(source[section]) ? source[section] as unknown[] : [];
-    return rows.map((row) => object(row)?.[field]).filter(hasValue);
-  }
   const parts = path.split(".");
+  if (parts.length > 1 && (parts[0] === "feeding" || parts[0] === "walks")) {
+    const rows = Array.isArray(source[parts[0]]) ? source[parts[0]] as unknown[] : [];
+    return rows.map((row) => object(row)?.[parts[1]]).filter(hasValue);
+  }
   let current: unknown = source;
   for (const part of parts) current = object(current)?.[part];
   return hasValue(current) ? [current] : [];
 }
 
-export function availablePetFields(payload: unknown): PetFieldDefinition[] {
-  return petFields.filter((field) => fieldValues(payload, field.path).length > 0);
+export function availableFields(payload: unknown, subtype: string): PetFieldDefinition[] {
+  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : petPathSet;
+  return cardFields.filter((field) => permitted.has(field.path) && fieldValues(payload, field.path).length > 0);
 }
 
-export function validateSelectedFields(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length > petFields.length) {
+export function validateSelectedFields(value: unknown, subtype?: string): string[] {
+  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype ? petPathSet : new Set(fieldsByPath.keys());
+  if (!Array.isArray(value) || value.length > permitted.size) {
     throw new BadRequestException("La selección de campos no es válida.");
   }
-  if (value.some((path) => typeof path !== "string" || !fieldsByPath.has(path))) {
+  if (value.some((path) => typeof path !== "string" || !permitted.has(path))) {
     throw new BadRequestException("La selección contiene un campo no permitido.");
   }
   const selected = value as string[];
@@ -77,18 +100,18 @@ export function validateSelectedFields(value: unknown): string[] {
 
 function assignPath(target: Record<string, unknown>, source: Record<string, unknown>, path: string) {
   const parts = path.split(".");
-  const leaf = parts.pop() as string;
-  const section = parts[0];
-  if (section === "feeding" || section === "walks") {
+  if (parts.length > 1 && (parts[0] === "feeding" || parts[0] === "walks")) {
+    const [section, field] = parts;
     const rows = Array.isArray(source[section]) ? source[section] as unknown[] : [];
     const targetRows = Array.isArray(target[section]) ? target[section] as Array<Record<string, unknown>> : [];
     target[section] = rows.map((row, index) => {
       const existing = targetRows[index] ?? {};
-      const value = object(row)?.[leaf];
-      return hasValue(value) ? { ...existing, [leaf]: value } : existing;
+      const value = object(row)?.[field];
+      return hasValue(value) ? { ...existing, [field]: value } : existing;
     });
     return;
   }
+  const leaf = parts.pop() as string;
   let targetParent = target;
   let sourceParent: unknown = source;
   for (const part of parts) {

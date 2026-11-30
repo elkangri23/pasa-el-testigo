@@ -13,3 +13,6 @@ export interface ReadinessResponse {
   status: "ready" | "not_ready";
   database: "up" | "down";
 }
+
+export { personScaleDescriptors, personScaleMeaning } from "./person-scales";
+export type { PersonScaleDimension, PersonScaleLevel } from "./person-scales";

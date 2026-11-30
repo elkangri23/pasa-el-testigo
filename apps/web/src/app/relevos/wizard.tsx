@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
-type Card = { id: string; name: string; subtype: string };
+type Card = { id: string; category: "pet" | "person"; name: string; subtype: string };
 type Recipient = { id?: string; name: string; email: string };
 type SelectionCard = { cardId: string; fields: string[] };
 type FieldOption = { path: string; label: string; protectedUntilStart: boolean };
@@ -67,7 +67,38 @@ function previewValue(payload: Record<string, unknown>, path: string): string {
     if (!value || typeof value !== "object") return "";
     value = (value as Record<string, unknown>)[part];
   }
-  return value === undefined || value === null ? "" : String(value);
+  return formatStructuredValue(value);
+}
+
+const structuredLabels: Record<string, string> = {
+  activity: "Actividad", time: "Momento", description: "Indicaciones", need: "Ayuda necesaria",
+  preferredHelp: "Cómo ayudar", technicalAid: "Ayuda técnica", location: "Dónde encontrarla",
+  preferredMethod: "Forma preferida", instructions: "Indicaciones", allergies: "Alergias",
+  medications: "Pautas", name: "Nombre", dose: "Cantidad indicada", when: "Cuándo",
+  consult: "A quién consultar", relationship: "Relación", phone: "Teléfono", email: "Correo",
+  notes: "Notas", situation: "Situación", action: "Qué hacer", level: "Nivel", meaning: "Significado",
+  note: "Nota"
+};
+
+function formatStructuredValue(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(formatStructuredValue).filter(Boolean).join("; ");
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+    const level = (value as Record<string, unknown>).level;
+    const meaning = (value as Record<string, unknown>).meaning;
+    const duplicateMeaning = level === "unknown" && meaning === "No lo sé / no evaluado" || level === "not_applicable" && meaning === "No aplica";
+    return entries
+    .map(([key, item]) => {
+      if (key === "meaning" && duplicateMeaning) return "";
+      if (key === "level" && item === "unknown") item = "No lo sé / no evaluado";
+      if (key === "level" && item === "not_applicable") item = "No aplica";
+      const formatted = formatStructuredValue(item);
+      return formatted ? `${structuredLabels[key] ?? key}: ${formatted}` : "";
+    }).filter(Boolean).join(" · ");
+  }
+  return "";
 }
 
 function displayTime(instant: string, timeZone: string): string {
@@ -539,7 +570,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             <p className="field-help">Solo se incluirán las fichas que marques.</p>
             <div className="selection-list">{cards.map((card) => <label className="selection-option" key={card.id}>
               <input type="checkbox" checked={selectedCards.includes(card.id)} onChange={() => toggleCard(card.id)} />
-              <span><strong>{card.name}</strong><small>Mascota</small></span>
+              <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "older_adult" ? "Persona mayor" : "Persona adulta" : "Mascota"}</small></span>
             </label>)}</div>
           </section>
           <section className="editor-section">
@@ -629,7 +660,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
           {fieldCards.map((card) => {
             const selected = new Set(selections[selectedRecipientId]?.find((entry) => entry.cardId === card.id)?.fields ?? []);
             return <section className="editor-section" key={card.id}>
-              <h2>Ficha: {cards.find((item) => item.id === card.id)?.name ?? "Mascota"}</h2>
+              <h2>Ficha: {cards.find((item) => item.id === card.id)?.name ?? "Persona o mascota"}</h2>
               <div className="field-choice-list">{card.fields.map((field) => <label className="field-choice" key={field.path}>
                 <input type="checkbox" checked={selected.has(field.path)} onChange={() => toggleField(selectedRecipientId, card.id, field.path)} />
                 <span><strong>{field.label}</strong>{field.protectedUntilStart ? <small>Se muestra al comenzar el relevo</small> : null}</span>

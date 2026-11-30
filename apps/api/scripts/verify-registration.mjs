@@ -354,6 +354,164 @@ async function verifyCards(cookie) {
   return { cardId: initial.id, otherCookie, photoId: sharedPhoto.id };
 }
 
+async function verifyPersonCards(cookie) {
+  const adultPayload = {
+    name: "Marina Ejemplo",
+    preferredName: "Mari",
+    profile: {
+      routines: [{ activity: "Paseo corto", time: "Después del desayuno", description: "A ritmo tranquilo" }],
+      supports: [{ need: "Preparar el abrigo", preferredHelp: "Dejarlo a su alcance", technicalAid: "Bastón", location: "Junto a la puerta" }],
+      communication: { preferredMethod: "Conversación", instructions: "Hablar de frente" },
+      health: { allergies: "Polen sintético", instructions: "Avisar a la persona responsable", medications: [{ name: "Pauta ficticia", dose: "Una unidad", when: "A las 09:00", instructions: "Según indicación sintética", consult: "Contacto de prueba" }] },
+      contact: { name: "Contacto Ejemplo", relationship: "Familiar", phone: "+34 600 000 010", email: "contacto@example.invalid", notes: "Llamar por la tarde" },
+      emergency: { situation: "Incidencia ficticia", action: "Llamar al contacto de referencia", contact: "Contacto Ejemplo" }
+    }
+  };
+  const adultResponse = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "person", subtype: "adult", payload: adultPayload })
+  });
+  assert.equal(adultResponse.status, 201, await adultResponse.clone().text());
+  const adult = await adultResponse.json();
+  assert.equal(adult.category, "person");
+  assert.equal(adult.subtype, "adult");
+  assert.equal(adult.payload.profile.health.allergies, "Polen sintético");
+
+  const olderPayload = {
+    ...adultPayload,
+    name: "Elena Ejemplo",
+    profile: {
+      ...adultPayload.profile,
+      functioning: {
+        mobility: { level: 3, note: "Usa el andador en la calle" },
+        vision: { level: "unknown", note: "No se ha evaluado" },
+        hearing: { level: null, note: "" }
+      }
+    }
+  };
+  const olderResponse = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "person", subtype: "older_adult", payload: olderPayload })
+  });
+  assert.equal(olderResponse.status, 201, await olderResponse.clone().text());
+  const older = await olderResponse.json();
+  assert.equal(older.category, "person");
+  assert.equal(older.subtype, "older_adult");
+  assert.equal(older.payload.profile.functioning.mobility.meaning, "Necesita apoyo en determinados desplazamientos habituales.");
+  assert.equal(older.payload.profile.functioning.vision.meaning, "No lo sé / no evaluado");
+  assert.equal(older.payload.profile.functioning.hearing.level, null);
+  assert.equal(older.payload.profile.functioning.hearing.meaning, "");
+
+  const invalidCategory = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "pet", subtype: "adult", payload: adultPayload })
+  });
+  assert.equal(invalidCategory.status, 400);
+  const invalidScale = await fetch(apiBase + "/cards/" + encodeURIComponent(older.id), {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: older.revision, payload: { ...olderPayload, profile: { ...olderPayload.profile, functioning: { ...olderPayload.profile.functioning, mobility: { level: 6, note: "" } } } } })
+  });
+  assert.equal(invalidScale.status, 400);
+  const storedOlder = await fetch(apiBase + "/cards/" + encodeURIComponent(older.id), { headers: { Cookie: cookie } });
+  assert.equal(storedOlder.status, 200);
+  assert.equal((await storedOlder.json()).payload.profile.functioning.vision.meaning, "No lo sé / no evaluado");
+  const listed = await fetch(apiBase + "/cards", { headers: { Cookie: cookie } });
+  assert.equal(listed.status, 200);
+  assert.ok((await listed.json()).some((card) => card.id === older.id && card.category === "person"));
+  return { adultCardId: adult.id, olderCardId: older.id };
+}
+
+async function verifyPersonHandoff(cookie, olderCardId) {
+  const emails = ["salud-" + randomUUID() + "@example.invalid", "rutina-" + randomUUID() + "@example.invalid"];
+  syntheticEmails.push(...emails);
+  const created = await fetch(apiBase + "/handoffs", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      cardIds: [olderCardId], startLocal: "2027-03-10T09:00", endLocal: "2027-03-10T18:00", timeZone: "Europe/Madrid", note: "Relevo sintético de persona",
+      recipients: [{ name: "Destinataria Salud", email: emails[0] }, { name: "Destinataria Rutina", email: emails[1] }]
+    })
+  });
+  assert.equal(created.status, 201, await created.clone().text());
+  const draft = await created.json();
+  const fieldsResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/fields`, { headers: { Cookie: cookie } });
+  assert.equal(fieldsResponse.status, 200);
+  const fieldCard = (await fieldsResponse.json()).find((card) => card.id === olderCardId);
+  assert.ok(fieldCard);
+  assert.ok(fieldCard.fields.some((field) => field.path === "profile.health"));
+  assert.ok(fieldCard.fields.some((field) => field.path === "profile.functioning.mobility"));
+  assert.ok(fieldCard.fields.some((field) => field.path === "profile.functioning.vision"));
+  assert.equal(fieldCard.fields.some((field) => field.path === "profile.functioning.hearing"), false);
+
+  const invalidSelection = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/selections`, {
+    method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: draft.revision, selections: [
+      { recipientId: draft.recipients[0].id, cards: [{ cardId: olderCardId, fields: ["feeding.food"] }] },
+      { recipientId: draft.recipients[1].id, cards: [{ cardId: olderCardId, fields: ["name"] }] }
+    ] })
+  });
+  assert.equal(invalidSelection.status, 400);
+
+  const selections = [
+    { recipientId: draft.recipients[0].id, cards: [{ cardId: olderCardId, fields: ["name", "profile.health", "profile.functioning.mobility", "profile.functioning.vision", "profile.routines", "profile.supports", "profile.contact"] }] },
+    { recipientId: draft.recipients[1].id, cards: [{ cardId: olderCardId, fields: ["name", "profile.functioning.mobility", "profile.functioning.vision", "profile.routines", "profile.supports", "profile.contact"] }] }
+  ];
+  const saved = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/selections`, {
+    method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: draft.revision, selections })
+  });
+  assert.equal(saved.status, 200, await saved.clone().text());
+  const updatedDraft = await saved.json();
+  const previews = [];
+  for (const recipient of draft.recipients) {
+    const response = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/preview`, {
+      method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ revision: updatedDraft.revision, recipientId: recipient.id })
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    previews.push(await response.json());
+  }
+  const withHealth = previews[0].during.cards[0].payload.profile;
+  const withoutHealth = previews[1].during.cards[0].payload.profile;
+  assert.equal(withHealth.health.allergies, "Polen sintético");
+  assert.equal(withHealth.functioning.mobility.meaning, "Necesita apoyo en determinados desplazamientos habituales.");
+  assert.equal(withHealth.functioning.vision.meaning, "No lo sé / no evaluado");
+  assert.equal(withHealth.functioning.hearing, undefined);
+  assert.equal(withoutHealth.health, undefined);
+  assert.equal(withoutHealth.functioning.mobility.meaning, "Necesita apoyo en determinados desplazamientos habituales.");
+  assert.equal(withoutHealth.functioning.hearing, undefined);
+  assert.equal(withHealth.contact.name, "Contacto Ejemplo");
+}
+
+async function verifyPersonNonApplicable(cookie, olderCardId) {
+  const currentResponse = await fetch(apiBase + "/cards/" + encodeURIComponent(olderCardId), { headers: { Cookie: cookie } });
+  assert.equal(currentResponse.status, 200);
+  const current = await currentResponse.json();
+  const updatedPayload = {
+    ...current.payload,
+    profile: { ...current.payload.profile, functioning: {
+      ...current.payload.profile.functioning,
+      hearing: { level: "not_applicable", note: "" }
+    } }
+  };
+  const updatedResponse = await fetch(apiBase + "/cards/" + encodeURIComponent(olderCardId), {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: current.revision, payload: updatedPayload })
+  });
+  assert.equal(updatedResponse.status, 200, await updatedResponse.clone().text());
+  const updated = await updatedResponse.json();
+  assert.equal(updated.payload.profile.functioning.hearing.meaning, "No aplica");
+  const missingResponse = await fetch(apiBase + "/cards/" + encodeURIComponent(olderCardId), {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: updated.revision, payload: { ...updated.payload, profile: { ...updated.payload.profile, functioning: {
+      ...updated.payload.profile.functioning, hearing: { level: null, note: "" }
+    } } } })
+  });
+  assert.equal(missingResponse.status, 200, await missingResponse.clone().text());
+  const missing = await missingResponse.json();
+  assert.equal(missing.payload.profile.functioning.hearing.level, null);
+  assert.equal(missing.payload.profile.functioning.hearing.meaning, "");
+}
+
 async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
   const inviteEmails = ["ana-" + randomUUID() + "@example.invalid", "luis-" + randomUUID() + "@example.invalid"];
   syntheticEmails.push(...inviteEmails);
@@ -908,7 +1066,10 @@ try {
   assert.equal(current.status, 200);
   assert.equal((await current.json()).email, email);
   const cardFixture = await verifyCards(initialCookie);
+  const personFixture = await verifyPersonCards(initialCookie);
   await verifyHandoffs(initialCookie, cardFixture.cardId, cardFixture.otherCookie, cardFixture.photoId);
+  await verifyPersonHandoff(initialCookie, personFixture.olderCardId);
+  await verifyPersonNonApplicable(initialCookie, personFixture.olderCardId);
 
   const storedAccount = await pool.query(
     "SELECT password_hash FROM accounts WHERE email = $1",
@@ -978,7 +1139,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, per-card collaborator permissions, sanitized and encrypted private photos, photo selection and revocation, encrypted publication, recipient verification, filtered views, protected field timing, per-version receipts, replacement/revocation, and clock-based expiry verified.\n"
+    "Registration, per-card collaboration, adult and older-adult profiles, recipient-specific health selection, functioning scale descriptors, sanitized private photos, encrypted publication, recipient verification, revocation, receipts, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");

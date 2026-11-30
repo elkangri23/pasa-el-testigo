@@ -12,8 +12,8 @@ import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
 import { PhotoStorageService } from "../photos/photo-storage.service";
 import {
-  availablePetFields,
-  petFields,
+  availableFields,
+  cardFields,
   projectSnapshot,
   validateSelectedFields
 } from "./handoff-projection";
@@ -285,7 +285,7 @@ export class HandoffsService {
       return {
         id: card.id,
         subtype: card.subtype,
-        fields: availablePetFields(payload)
+        fields: availableFields(payload, card.subtype)
       };
     })).then((cards) => cards.map((card) => ({ ...card, selectedByRecipient: draft.selections.map((selection) => ({
       recipientId: selection.recipientId,
@@ -317,12 +317,14 @@ export class HandoffsService {
         [id]
       );
       const recipientIds = recipientRows.rows.map((row) => row.id);
-      const linkedCards = await client.query<{ card_id: string }>(
-        "SELECT card_id FROM handoff_cards WHERE handoff_id = $1 ORDER BY card_id",
+      const linkedCards = await client.query<{ card_id: string; subtype: string }>(
+        `SELECT c.id AS card_id, c.subtype FROM handoff_cards hc JOIN cards c ON c.id = hc.card_id
+         WHERE hc.handoff_id = $1 ORDER BY c.id`,
         [id]
       );
       const cardIds = new Set(linkedCards.rows.map((row) => row.card_id));
-      const selections = this.normalizeSelections(input.selections, recipientIds, cardIds);
+      const subtypesByCardId = new Map(linkedCards.rows.map((row) => [row.card_id, row.subtype]));
+      const selections = this.normalizeSelections(input.selections, recipientIds, cardIds, subtypesByCardId);
       const existingSelections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[] }>(
         `SELECT recipient_id, card_id, selected_fields FROM handoff_recipient_selections
          WHERE recipient_id = ANY($1::uuid[]) ORDER BY recipient_id, card_id`,
@@ -929,7 +931,7 @@ export class HandoffsService {
         } catch {
           throw new InternalServerErrorException("No se ha podido leer el resumen de la invitación.");
         }
-        const labels = new Map(petFields.map((field) => [field.path, field.label]));
+        const labels = new Map(cardFields.map((field) => [field.path, field.label]));
         return {
           id: row.invitation_id,
           recipientId: row.recipient_id,
@@ -952,7 +954,7 @@ export class HandoffsService {
     };
   }
 
-  private normalizeSelections(value: unknown, recipientIds: string[], cardIds: Set<string>): HandoffSelection[] {
+  private normalizeSelections(value: unknown, recipientIds: string[], cardIds: Set<string>, subtypesByCardId: Map<string, string>): HandoffSelection[] {
     const source = value as Array<Record<string, unknown>>;
     const seenRecipients = new Set<string>();
     const selections = source.map((entry) => {
@@ -970,7 +972,7 @@ export class HandoffsService {
           throw new BadRequestException("La selección incluye una ficha no disponible.");
         }
         seenCards.add(selectedCard.cardId);
-        const fields = validateSelectedFields(selectedCard.fields);
+        const fields = validateSelectedFields(selectedCard.fields, subtypesByCardId.get(selectedCard.cardId));
         if (!fields.length) throw new BadRequestException("Cada ficha seleccionada necesita al menos un campo.");
         return { cardId: selectedCard.cardId, fields };
       });

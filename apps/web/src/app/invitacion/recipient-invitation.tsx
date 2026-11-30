@@ -26,6 +26,16 @@ type InvitationView = {
 
 const fieldLabels: Record<string, string> = {
   name: "Nombre",
+  preferredName: "Nombre preferido",
+  "profile.routines": "Día a día · rutinas y actividades",
+  "profile.supports": "Apoyos · ayuda y ayudas técnicas",
+  "profile.communication": "Comunicación · preferencias e indicaciones",
+  "profile.health": "Salud · información seleccionada",
+  "profile.contact": "Contacto de referencia",
+  "profile.emergency": "Qué hacer ante una urgencia",
+  "profile.functioning.mobility": "Movilidad · nivel, significado y nota",
+  "profile.functioning.vision": "Visión · nivel, significado y nota",
+  "profile.functioning.hearing": "Audición · nivel, significado y nota",
   "feeding.food": "Alimentación · comida",
   "feeding.quantity": "Alimentación · cantidad",
   "feeding.unit": "Alimentación · unidad",
@@ -50,6 +60,36 @@ const fieldLabels: Record<string, string> = {
   "access.keyLocation": "Acceso · dónde están las llaves"
 };
 
+const structuredLabels: Record<string, string> = {
+  activity: "Actividad", time: "Momento", description: "Indicaciones", need: "Ayuda necesaria",
+  preferredHelp: "Cómo ayudar", technicalAid: "Ayuda técnica", location: "Dónde encontrarla",
+  preferredMethod: "Forma preferida", instructions: "Indicaciones", allergies: "Alergias",
+  medications: "Pautas", name: "Nombre", dose: "Cantidad indicada", when: "Cuándo",
+  consult: "A quién consultar", relationship: "Relación", phone: "Teléfono", email: "Correo",
+  notes: "Notas", situation: "Situación", action: "Qué hacer", level: "Nivel", meaning: "Significado",
+  note: "Nota"
+};
+
+function formatStructuredValue(value: unknown): string[] {
+  if (value === undefined || value === null || value === "") return [];
+  if (typeof value === "string" || typeof value === "number") return [String(value)];
+  if (Array.isArray(value)) return value.flatMap(formatStructuredValue);
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+    const level = (value as Record<string, unknown>).level;
+    const meaning = (value as Record<string, unknown>).meaning;
+    const duplicateMeaning = level === "unknown" && meaning === "No lo sé / no evaluado" || level === "not_applicable" && meaning === "No aplica";
+    return entries.flatMap(([key, item]) => {
+      if (key === "meaning" && duplicateMeaning) return [];
+      if (key === "level" && item === "unknown") item = "No lo sé / no evaluado";
+      if (key === "level" && item === "not_applicable") item = "No aplica";
+      const values = formatStructuredValue(item);
+      return values.length ? [`${structuredLabels[key] ?? key}: ${values.join(", ")}`] : [];
+    });
+  }
+  return [];
+}
+
 function valuesAtPath(payload: Record<string, unknown>, path: string): string[] {
   const parts = path.split(".");
   if (parts[0] === "feeding" || parts[0] === "walks") {
@@ -64,7 +104,7 @@ function valuesAtPath(payload: Record<string, unknown>, path: string): string[] 
     if (!value || typeof value !== "object" || Array.isArray(value)) return [];
     value = (value as Record<string, unknown>)[part];
   }
-  return value === undefined || value === null || value === "" ? [] : [String(value)];
+  return formatStructuredValue(value);
 }
 
 function displayTime(instant: string, timeZone: string): string {
