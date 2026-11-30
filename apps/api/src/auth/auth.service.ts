@@ -10,9 +10,9 @@ import { ZxcvbnFactory } from "@zxcvbn-ts/core";
 import * as zxcvbnCommonPackage from "@zxcvbn-ts/language-common";
 import * as zxcvbnEnPackage from "@zxcvbn-ts/language-en";
 import * as zxcvbnEsPackage from "@zxcvbn-ts/language-es-es";
-import nodemailer from "nodemailer";
 import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
+import { createSmtpTransport } from "../mail/smtp-transport";
 
 export interface RegistrationRequest {
   email: unknown;
@@ -85,14 +85,7 @@ function opaqueTokenHash(token: string): string {
 @Injectable()
 export class AuthService {
   private readonly encryption = FieldEncryption.fromEnvironment();
-  private readonly transport = nodemailer.createTransport({
-    host: process.env.SMTP_HOST ?? "127.0.0.1",
-    port: Number(process.env.SMTP_PORT ?? 1025),
-    secure: false,
-    connectionTimeout: 2500,
-    greetingTimeout: 2500,
-    socketTimeout: 5000
-  });
+  private readonly transport = createSmtpTransport();
   private readonly sessionDurationMs = 30 * 24 * 60 * 60 * 1000;
   private readonly dummyPasswordHash = argon2id({
     password: "dummy-password-for-timing-equalization",

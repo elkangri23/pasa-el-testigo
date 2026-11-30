@@ -31,7 +31,10 @@ services:
       WEB_ORIGIN: http://127.0.0.1:3000
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_FROM: Pasa el Testigo <no-responder@example.invalid>
+      PUBLIC_APP_URL: http://127.0.0.1:3000
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APP_ACTIVE_ENCRYPTION_KEY_ID: ${APP_ACTIVE_ENCRYPTION_KEY_ID:?Genera la clave local con pnpm keys:generate}
       APP_ENCRYPTION_KEYS_JSON: ${APP_ENCRYPTION_KEYS_JSON:?Genera la clave local con pnpm keys:generate}

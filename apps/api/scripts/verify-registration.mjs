@@ -14,6 +14,7 @@ const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1
 const mailpitBase = process.env.MAILPIT_API_URL ?? "http://127.0.0.1:8025/api/v1";
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 2000 });
 const addresses = Array.from({ length: 5 }, () => "t04-" + randomUUID() + "@example.invalid");
+const syntheticEmails = [...addresses];
 const messages = new Set();
 const syntheticCandidate = "Relevo-" + randomBytes(48).toString("base64url") + "!1";
 
@@ -30,6 +31,13 @@ async function requestCode(email) {
 }
 
 async function getLatestCode(email) {
+  const message = await getLatestMessage(email);
+  const code = /\b(\d{8})\b/.exec(message.Text ?? "")?.[1];
+  if (!code) throw new Error("The local mailbox message did not contain a verification code.");
+  return code;
+}
+
+async function getLatestMessage(email) {
   const deadline = Date.now() + 10000;
   while (Date.now() < deadline) {
     const response = await fetch(mailpitBase + "/messages?start=0&limit=50");
@@ -42,13 +50,17 @@ async function getLatestCode(email) {
       messages.add(matching.ID);
       const messageResponse = await fetch(mailpitBase + "/message/" + encodeURIComponent(matching.ID));
       assert.equal(messageResponse.status, 200);
-      const message = await messageResponse.json();
-      const code = /\b(\d{8})\b/.exec(message.Text ?? "")?.[1];
-      if (code) return code;
+      return await messageResponse.json();
     }
     await new Promise((resolveWait) => setTimeout(resolveWait, 100));
   }
   throw new Error("No verification message reached the local mailbox.");
+}
+
+async function mailboxMessageCount() {
+  const response = await fetch(mailpitBase + "/messages?start=0&limit=50");
+  assert.equal(response.status, 200);
+  return (await response.json()).messages_count;
 }
 
 async function verify(email, challengeId, code, password = syntheticCandidate) {
@@ -155,6 +167,8 @@ async function verifyCards(cookie) {
 }
 
 async function verifyHandoffs(cookie, cardId, otherCookie) {
+  const inviteEmails = ["ana-" + randomUUID() + "@example.invalid", "luis-" + randomUUID() + "@example.invalid"];
+  syntheticEmails.push(...inviteEmails);
   const handoffInput = {
     cardIds: [cardId],
     startLocal: "2027-01-15T16:00",
@@ -162,8 +176,8 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
     timeZone: "Europe/Madrid",
     note: "Nota privada sintética de este relevo",
     recipients: [
-      { name: "Ana Ejemplo", email: "ana-t06@example.invalid" },
-      { name: "Luis Ejemplo", email: "luis-t06@example.invalid" }
+      { name: "Ana Ejemplo", email: inviteEmails[0] },
+      { name: "Luis Ejemplo", email: inviteEmails[1] }
     ]
   };
   const invalidInterval = await fetch(apiBase + "/handoffs", {
@@ -227,7 +241,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   );
   assert.equal(privateRows.rowCount, 2);
   assert.equal(privateRows.rows.some((row) => row.note_ciphertext.includes("Nota privada")), false);
-  assert.equal(privateRows.rows.some((row) => row.name_ciphertext.includes("Ana Ejemplo") || row.email_ciphertext.includes("ana-t06@example.invalid")), false);
+  assert.equal(privateRows.rows.some((row) => row.name_ciphertext.includes("Ana Ejemplo") || row.email_ciphertext.includes(inviteEmails[0])), false);
   const unchangedCard = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), { headers: { Cookie: cookie } });
   assert.equal(unchangedCard.status, 200);
   assert.equal((await unchangedCard.json()).payload.name, "Lilo");
@@ -306,18 +320,117 @@ async function verifyHandoffs(cookie, cardId, otherCookie) {
   assert.equal((await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/fields", { headers: { Cookie: otherCookie } })).status, 404);
   assert.equal((await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/previews/" + encodeURIComponent(draft.recipients[0].id), { headers: { Cookie: otherCookie } })).status, 404);
 
-  for (const method of ["PATCH", "PUT"]) {
+  const unchangedSelections = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/selections", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: selectedDraft.revision, selections })
+  });
+  assert.equal(unchangedSelections.status, 200);
+  assert.equal((await unchangedSelections.json()).revision, selectedDraft.revision);
+  for (const recipient of draft.recipients) {
+    const previewResponse = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ revision: selectedDraft.revision, recipientId: recipient.id })
+    });
+    assert.equal(previewResponse.status, 201);
+  }
+
+  const idempotencyKey = randomUUID();
+  const publishPath = "/handoffs/" + encodeURIComponent(draft.id) + "/publish";
+  const publishHeaders = { "Content-Type": "application/json", Cookie: cookie, "Idempotency-Key": idempotencyKey };
+  const published = await fetch(apiBase + publishPath, {
+    method: "POST",
+    headers: publishHeaders,
+    body: JSON.stringify({ revision: selectedDraft.revision })
+  });
+  assert.equal(published.status, 201);
+  const publication = await published.json();
+  assert.equal(publication.invitations.length, 2);
+  assert.deepEqual(publication.invitations.map((invite) => invite.delivery.status), ["sent", "sent"]);
+  const recoveredPublication = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/publication", { headers: { Cookie: cookie } });
+  assert.equal(recoveredPublication.status, 200);
+  assert.deepEqual((await recoveredPublication.json()).invitations.map(({ id, url }) => ({ id, url })), publication.invitations.map(({ id, url }) => ({ id, url })));
+  assert.equal((await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/publication", { headers: { Cookie: otherCookie } })).status, 404);
+  const invitationRows = await pool.query(
+    `SELECT i.id, i.recipient_id, i.token_hash, i.token_ciphertext,
+            v.snapshot_ciphertext, o.status AS delivery_status
+     FROM invitations i JOIN invitation_versions v ON v.invitation_id = i.id AND v.version = i.version
+     JOIN invitation_outbox o ON o.invitation_id = i.id AND o.version = i.version
+     WHERE i.handoff_id = $1 ORDER BY i.created_at, i.id`,
+    [draft.id]
+  );
+  assert.equal(invitationRows.rowCount, 2);
+  assert.ok(invitationRows.rows.every((row) => row.delivery_status === "sent"));
+  assert.ok(invitationRows.rows.every((row) => !row.snapshot_ciphertext.includes("Lilo") && !row.snapshot_ciphertext.includes("CODIGO-SINTETICO-123")));
+
+  for (const [index, invite] of publication.invitations.entries()) {
+    const recipient = draft.recipients[index];
+    const email = inviteEmails[index];
+    assert.equal(invite.recipientId, recipient.id);
+    assert.equal(invite.recipientEmail, email);
+    assert.match(invite.url, /\/invitacion\/[A-Za-z0-9_-]{40,}$/);
+    const token = invite.url.split("/").at(-1);
+    const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
+    const stored = invitationRows.rows.find((row) => row.token_hash.trim() === tokenHash);
+    assert.ok(stored);
+    assert.equal(stored.recipient_id, recipient.id);
+    assert.equal(stored.token_ciphertext.includes(token), false);
+    const message = await getLatestMessage(email);
+    assert.ok(message.To.some((item) => item.Address.toLowerCase() === email));
+    assert.ok(message.Text.includes(invite.url));
+    assert.equal(message.Text.includes("Lilo"), false);
+    assert.equal(message.Text.includes("Nota privada"), false);
+    assert.equal(message.Text.includes("CODIGO-SINTETICO-123"), false);
+  }
+
+  const messagesAfterPublish = await mailboxMessageCount();
+  const repeatedPublish = await fetch(apiBase + publishPath, {
+    method: "POST",
+    headers: publishHeaders,
+    body: JSON.stringify({ revision: selectedDraft.revision })
+  });
+  assert.equal(repeatedPublish.status, 201);
+  const repeatedPublication = await repeatedPublish.json();
+  assert.deepEqual(repeatedPublication.invitations.map(({ id, url }) => ({ id, url })), publication.invitations.map(({ id, url }) => ({ id, url })));
+  assert.equal((await mailboxMessageCount()), messagesAfterPublish);
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM invitation_versions WHERE invitation_id IN (SELECT id FROM invitations WHERE handoff_id = $1)", [draft.id])).rows[0].count, 2);
+  assert.equal((await fetch(apiBase + publishPath, {
+    method: "POST", headers: { ...publishHeaders, "Idempotency-Key": randomUUID() },
+    body: JSON.stringify({ revision: selectedDraft.revision })
+  })).status, 409);
+  assert.equal((await fetch(apiBase + publishPath, {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: otherCookie, "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ revision: selectedDraft.revision })
+  })).status, 404);
+
+  await pool.query(
+    "UPDATE invitation_outbox SET status = 'failed', attempts = 1, available_at = now() + interval '1 hour' WHERE invitation_id = $1",
+    [publication.invitations[0].id]
+  );
+  const retryAfterFailure = await fetch(apiBase + publishPath, {
+    method: "POST", headers: publishHeaders, body: JSON.stringify({ revision: selectedDraft.revision })
+  });
+  assert.equal(retryAfterFailure.status, 201);
+  const retriedPublication = await retryAfterFailure.json();
+  assert.equal(retriedPublication.invitations[0].id, publication.invitations[0].id);
+  assert.equal(retriedPublication.invitations[0].url, publication.invitations[0].url);
+  assert.equal(retriedPublication.invitations[0].delivery.status, "sent");
+  assert.ok((await getLatestMessage(inviteEmails[0])).Text.includes(publication.invitations[0].url));
+
+  for (const method of ["PATCH", "PUT", "POST"]) {
     const preflight = await fetch(apiBase + "/handoffs", {
       method: "OPTIONS",
       headers: {
         Origin: process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000",
         "Access-Control-Request-Method": method,
-        "Access-Control-Request-Headers": "content-type"
+        "Access-Control-Request-Headers": method === "POST" ? "content-type,idempotency-key" : "content-type"
       }
     });
     assert.equal(preflight.status, 204);
     assert.equal(preflight.headers.get("access-control-allow-credentials"), "true");
     assert.match(preflight.headers.get("access-control-allow-methods") ?? "", new RegExp(`\\b${method}\\b`));
+    if (method === "POST") assert.match(preflight.headers.get("access-control-allow-headers") ?? "", /idempotency-key/i);
   }
 }
 
@@ -368,11 +481,9 @@ try {
   assert.ok(storedSession.rows.some((row) => row.token_hash.trim() === expectedTokenHash));
   assert.ok(storedSession.rows.every((row) => row.token_hash.trim() !== sessionToken));
 
-  const duplicateMessagesBefore = (await (await fetch(mailpitBase + "/messages?start=0&limit=50")).json())
-    .messages_count;
+  const duplicateMessagesBefore = await mailboxMessageCount();
   assert.equal(await requestCode(email).then((id) => typeof id), "string");
-  const duplicateMessagesAfter = (await (await fetch(mailpitBase + "/messages?start=0&limit=50")).json())
-    .messages_count;
+  const duplicateMessagesAfter = await mailboxMessageCount();
   assert.equal(duplicateMessagesAfter, duplicateMessagesBefore);
 
   const loginRejected = await fetch(apiBase + "/sessions", {
@@ -422,10 +533,11 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, card, draft and preview verified: per-recipient field isolation, immutable encrypted snapshots, access-code time gate, calendar validation and stale revisions.\n"
+    "Registration, cards, drafts, previews and publication verified: individual opaque links, encrypted versions, generic email, idempotent retries, time-gated fields, calendar validation and recipient isolation.\n"
   );
-} catch {
+} catch (error) {
   process.stderr.write("Registration verification failed. Check the API, database and local mailbox.\n");
+  if (process.env.VERIFY_DEBUG === "1") process.stderr.write(String(error?.stack ?? error) + "\n");
   process.exitCode = 1;
 } finally {
   await pool
@@ -437,7 +549,12 @@ try {
   await fetch(mailpitBase + "/messages", {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ IDs: Array.from(messages) })
+    body: JSON.stringify({ IDs: Array.from(new Set([
+      ...messages,
+      ...((await fetch(mailpitBase + "/messages?start=0&limit=50").then((response) => response.json()).then((mailbox) => mailbox.messages ?? []))
+        .filter((message) => message.To?.some((recipient) => syntheticEmails.includes(recipient.Address?.toLowerCase())))
+        .map((message) => message.ID))
+    ])) })
   }).catch(() => {});
   await pool.end();
 }
