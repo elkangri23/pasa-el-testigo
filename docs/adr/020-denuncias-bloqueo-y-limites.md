@@ -8,7 +8,7 @@
 
 La misma persona puede bloquear al remitente. El bloqueo guarda el ID de la cuenta remitente y un HMAC del correo verificado con su ID de clave, vence a los 90 días y retira inmediatamente la invitación actual. Las comprobaciones usan todas las claves aún disponibles para que una rotación no invalide bloqueos activos; el operador conserva claves anteriores hasta que venzan. No revela al remitente qué dirección activó el bloqueo. Publicar un relevo o sustituir un destinatario para el par bloqueado produce un conflicto genérico y no crea ni envía una invitación.
 
-Las denuncias y bloqueos se limitan por HMAC del correo verificado y día UTC, con contadores atómicos en PostgreSQL compartidos por réplicas. Las operaciones de desafío de invitación mantienen sus límites existentes, ahora configurables. Ninguna ruta confía en `X-Forwarded-For`; el límite por IP queda pendiente de una configuración de proxy confiable antes de producción.
+Las denuncias y bloqueos se limitan por HMAC del correo verificado y día UTC, con contadores atómicos en PostgreSQL compartidos por réplicas. Las operaciones de desafío de invitación mantienen sus límites por correo, ahora configurables. No se confía en `X-Forwarded-For` desde la aplicación. La plantilla de proxy de borde de T30 limita las rutas de autenticación por IP TCP observada en ese borde; la configuración efectiva del VPS y cualquier CDN/LB deben verificarse antes de producción según [ADR-021](021-limites-en-proxy-de-borde.md).
 
 | Operación | Variable | Valor inicial | Rango permitido |
 |---|---|---:|---:|
@@ -21,8 +21,8 @@ Las denuncias y bloqueos se limitan por HMAC del correo verificado y día UTC, c
 
 **Alternativas.** Un bloqueo permanente puede atrapar una dirección equivocada; se elige un vencimiento explícito de 90 días sin requerir una cuenta a la persona receptora. Una bandeja de gestión dentro de la aplicación exigiría identidades y roles administrativos que el MVP no tiene; se conserva un canal de revisión fuera de la API con acceso a base restringido.
 
-**Consecuencias.** Quien supera un límite recibe `429` con un tiempo de espera, sin confirmar si existe una cuenta. El límite por email protege las acciones de invitación sin fingir que el proxy actual identifica IPs de manera fiable. Los reportes contienen información potencialmente sensible y no deben copiarse a logs, capturas ni tickets públicos.
+**Consecuencias.** Quien supera un límite recibe `429` con una espera genérica, sin confirmar si existe una cuenta. El límite por email protege las acciones de invitación. El límite por IP solo resulta fiable si cada solicitud atraviesa el proxy definido; no persiste IPs en PostgreSQL. Los reportes contienen información potencialmente sensible y no deben copiarse a logs, capturas ni tickets públicos.
 
-**Evidencia.** `pnpm auth:verify` cubre denuncia, bloqueo, revocación de la sesión receptora, conflicto al reintentar el contacto, cifrado de explicación, límites agotados y expiración de registros. El acta T28 registra comandos, auditoría de secretos y SHA de integración.
+**Evidencia.** `pnpm auth:verify` cubre denuncia, bloqueo, revocación de la sesión receptora, conflicto al reintentar el contacto, cifrado de explicación, límites por correo agotados y expiración de registros. El ensayo de IP con proxy queda en [acta T30](../evidencia/t30/acta.md); revisar también que no se guarde IP en registros de producción.
 
 [Registro de decisiones de arquitectura](README.md)
