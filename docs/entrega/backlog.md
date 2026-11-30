@@ -32,7 +32,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T26 · Exportar cuenta, ficha y relevo](tareas-h3.md#t26) | H3 | T14, T20 | Hecha | [PR #47](https://github.com/elkangri23/pasa-el-testigo/pull/47), merge `c1f5cc9`; GitGuardian correcto; [acta T26](../evidencia/t26/acta.md). |
 | [T27 · Cerrar cuenta y aplicar retención](tareas-h3.md#t27) | H3 | T11, T21, T25, T26 | Hecha | [PR #49](https://github.com/elkangri23/pasa-el-testigo/pull/49), merge `2b80db9`; GitGuardian correcto. [Acta T27](../evidencia/t27/acta.md). |
 | [T28 · Denunciar, bloquear y limitar abuso](tareas-h3.md#t28) | H3 | T09, T11 | Hecha | [PR #51](https://github.com/elkangri23/pasa-el-testigo/pull/51), merge `e5f737f`; GitGuardian correcto. [Acta T28](../evidencia/t28/acta.md). |
-| [T29 · Redactar landing, ayuda y controles de cookies](tareas-h3.md#t29) | H3 | T12, T22 | En revisión | Rama `feat/t29-landing-ayuda-cookies`; build y recorrido público comprobados. |
+| [T29 · Redactar landing, ayuda y controles de cookies](tareas-h3.md#t29) | H3 | T12, T22 | Hecha | [PR #53](https://github.com/elkangri23/pasa-el-testigo/pull/53), merge `d3d923a`; GitGuardian correcto. [Acta T29](../evidencia/t29/acta.md). |
 | [T30 · Preparar operación y despliegue](tareas-h4.md#t30) | H4 | T03, T14, T27, T28 | Pendiente | — |
 | [T31 · Auditar producto, privacidad, seguridad y accesibilidad](tareas-h4.md#t31) | H4 | T12, T15, T16, T17, T18, T19, T20, T21, T22, T25, T26, T27, T28, T29, T30 | Pendiente | — |
 | [T32 · Medir rendimiento y capacidad](tareas-h4.md#t32) | H4 | T30 | Pendiente | — |
