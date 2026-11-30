@@ -847,6 +847,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
         <p className="eyebrow">Relevo puntual · Paso {step} de 3</p>
         <h1>{step === 1 ? "¿Qué hay que cuidar y cuándo?" : step === 2 ? "¿Quién recibirá el relevo?" : "¿Qué verá cada persona?"}</h1>
         <p className="description">{step === 1 ? "Elige fichas, horario del lugar y una nota para esta ocasión." : step === 2 ? "Cada persona tendrá selección e invitación independientes." : "Elige los campos para cada destinatario y comprueba sus dos vistas."}</p>
+        {id ? <a className="secondary-action" href={`${apiBase}/exports/handoffs/${encodeURIComponent(id)}.pdf`} rel="noreferrer" target="_blank">Descargar relevo (PDF)</a> : null}
       </header>
       {error ? <p className="form-error workspace-error" role="alert">{error}</p> : null}
       {message ? <p className="success-message" role="status">{message}</p> : null}

@@ -1045,7 +1045,7 @@ async function verifyPersonNonApplicable(cookie, olderCardId) {
   assert.equal(missing.payload.profile.functioning.hearing.meaning, "");
 }
 
-async function verifyCardArchiveAndDeletion(cookie) {
+async function verifyCardArchiveAndDeletion(cookie, otherCookie) {
   async function createDog(name) {
     const response = await fetch(apiBase + "/cards", {
       method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
@@ -1102,6 +1102,11 @@ async function verifyCardArchiveAndDeletion(cookie) {
   });
   assert.equal(publish.status, 201, await publish.clone().text());
   const publishedInvitations = (await publish.json()).invitations;
+  const handoffPdf = await fetch(apiBase + `/exports/handoffs/${encodeURIComponent(draft.id)}.pdf`, { headers: { Cookie: cookie } });
+  assert.equal(handoffPdf.status, 200, await handoffPdf.clone().text());
+  assert.equal(handoffPdf.headers.get("content-type"), "application/pdf");
+  assert.match(Buffer.from(await handoffPdf.arrayBuffer()).toString("ascii", 0, 4), /^%PDF/);
+  assert.equal((await fetch(apiBase + `/exports/handoffs/${encodeURIComponent(draft.id)}.pdf`, { headers: { Cookie: otherCookie } })).status, 404);
   const invitation = publishedInvitations[0];
   const optOutInvitation = publishedInvitations[1];
   const upcomingSummary = await fetch(apiBase + "/handoffs/summary", { headers: { Cookie: cookie } }).then((response) => response.json());
@@ -1203,6 +1208,11 @@ async function verifyCardArchiveAndDeletion(cookie) {
   assert.equal((await invitationRequest("/invitation/view", "GET", recipientCookie)).status, 401);
   const deletedInvitationRows = await pool.query("SELECT count(*)::int AS count FROM invitation_versions WHERE invitation_id = $1", [invitation.id]);
   assert.equal(deletedInvitationRows.rows[0].count, 0);
+  const accountExport = await fetch(apiBase + "/exports/account.json", { headers: { Cookie: cookie } });
+  assert.equal(accountExport.status, 200);
+  const exportedAccount = await accountExport.json();
+  assert.equal(exportedAccount.cards.some((card) => card.id === erased.id || card.id === retained.id), false);
+  assert.equal(exportedAccount.handoffs.some((handoff) => handoff.cardIds.includes(erased.id) || handoff.cardIds.includes(retained.id)), false);
 }
 
 async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
@@ -1970,6 +1980,21 @@ try {
   assert.equal((await current.json()).email, email);
   const finalSessionCookie = await verifyAccountAuthenticators(initialCookie, email);
   const cardFixture = await verifyCards(initialCookie);
+  const cardPdf = await fetch(apiBase + `/exports/cards/${encodeURIComponent(cardFixture.cardId)}.pdf`, { headers: { Cookie: initialCookie } });
+  assert.equal(cardPdf.status, 200, await cardPdf.clone().text());
+  assert.equal(cardPdf.headers.get("content-type"), "application/pdf");
+  assert.match(Buffer.from(await cardPdf.arrayBuffer()).toString("ascii", 0, 4), /^%PDF/);
+  assert.equal((await fetch(apiBase + `/exports/cards/${encodeURIComponent(cardFixture.cardId)}.pdf`, { headers: { Cookie: cardFixture.otherCookie } })).status, 404);
+  const jsonExport = await fetch(apiBase + "/exports/account.json", { headers: { Cookie: initialCookie } });
+  assert.equal(jsonExport.status, 200);
+  assert.match(jsonExport.headers.get("content-disposition") ?? "", /attachment/);
+  assert.match(jsonExport.headers.get("cache-control") ?? "", /no-store/);
+  const exportData = await jsonExport.json();
+  const exportedLilo = exportData.cards.find((card) => card.id === cardFixture.cardId);
+  assert.equal(exportedLilo.payload.name, "Lilo");
+  assert.match(exportedLilo.photo.dataUri, /^data:image\/(jpeg|png|webp);base64,/);
+  const otherAccountExport = await fetch(apiBase + "/exports/account.json", { headers: { Cookie: cardFixture.otherCookie } }).then((response) => response.json());
+  assert.equal(otherAccountExport.cards.some((card) => card.id === cardFixture.cardId), false);
   const personFixture = await verifyPersonCards(initialCookie);
   await verifyChildExchanges(initialCookie, personFixture.childCardId);
   await verifySpaceCards(initialCookie, personFixture.childCardId);
@@ -1977,7 +2002,7 @@ try {
   await verifyHandoffs(initialCookie, cardFixture.cardId, cardFixture.otherCookie, cardFixture.photoId);
   await verifyPersonHandoff(initialCookie, personFixture.olderCardId);
   await verifyPersonNonApplicable(initialCookie, personFixture.olderCardId);
-  await verifyCardArchiveAndDeletion(initialCookie);
+  await verifyCardArchiveAndDeletion(initialCookie, cardFixture.otherCookie);
 
   const storedAccount = await pool.query(
     "SELECT password_hash FROM accounts WHERE email = $1",
@@ -2129,7 +2154,7 @@ try {
   assert.equal(newAddressLogin.status, 202);
 
   process.stdout.write(
-    "Registration, password recovery, email changes, session revocation, password change, MFA preservation, TOTP activation, password MFA, concurrent recovery-code consumption, TOTP replay rejection, challenge and factor lockout, TOTP reauthentication, security notifications, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
+    "Registration, authorized JSON/PDF exports, deleted-data exclusion, password recovery, email changes, session revocation, password change, MFA preservation, TOTP activation, password MFA, concurrent recovery-code consumption, TOTP replay rejection, challenge and factor lockout, TOTP reauthentication, security notifications, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");

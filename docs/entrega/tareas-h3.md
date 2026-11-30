@@ -42,9 +42,9 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrega.** Exportar JSON con fotos y PDF legible de ficha o relevo, limitados a datos propios autorizados.
 
-**Aceptación.** Una cuenta distinta no puede obtener el resultado. Una ficha ya eliminada queda fuera también al descargar una exportación preparada.
+  **Aceptación.** Una cuenta distinta no puede obtener el resultado. Una ficha ya eliminada queda fuera de las descargas que se generen después del borrado; el sistema no conserva exportaciones preparadas.
 
-**Evidencia.** Inventario de contenido ficticio y PDF de ejemplo.
+  **Evidencia.** Prueba automatizada con contenido sintético que comprueba autorización, estructura JSON, cabecera PDF y exclusión posterior al borrado. No conservar un PDF de ejemplo en el repositorio ni en el servidor.
 
 <a id="t27"></a>
 ## T27 · Cerrar cuenta y aplicar retención

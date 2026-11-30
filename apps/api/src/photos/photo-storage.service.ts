@@ -156,6 +156,20 @@ export class PhotoStorageService {
     return { metadata, bytes: await this.readStored(metadata) };
   }
 
+  async readOwnedForExport(token: string | null, cardId: string): Promise<{ metadata: PhotoMetadata; bytes: Buffer } | null> {
+    const account = await this.auth.getSession(token);
+    const result = await this.database.pool.query<PhotoMetadata>(
+      `SELECT p.id, p.mime_type AS "mimeType", p.size_bytes AS "sizeBytes", p.width, p.height
+       FROM cards c LEFT JOIN card_photos cp ON cp.card_id = c.id
+       LEFT JOIN photos p ON p.id = cp.photo_id AND p.card_id = c.id
+       WHERE c.id = $1 AND c.owner_id = $2`,
+      [cardId, account.id]
+    );
+    if (!result.rowCount) throw new NotFoundException("No se ha encontrado esta ficha.");
+    const metadata = result.rows[0];
+    return metadata.id ? { metadata, bytes: await this.readStored(metadata) } : null;
+  }
+
   async readForInvitation(photoId: string): Promise<{ metadata: PhotoMetadata; bytes: Buffer }> {
     const result = await this.database.pool.query<PhotoMetadata>(
       `SELECT id, mime_type AS "mimeType", size_bytes AS "sizeBytes", width, height
