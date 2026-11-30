@@ -10,6 +10,7 @@ type AuthMethods = {
   passkeys: Array<{ id: string; name: string; createdAt: string; lastUsedAt: string | null }>;
 };
 type TotpStatus = { enabled: boolean; recoveryCodesRemaining: number; reauthenticationRequired: boolean };
+type AccountSession = { id: string; createdAt: string; expiresAt: string; current: boolean };
 
 async function errorMessage(response: Response, fallback: string): Promise<string> {
   const body = await response.json().catch(() => ({})) as { message?: string | string[] };
@@ -23,6 +24,10 @@ export default function AccountPage() {
   const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUrl: string; expiresInSeconds: number } | null>(null);
   const [totpCode, setTotpCode] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
+  const [sessions, setSessions] = useState<AccountSession[]>([]);
+  const [newEmail, setNewEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [googleAvailable, setGoogleAvailable] = useState(false);
   const [password, setPassword] = useState("");
   const [passkeyName, setPasskeyName] = useState("");
@@ -42,6 +47,13 @@ export default function AccountPage() {
     setTotp(await totpResponse.json() as TotpStatus);
   }
 
+  async function loadSessions() {
+    const response = await fetch(`${apiBase}/sessions`, { credentials: "include", cache: "no-store" });
+    if (response.status === 401) { window.location.replace("/acceso"); return; }
+    if (!response.ok) throw new Error("No se han podido consultar las sesiones.");
+    setSessions((await response.json() as { sessions: AccountSession[] }).sessions);
+  }
+
   useEffect(() => {
     Promise.all([
       fetch(`${apiBase}/sessions/current`, { credentials: "include", cache: "no-store" }),
@@ -52,6 +64,7 @@ export default function AccountPage() {
       setEmail(account.email);
       setGoogleAvailable(google.available === true);
       await loadMethods();
+      await loadSessions();
       const params = new URLSearchParams(window.location.search);
       if (params.get("auth") === "updated") setNotice("El método de acceso se ha actualizado.");
       if (params.get("authError")) setError("No se ha podido completar el acceso con Google. Vuelve a intentarlo.");
@@ -173,6 +186,48 @@ export default function AccountPage() {
     finally { setBusy(""); }
   }
 
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy("password-change"); setError(""); setNotice("");
+    if (newPassword !== confirmPassword) { setError("Las contraseñas no coinciden."); setBusy(""); return; }
+    try {
+      const response = await fetch(`${apiBase}/accounts/password`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: newPassword }) });
+      if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido cambiar la contraseña. Reautentícate e inténtalo de nuevo."));
+      setNewPassword(""); setConfirmPassword(""); await loadSessions(); setNotice("Contraseña actualizada. Las demás sesiones se han cerrado.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido cambiar la contraseña."); }
+    finally { setBusy(""); }
+  }
+
+  async function requestEmailChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy("email-change"); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/accounts/email/change`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: newEmail }) });
+      if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido solicitar el cambio de correo."));
+      setNewEmail(""); setNotice("Si se puede cambiar a esa dirección, recibirás un enlace de confirmación.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido solicitar el cambio de correo."); }
+    finally { setBusy(""); }
+  }
+
+  async function revokeSession(id: string) {
+    setBusy(`session-${id}`); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/sessions/${encodeURIComponent(id)}`, { method: "DELETE", credentials: "include" });
+      if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido cerrar esa sesión."));
+      await loadSessions(); setNotice("Sesión cerrada.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido cerrar esa sesión."); }
+    finally { setBusy(""); }
+  }
+
+  async function revokeOtherSessions() {
+    if (!window.confirm("Se cerrarán todas las demás sesiones. Esta sesión seguirá activa.")) return;
+    setBusy("sessions-others"); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${apiBase}/sessions/others`, { method: "DELETE", credentials: "include" });
+      if (!response.ok) throw new Error(await errorMessage(response, "No se han podido cerrar las demás sesiones. Reautentícate e inténtalo de nuevo."));
+      await loadSessions(); setNotice("Las demás sesiones se han cerrado.");
+    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se han podido cerrar las demás sesiones."); }
+    finally { setBusy(""); }
+  }
+
   const methodCount = Number(Boolean(methods?.password)) + Number(Boolean(methods?.google)) + (methods?.passkeys.length ?? 0);
 
   return (
@@ -234,6 +289,34 @@ export default function AccountPage() {
               <button className="secondary-action" onClick={() => setRecoveryCodes([])} type="button">Ya los he guardado</button>
             </div> : null}
           </section> : null}
+          <section className="totp-panel" aria-labelledby="account-changes-title">
+            <h3 id="account-changes-title">Correo y contraseña</h3>
+            <p className="field-help">Los cambios requieren reautenticación reciente. Cambiar el correo exige confirmar el enlace enviado a la nueva dirección.</p>
+            <form className="auth-form" onSubmit={(event) => void requestEmailChange(event)}>
+              <label htmlFor="new-account-email">Nuevo correo electrónico</label>
+              <input id="new-account-email" autoComplete="email" required type="email" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} />
+              <button className="secondary-action" disabled={busy !== "" || methods.reauthenticationRequired} type="submit">Enviar confirmación</button>
+            </form>
+            <form className="auth-form" onSubmit={(event) => void changePassword(event)}>
+              <label htmlFor="new-account-password">Nueva contraseña</label>
+              <input id="new-account-password" autoComplete="new-password" minLength={15} required type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+              <label htmlFor="confirm-account-password">Repite la contraseña</label>
+              <input id="confirm-account-password" autoComplete="new-password" minLength={15} required type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+              <button className="secondary-action" disabled={busy !== "" || methods.reauthenticationRequired} type="submit">Cambiar contraseña y cerrar otras sesiones</button>
+            </form>
+          </section>
+          <section className="totp-panel" aria-labelledby="sessions-title">
+            <h3 id="sessions-title">Sesiones activas</h3>
+            <p className="field-help">Puedes cerrar sesiones que ya no uses. Se requiere reautenticación reciente.</p>
+            <ul className="auth-method-list">
+              {sessions.map((session) => <li key={session.id}>
+                <span>{session.current ? "Esta sesión" : "Otra sesión"}</span>
+                <small>Iniciada el {new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.createdAt))} · vence el {new Intl.DateTimeFormat("es-ES", { dateStyle: "medium" }).format(new Date(session.expiresAt))}</small>
+                {!session.current ? <button className="text-action danger-action" disabled={busy !== "" || methods.reauthenticationRequired} onClick={() => void revokeSession(session.id)} type="button">Cerrar</button> : null}
+              </li>)}
+            </ul>
+            {sessions.filter((session) => !session.current).length > 0 ? <button className="secondary-action" disabled={busy !== "" || methods.reauthenticationRequired} onClick={() => void revokeOtherSessions()} type="button">Cerrar todas las demás sesiones</button> : null}
+          </section>
         </section> : null}
 
         {error ? <p className="form-error" role="alert">{error}</p> : null}

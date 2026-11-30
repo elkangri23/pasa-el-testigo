@@ -252,4 +252,58 @@ export class AuthController {
     });
     clearMfaChallengeCookie(response);
   }
+
+  @Post("accounts/password-reset")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Header("Cache-Control", "no-store")
+  requestPasswordReset(@Body() body: { email?: unknown }) {
+    return this.auth.requestPasswordReset(body?.email);
+  }
+
+  @Post("accounts/password-reset/complete")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header("Cache-Control", "no-store")
+  async completePasswordReset(@Body() body: { token?: unknown; password?: unknown }, @Res({ passthrough: true }) response: Response): Promise<void> {
+    await this.auth.resetPassword(body?.token, body?.password);
+    response.clearCookie(sessionCookieName, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: cookiePath });
+  }
+
+  @Get("sessions")
+  @Header("Cache-Control", "no-store")
+  listSessions(@Headers("cookie") cookieHeader?: string) {
+    return this.auth.listSessions(readSessionCookie(cookieHeader));
+  }
+
+  @Delete("sessions/others")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async revokeOtherSessions(@Headers("cookie") cookieHeader?: string): Promise<void> {
+    await this.auth.revokeOtherSessions(readSessionCookie(cookieHeader));
+  }
+
+  @Delete("sessions/:id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async revokeOtherSession(@Param("id") id: string, @Headers("cookie") cookieHeader?: string): Promise<void> {
+    await this.auth.revokeOtherSession(readSessionCookie(cookieHeader), id);
+  }
+
+  @Post("accounts/password")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header("Cache-Control", "no-store")
+  async changePassword(@Body() body: { password?: unknown }, @Headers("cookie") cookieHeader?: string): Promise<void> {
+    await this.auth.changePassword(readSessionCookie(cookieHeader), body?.password);
+  }
+
+  @Post("accounts/email/change")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Header("Cache-Control", "no-store")
+  requestEmailChange(@Body() body: { email?: unknown }, @Headers("cookie") cookieHeader?: string) {
+    return this.auth.requestEmailChange(readSessionCookie(cookieHeader), body?.email);
+  }
+
+  @Post("accounts/email/confirm")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header("Cache-Control", "no-store")
+  confirmEmailChange(@Body() body: { token?: unknown }): Promise<void> {
+    return this.auth.confirmEmailChange(body?.token);
+  }
 }

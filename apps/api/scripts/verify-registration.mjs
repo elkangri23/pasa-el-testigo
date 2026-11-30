@@ -47,6 +47,7 @@ function encodeBase32ForTest(bytes) {
   if (bits > 0) output += alphabet[(value << (5 - bits)) & 31];
   return output;
 }
+function syntheticPassword() { return randomBytes(48).toString("base64url") + "!a1"; }
 assert.equal(codeForTotp(encodeBase32ForTest(Buffer.from("1234567890".repeat(2))), 1), "287082");
 
 function cookiePair(response, name) {
@@ -93,6 +94,13 @@ async function getLatestMessage(email, subject = "", timeoutMs = 10000) {
     await new Promise((resolveWait) => setTimeout(resolveWait, 100));
   }
   throw new Error("No verification message reached the local mailbox.");
+}
+
+async function getLinkToken(email, subject, route) {
+  const message = await getLatestMessage(email, subject);
+  const link = (message.Text ?? "").split(/\s+/).find((part) => part.includes(route + "?token="));
+  assert.ok(link, `Expected a ${route} link in the local mailbox.`);
+  return new URL(link).searchParams.get("token");
 }
 
 async function mailboxMessageCount() {
@@ -298,6 +306,7 @@ async function verifyAccountAuthenticators(cookie, email) {
   const disabledStatus = await fetch(apiBase + "/accounts/totp", { headers: { Cookie: finalSessionCookie } }).then((response) => response.json());
   assert.equal(disabledStatus.enabled, false);
   assert.equal(disabledStatus.recoveryCodesRemaining, 0);
+  return finalSessionCookie;
 
   const passwordlessEmail = "google-only-" + randomUUID() + "@example.invalid";
   syntheticEmails.push(passwordlessEmail);
@@ -1959,7 +1968,7 @@ try {
   const current = await sessionRequest("/sessions/current", "GET", initialCookie);
   assert.equal(current.status, 200);
   assert.equal((await current.json()).email, email);
-  await verifyAccountAuthenticators(initialCookie, email);
+  const finalSessionCookie = await verifyAccountAuthenticators(initialCookie, email);
   const cardFixture = await verifyCards(initialCookie);
   const personFixture = await verifyPersonCards(initialCookie);
   await verifyChildExchanges(initialCookie, personFixture.childCardId);
@@ -2037,8 +2046,90 @@ try {
     [email, invalidEmail]
   ]);
   assert.equal(accountRows.rows[0].count, 2);
+
+  // T25: el listado y el cierre de sesiones se comprueban contra tokens revocables en servidor.
+  assert.equal((await fetch(apiBase + "/accounts/reauth/password", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: finalSessionCookie }, body: JSON.stringify({ password: syntheticCandidate })
+  })).status, 204);
+  const secondSessionResponse = await fetch(apiBase + "/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: syntheticCandidate }) });
+  assert.equal(secondSessionResponse.status, 204);
+  const secondAccountCookie = cookiePair(secondSessionResponse, "pasa_sesion");
+  const sessionList = await fetch(apiBase + "/sessions", { headers: { Cookie: finalSessionCookie } }).then((response) => response.json());
+  assert.ok(sessionList.sessions.length >= 2);
+  assert.ok(sessionList.sessions.some((session) => session.current));
+  const initialToken = decodeURIComponent(initialCookie.slice("pasa_sesion=".length));
+  const initialSessionRow = await pool.query("SELECT id FROM account_sessions WHERE token_hash = $1", [createHash("sha256").update(initialToken, "utf8").digest("hex")]);
+  assert.equal(initialSessionRow.rowCount, 1);
+  assert.equal((await fetch(apiBase + `/sessions/${initialSessionRow.rows[0].id}`, { method: "DELETE", headers: { Cookie: finalSessionCookie } })).status, 204);
+  assert.equal((await sessionRequest("/sessions/current", "GET", initialCookie)).status, 401);
+  assert.equal((await fetch(apiBase + "/sessions/others", { method: "DELETE", headers: { Cookie: finalSessionCookie } })).status, 204);
+  assert.equal((await sessionRequest("/sessions/current", "GET", secondAccountCookie)).status, 401);
+
+  // El cambio de contraseña requiere reautenticación y cierra las demás sesiones.
+  const changedPassword = syntheticPassword();
+  assert.equal((await fetch(apiBase + "/accounts/password", { method: "POST", headers: { "Content-Type": "application/json", Cookie: finalSessionCookie }, body: JSON.stringify({ password: changedPassword }) })).status, 204);
+  assert.equal((await getLatestMessage(email, "Aviso de seguridad de tu cuenta")).Subject, "Aviso de seguridad de tu cuenta");
+  assert.equal((await sessionRequest("/sessions/current", "GET", finalSessionCookie)).status, 200);
+  assert.equal((await fetch(apiBase + "/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: syntheticCandidate }) })).status, 401);
+  const changedPasswordLogin = await fetch(apiBase + "/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: changedPassword }) });
+  assert.equal(changedPasswordLogin.status, 204);
+  const changedPasswordCookie = cookiePair(changedPasswordLogin, "pasa_sesion");
+
+  // La recuperación por enlace revoca todas las sesiones y conserva el segundo factor.
+  const setupAfterPassword = await fetch(apiBase + "/accounts/totp/setup", { method: "POST", headers: { Cookie: changedPasswordCookie } });
+  assert.equal(setupAfterPassword.status, 201);
+  const setupAfterPasswordBody = await setupAfterPassword.json();
+  const activationCounter = Math.floor(Date.now() / 30_000);
+  const activationCode = codeForTotp(setupAfterPasswordBody.secret, activationCounter);
+  const activation = await fetch(apiBase + "/accounts/totp/enable", { method: "POST", headers: { "Content-Type": "application/json", Cookie: changedPasswordCookie }, body: JSON.stringify({ code: activationCode }) });
+  assert.equal(activation.status, 201);
+  const newRecoveryCodes = (await activation.json()).recoveryCodes;
+
+  const unknownReset = await fetch(apiBase + "/accounts/password-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ausente-" + randomUUID() + "@example.invalid" }) });
+  const knownReset = await fetch(apiBase + "/accounts/password-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+  assert.equal(unknownReset.status, 202); assert.equal(knownReset.status, 202);
+  assert.deepEqual(await unknownReset.json(), await knownReset.json());
+  const resetToken = await getLinkToken(email, "Enlace para recuperar tu cuenta", "/restablecer");
+  assert.ok(resetToken);
+  const recoveredPassword = syntheticPassword();
+  assert.equal((await fetch(apiBase + "/accounts/password-reset/complete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: resetToken, password: recoveredPassword }) })).status, 204);
+  assert.equal((await getLatestMessage(email, "Aviso de seguridad de tu cuenta")).Subject, "Aviso de seguridad de tu cuenta");
+  assert.equal((await fetch(apiBase + "/accounts/password-reset/complete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: resetToken, password: recoveredPassword }) })).status, 400);
+  await pool.query("UPDATE account_password_resets SET last_sent_at = now() - interval '2 minutes' WHERE account_id = (SELECT id FROM accounts WHERE email = $1)", [email]);
+  assert.equal((await fetch(apiBase + "/accounts/password-reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) })).status, 202);
+  const expiredResetToken = await getLinkToken(email, "Enlace para recuperar tu cuenta", "/restablecer");
+  await pool.query("UPDATE account_password_resets SET expires_at = now() - interval '1 second' WHERE account_id = (SELECT id FROM accounts WHERE email = $1)", [email]);
+  assert.equal((await fetch(apiBase + "/accounts/password-reset/complete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: expiredResetToken, password: recoveredPassword }) })).status, 400);
+  assert.equal((await sessionRequest("/sessions/current", "GET", changedPasswordCookie)).status, 401);
+  const preservedTotp = await pool.query("SELECT enabled_at IS NOT NULL AS enabled FROM account_totp_factors WHERE account_id = (SELECT id FROM accounts WHERE email = $1)", [email]);
+  assert.equal(preservedTotp.rows[0].enabled, true);
+  const recoveryFirstFactor = await fetch(apiBase + "/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: recoveredPassword }) });
+  assert.equal(recoveryFirstFactor.status, 202);
+  const recoveryChallengeCookie = cookiePair(recoveryFirstFactor, "pasa_mfa");
+  let nextRecoveryCounter = Math.floor(Date.now() / 30_000) + 1;
+  while (Math.floor(Date.now() / 30_000) < nextRecoveryCounter) await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+  const recoveryMfaLogin = await fetch(apiBase + "/accounts/mfa/verify", { method: "POST", headers: { "Content-Type": "application/json", Cookie: recoveryChallengeCookie }, body: JSON.stringify({ code: codeForTotp(setupAfterPasswordBody.secret, nextRecoveryCounter) }) });
+  assert.equal(recoveryMfaLogin.status, 204);
+  const recoverySessionCookie = cookiePair(recoveryMfaLogin, "pasa_sesion");
+
+  // El correo solo cambia tras confirmar el enlace en la dirección destino.
+  nextRecoveryCounter += 1;
+  while (Math.floor(Date.now() / 30_000) < nextRecoveryCounter) await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+  assert.equal((await fetch(apiBase + "/accounts/reauth/totp", { method: "POST", headers: { "Content-Type": "application/json", Cookie: recoverySessionCookie }, body: JSON.stringify({ code: codeForTotp(setupAfterPasswordBody.secret, nextRecoveryCounter) }) })).status, 204);
+  const newEmail = "nuevo-" + randomUUID() + "@example.invalid";
+  syntheticEmails.push(newEmail);
+  const emailChange = await fetch(apiBase + "/accounts/email/change", { method: "POST", headers: { "Content-Type": "application/json", Cookie: recoverySessionCookie }, body: JSON.stringify({ email: newEmail }) });
+  assert.equal(emailChange.status, 202);
+  const emailChangeToken = await getLinkToken(newEmail, "Confirma el nuevo correo de tu cuenta", "/confirmar-correo");
+  assert.equal((await fetch(apiBase + "/accounts/email/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: emailChangeToken }) })).status, 204);
+  assert.equal((await getLatestMessage(email, "Aviso de seguridad de tu cuenta")).Subject, "Aviso de seguridad de tu cuenta");
+  assert.equal((await getLatestMessage(newEmail, "Aviso de seguridad de tu cuenta")).Subject, "Aviso de seguridad de tu cuenta");
+  assert.equal((await sessionRequest("/sessions/current", "GET", recoverySessionCookie)).status, 401);
+  const newAddressLogin = await fetch(apiBase + "/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: newEmail, password: recoveredPassword }) });
+  assert.equal(newAddressLogin.status, 202);
+
   process.stdout.write(
-    "Registration, password reauthentication, TOTP activation, password MFA, concurrent recovery-code consumption, TOTP replay rejection, challenge and factor lockout, TOTP reauthentication, security notifications, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
+    "Registration, password recovery, email changes, session revocation, password change, MFA preservation, TOTP activation, password MFA, concurrent recovery-code consumption, TOTP replay rejection, challenge and factor lockout, TOTP reauthentication, security notifications, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");

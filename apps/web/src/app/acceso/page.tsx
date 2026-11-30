@@ -14,6 +14,7 @@ export default function SignInPage() {
   const [googleAvailable, setGoogleAvailable] = useState(false);
   const [mfaRequired, setMfaRequired] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     fetch(`${apiBase}/accounts/google/availability`, { cache: "no-store" })
@@ -23,6 +24,7 @@ export default function SignInPage() {
     const params = new URLSearchParams(window.location.search);
     if (params.has("authError")) setError("No se ha podido completar el acceso con ese método. Vuelve a intentarlo.");
     if (params.get("mfa") === "required") setMfaRequired(true);
+    if (params.get("password") === "updated") setNotice("Contraseña actualizada. Inicia sesión y completa el segundo factor si está activo.");
     if (params.has("mfa") || params.has("authError")) window.history.replaceState({}, "", "/acceso");
   }, []);
 
@@ -101,6 +103,8 @@ export default function SignInPage() {
           {googleAvailable ? <a className="secondary-action" href={`${apiBase}/accounts/google/start?intent=login`}>Continuar con Google</a> : null}
         </div> : null}
         {error ? <p className="form-error" role="alert">{error}</p> : null}
+        {notice ? <p className="success-message" role="status">{notice}</p> : null}
+        {!mfaRequired ? <p className="auth-switch"><Link href="/recuperar">¿Has olvidado la contraseña?</Link></p> : null}
         <p className="auth-switch">¿Aún no tienes cuenta? <Link href="/crear-cuenta">Crea una cuenta</Link></p>
       </section>
     </main>
