@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { AuthService } from "../auth/auth.service";
 import { FieldEncryption } from "../crypto/field-encryption";
@@ -26,6 +26,8 @@ export type PetCardPayload = {
 
 export type PetCardInput = { subtype: unknown; payload: unknown };
 export type PetCardUpdate = { revision: unknown; payload: unknown };
+type CollaboratorPermission = "read" | "edit";
+type CollaboratorInput = { email?: unknown; permission?: unknown };
 
 const maxRows = 12;
 const units = new Set(["g", "kg", "ml", "l", "porción", "unidad", "cucharadita", "cucharada"]);
@@ -155,11 +157,13 @@ export class CardsService {
   async list(token: string | null) {
     const account = await this.requireAccount(token);
     const result = await this.database.pool.query<{
-      id: string; subtype: string; payload_ciphertext: string; revision: number; updated_at: Date;
+      id: string; subtype: string; payload_ciphertext: string; revision: number; updated_at: Date; owner_id: string; permission: string | null;
     }>(
-      `SELECT id, subtype, payload_ciphertext, revision, updated_at
-       FROM cards WHERE owner_id = $1 AND archived_at IS NULL
-       ORDER BY updated_at DESC, id`,
+      `SELECT c.id, c.subtype, c.payload_ciphertext, c.revision, c.updated_at, c.owner_id, cc.permission
+       FROM cards c
+       LEFT JOIN card_collaborators cc ON cc.card_id = c.id AND cc.account_id = $1
+       WHERE c.archived_at IS NULL AND (c.owner_id = $1 OR cc.account_id = $1)
+       ORDER BY c.updated_at DESC, c.id`,
       [account.id]
     );
     return result.rows.map((row) => ({
@@ -168,17 +172,20 @@ export class CardsService {
       subtype: row.subtype,
       name: fromCiphertext(this.encryption, row.id, row.payload_ciphertext).name,
       revision: row.revision,
-      updatedAt: row.updated_at
+      updatedAt: row.updated_at,
+      permission: row.owner_id === account.id ? "owner" : row.permission
     }));
   }
 
   async get(token: string | null, id: string) {
     const account = await this.requireAccount(token);
     const result = await this.database.pool.query<{
-      id: string; subtype: string; payload_ciphertext: string; revision: number; updated_at: Date;
+      id: string; subtype: string; payload_ciphertext: string; revision: number; updated_at: Date; owner_id: string; permission: string | null;
     }>(
-      `SELECT id, subtype, payload_ciphertext, revision, updated_at
-       FROM cards WHERE id = $1 AND owner_id = $2 AND archived_at IS NULL`,
+      `SELECT c.id, c.subtype, c.payload_ciphertext, c.revision, c.updated_at, c.owner_id, cc.permission
+       FROM cards c
+       LEFT JOIN card_collaborators cc ON cc.card_id = c.id AND cc.account_id = $2
+       WHERE c.id = $1 AND c.archived_at IS NULL AND (c.owner_id = $2 OR cc.account_id = $2)`,
       [id, account.id]
     );
     const card = result.rows[0];
@@ -189,7 +196,8 @@ export class CardsService {
       subtype: card.subtype,
       payload: fromCiphertext(this.encryption, card.id, card.payload_ciphertext),
       revision: card.revision,
-      updatedAt: card.updated_at
+      updatedAt: card.updated_at,
+      permission: card.owner_id === account.id ? "owner" : card.permission
     };
   }
 
@@ -220,19 +228,27 @@ export class CardsService {
     const payload = normalizePayload(input.payload);
     const encrypted = this.encryption.encrypt(JSON.stringify(payload), `cards:${id}:payload`);
     const updated = await this.database.pool.query<{ revision: number; subtype: string; updated_at: Date }>(
-      `UPDATE cards
+      `UPDATE cards AS c
        SET payload_ciphertext = $1, revision = revision + 1, updated_at = now()
-       WHERE id = $2 AND owner_id = $3 AND revision = $4 AND archived_at IS NULL
+       WHERE c.id = $2 AND c.revision = $4 AND c.archived_at IS NULL
+         AND (c.owner_id = $3 OR EXISTS (
+           SELECT 1 FROM card_collaborators cc
+           WHERE cc.card_id = c.id AND cc.account_id = $3 AND cc.permission = 'edit'
+         ))
        RETURNING revision, subtype, updated_at`,
       [encrypted, id, account.id, input.revision]
     );
     const card = updated.rows[0];
     if (!card) {
-      const owned = await this.database.pool.query(
-        "SELECT 1 FROM cards WHERE id = $1 AND owner_id = $2 AND archived_at IS NULL",
+      const accessible = await this.database.pool.query<{ owner_id: string; permission: CollaboratorPermission | null }>(
+        `SELECT c.owner_id, cc.permission FROM cards c
+         LEFT JOIN card_collaborators cc ON cc.card_id = c.id AND cc.account_id = $2
+         WHERE c.id = $1 AND c.archived_at IS NULL`,
         [id, account.id]
       );
-      if (!owned.rowCount) throw new NotFoundException("No se ha encontrado esta ficha.");
+      const access = accessible.rows[0];
+      if (!access || (access.owner_id !== account.id && !access.permission)) throw new NotFoundException("No se ha encontrado esta ficha.");
+      if (access.owner_id !== account.id && access.permission !== "edit") throw new ForbiddenException("Tienes permiso para consultar, pero no para editar esta ficha.");
       throw new ConflictException({
         code: "REVISION_CHANGED",
         message: "La ficha cambió en otra sesión. Recarga para ver la versión guardada."
@@ -242,6 +258,92 @@ export class CardsService {
       id, category: "pet" as const, subtype: card.subtype, payload,
       revision: card.revision, updatedAt: card.updated_at
     };
+  }
+
+  async listCollaborators(token: string | null, cardId: string) {
+    const account = await this.requireAccount(token);
+    const card = await this.database.pool.query(
+      "SELECT 1 FROM cards WHERE id = $1 AND owner_id = $2 AND archived_at IS NULL",
+      [cardId, account.id]
+    );
+    if (!card.rowCount) throw new NotFoundException("No se ha encontrado esta ficha.");
+    const result = await this.database.pool.query(
+      `SELECT a.id AS "accountId", a.email, cc.permission, cc.created_at AS "createdAt"
+       FROM card_collaborators cc JOIN accounts a ON a.id = cc.account_id
+       WHERE cc.card_id = $1 ORDER BY a.email`,
+      [cardId]
+    );
+    return result.rows;
+  }
+
+  async addCollaborator(token: string | null, cardId: string, input: CollaboratorInput) {
+    const account = await this.requireAccount(token);
+    const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      throw new BadRequestException("Escribe un correo electrónico válido.");
+    }
+    const permission = this.permission(input.permission);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const card = await client.query<{ owner_id: string }>(
+        "SELECT owner_id FROM cards WHERE id = $1 AND archived_at IS NULL FOR UPDATE",
+        [cardId]
+      );
+      if (!card.rowCount || card.rows[0].owner_id !== account.id) throw new NotFoundException("No se ha encontrado esta ficha.");
+      const collaborator = await client.query<{ id: string }>(
+        "SELECT id FROM accounts WHERE email = $1 AND verified_at IS NOT NULL",
+        [email]
+      );
+      if (!collaborator.rowCount) throw new NotFoundException("No se ha encontrado una cuenta verificada con ese correo.");
+      if (collaborator.rows[0].id === account.id) throw new BadRequestException("Ya eres titular de esta ficha.");
+      const result = await client.query(
+        `INSERT INTO card_collaborators (card_id, account_id, permission)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (card_id, account_id) DO UPDATE SET permission = EXCLUDED.permission, updated_at = now()
+         RETURNING account_id AS "accountId", permission`,
+        [cardId, collaborator.rows[0].id, permission]
+      );
+      await client.query("COMMIT");
+      return { ...result.rows[0], email };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async updateCollaborator(token: string | null, cardId: string, collaboratorId: string, input: { permission?: unknown }) {
+    const account = await this.requireAccount(token);
+    const permission = this.permission(input.permission);
+    const result = await this.database.pool.query(
+      `UPDATE card_collaborators cc SET permission = $1, updated_at = now()
+       FROM cards c WHERE cc.card_id = c.id AND c.id = $2 AND c.owner_id = $3
+         AND c.archived_at IS NULL AND cc.account_id = $4
+       RETURNING cc.account_id AS "accountId", cc.permission`,
+      [permission, cardId, account.id, collaboratorId]
+    );
+    if (!result.rowCount) throw new NotFoundException("No se ha encontrado esta colaboración.");
+    return result.rows[0];
+  }
+
+  async removeCollaborator(token: string | null, cardId: string, collaboratorId: string) {
+    const account = await this.requireAccount(token);
+    const result = await this.database.pool.query(
+      `DELETE FROM card_collaborators cc USING cards c
+       WHERE cc.card_id = c.id AND c.id = $1 AND c.owner_id = $2
+         AND c.archived_at IS NULL AND cc.account_id = $3
+       RETURNING cc.account_id`,
+      [cardId, account.id, collaboratorId]
+    );
+    if (!result.rowCount) throw new NotFoundException("No se ha encontrado esta colaboración.");
+    return { removed: true };
+  }
+
+  private permission(value: unknown): CollaboratorPermission {
+    if (value !== "read" && value !== "edit") throw new BadRequestException("El permiso debe ser consulta o edición.");
+    return value;
   }
 
   private async requireAccount(token: string | null): Promise<{ id: string; email: string }> {

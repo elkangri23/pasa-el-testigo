@@ -13,7 +13,7 @@ if (process.env.DATABASE_URL === undefined && process.loadEnvFile) {
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
 const mailpitBase = process.env.MAILPIT_API_URL ?? "http://127.0.0.1:8025/api/v1";
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 2000 });
-const addresses = Array.from({ length: 5 }, () => "t04-" + randomUUID() + "@example.invalid");
+const addresses = Array.from({ length: 7 }, () => "t04-" + randomUUID() + "@example.invalid");
 const syntheticEmails = [...addresses];
 const messages = new Set();
 const syntheticCandidate = "Relevo-" + randomBytes(48).toString("base64url") + "!1";
@@ -192,6 +192,98 @@ async function verifyCards(cookie) {
     body: JSON.stringify({ revision: current.revision, payload: detailedPayload })
   });
   assert.equal(forbiddenUpdate.status, 404);
+
+  const secondCardResponse = await fetch(apiBase + "/cards", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ subtype: "cat", payload: { name: "Mora", feeding: [], walks: [], leashLocation: "", veterinarians: {} } })
+  });
+  assert.equal(secondCardResponse.status, 201);
+  const secondCard = await secondCardResponse.json();
+
+  const collaboratorEmails = [addresses[5], addresses[6]];
+  const collaboratorAccounts = await pool.query(
+    `INSERT INTO accounts (email, password_hash, verified_at)
+     SELECT requested.email, owner.password_hash, now()
+     FROM unnest($1::text[]) AS requested(email)
+     CROSS JOIN accounts owner WHERE owner.email = $2
+     RETURNING id, email`,
+    [collaboratorEmails, addresses[0]]
+  );
+  assert.equal(collaboratorAccounts.rowCount, 2);
+  const collaboratorCookies = [];
+  for (const collaborator of collaboratorAccounts.rows) {
+    const token = randomBytes(32).toString("base64url");
+    await pool.query(
+      "INSERT INTO account_sessions (account_id, token_hash, expires_at) VALUES ($1, $2, now() + interval '1 hour')",
+      [collaborator.id, createHash("sha256").update(token, "utf8").digest("hex")]
+    );
+    collaboratorCookies.push("pasa_sesion=" + encodeURIComponent(token));
+  }
+  const [editorCookie, readerCookie] = collaboratorCookies;
+  const collaborationPath = (id) => "/cards/" + encodeURIComponent(id) + "/collaborators";
+  const ownerGrantEditor = await fetch(apiBase + collaborationPath(initial.id), {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ email: collaboratorEmails[0], permission: "edit" })
+  });
+  assert.equal(ownerGrantEditor.status, 201);
+  const editorGrant = await ownerGrantEditor.json();
+  assert.equal(editorGrant.permission, "edit");
+  const ownerGrantReader = await fetch(apiBase + collaborationPath(secondCard.id), {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ email: collaboratorEmails[1], permission: "read" })
+  });
+  assert.equal(ownerGrantReader.status, 201);
+  assert.equal((await ownerGrantReader.json()).permission, "read");
+  const ownerCollaborators = await fetch(apiBase + collaborationPath(initial.id), { headers: { Cookie: cookie } });
+  assert.equal(ownerCollaborators.status, 200);
+  assert.equal((await ownerCollaborators.json()).length, 1);
+
+  const editorRead = await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), { headers: { Cookie: editorCookie } });
+  assert.equal(editorRead.status, 200);
+  const editorCard = await editorRead.json();
+  assert.equal(editorCard.permission, "edit");
+  const editorList = await fetch(apiBase + "/cards", { headers: { Cookie: editorCookie } });
+  assert.equal(editorList.status, 200);
+  assert.deepEqual((await editorList.json()).map((card) => card.id), [initial.id]);
+  const editedPayload = { ...editorCard.payload, veterinarians: { ...editorCard.payload.veterinarians, nearby: { ...editorCard.payload.veterinarians.nearby, phone: "+34 600 000 099" } } };
+  const editorUpdate = await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: editorCookie },
+    body: JSON.stringify({ revision: editorCard.revision, payload: editedPayload })
+  });
+  assert.equal(editorUpdate.status, 200);
+  const editedCard = await editorUpdate.json();
+  assert.equal(editedCard.payload.veterinarians.nearby.phone, "+34 600 000 099");
+  assert.equal((await (await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), { headers: { Cookie: cookie } })).json()).payload.veterinarians.nearby.phone, "+34 600 000 099");
+
+  const readerRead = await fetch(apiBase + "/cards/" + encodeURIComponent(secondCard.id), { headers: { Cookie: readerCookie } });
+  assert.equal(readerRead.status, 200);
+  const readableCard = await readerRead.json();
+  assert.equal(readableCard.permission, "read");
+  const readerUpdate = await fetch(apiBase + "/cards/" + encodeURIComponent(secondCard.id), {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: readerCookie },
+    body: JSON.stringify({ revision: readableCard.revision, payload: { ...readableCard.payload, name: "No autorizado" } })
+  });
+  assert.equal(readerUpdate.status, 403);
+  assert.equal((await (await fetch(apiBase + "/cards/" + encodeURIComponent(secondCard.id), { headers: { Cookie: cookie } })).json()).payload.name, "Mora");
+  assert.equal((await fetch(apiBase + "/cards/" + encodeURIComponent(secondCard.id), { headers: { Cookie: editorCookie } })).status, 404);
+
+  const editorInviteAttempt = await fetch(apiBase + "/handoffs", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: editorCookie },
+    body: JSON.stringify({ cardIds: [initial.id], startLocal: "2027-02-01T12:00", endLocal: "2027-02-02T12:00", timeZone: "Europe/Madrid", note: "", recipients: [] })
+  });
+  assert.equal(editorInviteAttempt.status, 404);
+  const editorManagementAttempt = await fetch(apiBase + collaborationPath(initial.id), {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: editorCookie },
+    body: JSON.stringify({ email: collaboratorEmails[1], permission: "edit" })
+  });
+  assert.equal(editorManagementAttempt.status, 404);
+
+  const revokeCollaborator = await fetch(apiBase + collaborationPath(initial.id) + "/" + encodeURIComponent(editorGrant.accountId), {
+    method: "DELETE", headers: { Cookie: cookie }
+  });
+  assert.equal(revokeCollaborator.status, 200);
+  assert.equal((await fetch(apiBase + "/cards/" + encodeURIComponent(initial.id), { headers: { Cookie: editorCookie } })).status, 404);
   return { cardId: initial.id, otherCookie };
 }
 
@@ -808,7 +900,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, encrypted publication, recipient verification, filtered views, protected field timing, per-version receipts, recipient replacement/revocation, and clock-based expiry verified.\n"
+    "Registration, per-card collaborator permissions, encrypted publication, recipient verification, filtered views, protected field timing, per-version receipts, replacement/revocation, and clock-based expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");

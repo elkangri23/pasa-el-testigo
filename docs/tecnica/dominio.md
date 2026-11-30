@@ -29,7 +29,7 @@ Diseño lógico propuesto a partir de §§3–6, 8–9 y 18. Los nombres de las 
 | Confirmar recepción | Consulta resultados | Denegado | Denegado | Solo su invitación y versión vigente |
 | Exportar o cerrar cuenta | Sus propios datos | Sus propios datos de cuenta | Sus propios datos de cuenta | Sin cuenta de destinatario |
 
-Un mismo familiar puede ser colaborador e invitado. Cada petición usa el permiso del recurso y del contexto en que actúa. Los vínculos entre fichas nunca amplían la selección.
+Un mismo familiar puede ser colaborador e invitado. La asignación de ficha requiere una cuenta verificada y no concede permisos para administrar a otras personas. Cada petición usa el permiso del recurso y del contexto en que actúa. Un editor solo modifica la ficha asignada; consulta solo permite leer. Las rutas de borradores y relevos siguen limitadas al titular, así que ningún colaborador puede preparar o enviar una actualización desde la ficha compartida. Los vínculos entre fichas nunca amplían la selección.
 
 ## Estados que conviven
 

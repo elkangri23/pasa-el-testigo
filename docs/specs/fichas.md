@@ -46,4 +46,4 @@ La interfaz persiste nombre, bloques y filas repetibles con una pausa de 700 ms.
 
 **Fotos.** Solo en campos previstos. Validar contenido y tamaño en servidor, sanear metadatos de ubicación y aplicar autorización al original y sus derivados. Eliminar por ficha también cubre versiones históricas y fotos compartidas. [ADR-005](../adr/005-fotos.md)
 
-**Colaboración.** Comprobar pertenencia y asignación por ficha antes de leer o modificar. Un editor modifica la base. La selección y el envío de una actualización a un relevo activo pertenecen al creador. [Matriz de permisos](../tecnica/dominio.md)
+**Colaboración.** El creador asigna una cuenta ya verificada a cada ficha con permiso de consulta o edición, y puede cambiar o retirar el permiso. Comprobar la asignación en el servidor para listar, leer y modificar; una cuenta no asignada recibe `404` y una cuenta de consulta recibe `403` al escribir. Un editor modifica la base. El permiso no se delega: solo el titular administra colaboradores y prepara o publica relevos. La proyección de un relevo sigue siendo una versión separada que decide el titular. [Matriz de permisos](../tecnica/dominio.md)
