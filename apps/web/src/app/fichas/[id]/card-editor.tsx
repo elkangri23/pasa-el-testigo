@@ -19,9 +19,16 @@ type PersonProfile = {
   school: { name: string; location: string; schedule: string; handoffInstructions: string };
   authorizedContacts: Array<{ name: string; relationship: string; purpose: string; phone: string; email: string }>;
 };
-type PetPayload = { name: string; preferredName: string; profile: PersonProfile; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; photo?: CardPhoto | null };
-type CardResult = { category: "pet" | "person"; payload: PetPayload; revision: number; subtype: string; permission?: "owner" | "read" | "edit" };
+type PlantCare = { id: string; action: string; amount: number | null; unit: string; durationMinutes: number | null; day: string; frequency: string; time: string; notes: string };
+type Plant = { id: string; name: string; species: string; location: string; light: string; precautions: string; supplies: string; care: PlantCare[] };
+type SpaceZone = { id: string; name: string; permission: string; instructions: string; restrictions: string; supplies: string };
+type Equipment = { id: string; name: string; location: string; instructions: string; precautions: string };
+type Incident = { id: string; situation: string; action: string };
+type SpacePayload = { location: { address: string; arrival: string }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; plants: Plant[]; zones: SpaceZone[]; instructions: string; opening: string; closing: string; equipment: Equipment[]; incident: Incident[]; contact: { name: string; phone: string; notes: string }; linkedCards: string[] };
+type PetPayload = { name: string; preferredName: string; profile: PersonProfile; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; photo?: CardPhoto | null } & SpacePayload;
+type CardResult = { category: "pet" | "person" | "space"; payload: PetPayload; revision: number; subtype: string; permission?: "owner" | "read" | "edit" };
 type Collaborator = { accountId: string; email: string; permission: "read" | "edit"; createdAt: string };
+type LinkedCardOption = { id: string; category: "pet" | "person" | "space"; name: string; subtype: string };
 type CardPhoto = { id: string; mimeType: string; sizeBytes: number; width: number; height: number };
 
 const emptyMeal = (): Meal => ({ food: "", quantity: null, unit: "g", time: "", preparation: "", storageLocation: "" });
@@ -41,8 +48,17 @@ function emptyPersonProfile(): PersonProfile {
   };
 }
 
+function emptySpacePayload(): SpacePayload {
+  return {
+    location: { address: "", arrival: "" },
+    access: { entryInstructions: "", code: "", alarmCode: "", keyLocation: "" },
+    plants: [], zones: [], instructions: "", opening: "", closing: "", equipment: [], incident: [],
+    contact: { name: "", phone: "", notes: "" }, linkedCards: []
+  };
+}
+
 function emptyPayload(): PetPayload {
-  return { name: "", preferredName: "", profile: emptyPersonProfile(), feeding: [], walks: [], leashLocation: "", veterinarians: { trusted: emptyVet(), nearby: emptyVet() }, access: { entryInstructions: "", code: "", alarmCode: "", keyLocation: "" } };
+  return { name: "", preferredName: "", profile: emptyPersonProfile(), feeding: [], walks: [], leashLocation: "", veterinarians: { trusted: emptyVet(), nearby: emptyVet() }, ...emptySpacePayload() };
 }
 
 function readableError(body: unknown, fallback: string): string {
@@ -57,7 +73,8 @@ function readableError(body: unknown, fallback: string): string {
 export default function CardEditor({ cardId }: { cardId: string }) {
   const [payload, setPayload] = useState<PetPayload>(emptyPayload);
   const [subtype, setSubtype] = useState("dog");
-  const [category, setCategory] = useState<"pet" | "person">("pet");
+  const [category, setCategory] = useState<"pet" | "person" | "space">("pet");
+  const [linkedCardOptions, setLinkedCardOptions] = useState<LinkedCardOption[]>([]);
   const [revision, setRevision] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [saveState, setSaveState] = useState<"loading" | "saved" | "saving" | "error">("loading");
@@ -108,7 +125,10 @@ export default function CardEditor({ cardId }: { cardId: string }) {
           school: { ...emptyPersonProfile().school, ...card.payload.profile?.school },
           authorizedContacts: card.payload.profile?.authorizedContacts ?? [],
           functioning: { ...emptyPersonProfile().functioning, ...card.payload.profile?.functioning }
-        }, veterinarians: {
+        }, location: { ...emptySpacePayload().location, ...card.payload.location }, plants: card.payload.plants ?? [], zones: card.payload.zones ?? [],
+        instructions: card.payload.instructions ?? "", opening: card.payload.opening ?? "", closing: card.payload.closing ?? "",
+        equipment: card.payload.equipment ?? [], incident: card.payload.incident ?? [],
+        contact: { ...emptySpacePayload().contact, ...card.payload.contact }, linkedCards: card.payload.linkedCards ?? [], veterinarians: {
           trusted: { ...emptyVet(), ...card.payload.veterinarians?.trusted },
           nearby: { ...emptyVet(), ...card.payload.veterinarians?.nearby }
         }, access: { ...emptyPayload().access, ...card.payload.access } };
@@ -123,6 +143,10 @@ export default function CardEditor({ cardId }: { cardId: string }) {
         savedSnapshot.current = JSON.stringify(nextPayload);
         setSaveState("saved");
         setLoaded(true);
+        void fetch(`${apiBase}/cards`, { credentials: "include", cache: "no-store" })
+          .then((response) => response.ok ? response.json() as Promise<LinkedCardOption[]> : [])
+          .then((cards) => { if (active) setLinkedCardOptions(cards.filter((candidate) => candidate.id !== cardId && (candidate.category === "pet" || candidate.subtype === "plant"))); })
+          .catch(() => { if (active) setLinkedCardOptions([]); });
       })
       .catch((caught) => {
         if (!active) return;
@@ -336,7 +360,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
     <main className="workspace-page">
       <header className="workspace-header card-editor-header">
         <Link className="back-link" href="/fichas">← Tus fichas</Link>
-        <p className="eyebrow">Ficha de {category === "person" ? subtype === "older_adult" ? "persona mayor" : "persona adulta" : "mascota"}</p>
+        <p className="eyebrow">Ficha de {category === "person" ? subtype === "child" ? "niño o niña" : subtype === "older_adult" ? "persona mayor" : "persona adulta" : category === "space" ? subtype === "plant" ? "plantas y jardín" : subtype === "home" ? "vivienda" : "local" : "mascota"}</p>
         <h1>{payload.name || "Ficha"}</h1>
         {permission === "read" ? <p className="field-help">Tienes permiso de consulta. No puedes editar ni compartir esta ficha.</p> : null}
         {permission === "edit" ? <p className="field-help">Puedes editar esta ficha. Solo su titular puede incluirla en un relevo o invitar a otras personas.</p> : null}
@@ -376,11 +400,11 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             {category === "person" ? <>
               <label htmlFor="preferred-name">Nombre por el que prefiere que la llamen</label>
               <input id="preferred-name" maxLength={120} value={payload.preferredName} onChange={(event) => setField("preferredName", event.target.value)} />
-            </> : <>
+            </> : category === "pet" ? <>
               <label htmlFor="pet-type">Tipo de mascota</label>
               <select id="pet-type" value={subtype} disabled aria-describedby="type-help"><option value="dog">Perro</option><option value="cat">Gato</option><option value="other">Otra mascota</option></select>
               <p id="type-help" className="field-help">El tipo de ficha se define al crearla.</p>
-            </>}
+            </> : <p className="field-help">Plantilla de espacio: {subtype === "plant" ? "plantas y jardín" : subtype === "home" ? "vivienda" : "local"}. El tipo se define al crear la ficha.</p>}
             <label htmlFor="pet-photo">Foto de identificación</label>
             <input id="pet-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadPhoto(event.target.files?.[0])} />
             <p className="field-help">JPEG, PNG o WebP; máximo 5 MB. Se procesa en el servidor para quitar metadatos y reducir imágenes grandes.</p>
@@ -502,7 +526,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             <label>Qué hacer<textarea maxLength={700} rows={3} value={payload.profile.emergency.action} onChange={(event) => updateProfile("emergency", { ...payload.profile.emergency, action: event.target.value })} /></label>
             <label>A quién consultar<input maxLength={200} value={payload.profile.emergency.contact} onChange={(event) => updateProfile("emergency", { ...payload.profile.emergency, contact: event.target.value })} /></label>
           </section>
-          </> : <>
+          </> : category === "pet" ? <>
           <section className="editor-section" aria-labelledby="feeding-title">
             <div className="section-heading"><div><h2 id="feeding-title">Alimentación</h2><p className="field-help">Añade una fila por cada toma diferente.</p></div>
               <button className="small-action" type="button" onClick={() => setPayload((current) => ({ ...current, feeding: [...current.feeding, emptyMeal()] }))}>Añadir toma</button></div>
@@ -568,10 +592,147 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             <label htmlFor="key-location">Dónde están las llaves</label>
             <input id="key-location" maxLength={160} value={payload.access.keyLocation} onChange={(event) => setPayload((current) => ({ ...current, access: { ...current.access, keyLocation: event.target.value } }))} />
           </section>
-          </>}
+          </> : <SpaceCardFields
+            subtype={subtype}
+            space={payload}
+            linkedCardOptions={linkedCardOptions}
+            onChange={(next) => setPayload((current) => ({ ...current, ...next }))}
+          />}
           </fieldset>
         </form>
       ) : error ? <p className="field-help workspace-content">Vuelve a tus fichas o inténtalo de nuevo.</p> : <p className="field-help workspace-content">Cargando ficha…</p>}
     </main>
   );
+}
+
+function SpaceCardFields({ subtype, space, linkedCardOptions, onChange }: {
+  subtype: string;
+  space: SpacePayload;
+  linkedCardOptions: LinkedCardOption[];
+  onChange: (next: SpacePayload) => void;
+}) {
+  const setField = <K extends keyof SpacePayload>(key: K, value: SpacePayload[K]) => onChange({ ...space, [key]: value });
+  const home = subtype === "home";
+  const business = subtype === "business";
+  const plant = subtype === "plant";
+  const addZone = () => setField("zones", [...space.zones, { id: crypto.randomUUID(), name: "", permission: "", instructions: "", restrictions: "", supplies: "" }]);
+  const addIncident = () => setField("incident", [...space.incident, { id: crypto.randomUUID(), situation: "", action: "" }]);
+  return <>
+    {plant ? <section className="editor-section" aria-labelledby="plant-groups-title">
+      <div className="section-heading"><div><h2 id="plant-groups-title">Plantas de este grupo</h2><p className="field-help">Añade cada planta por separado para conservar sus cuidados y precauciones.</p></div>
+        <button className="small-action" disabled={space.plants.length >= 12} type="button" onClick={() => setField("plants", [...space.plants, { id: crypto.randomUUID(), name: "", species: "", location: "", light: "", precautions: "", supplies: "", care: [] }])}>Añadir planta</button></div>
+      {space.plants.map((entry, index) => <fieldset className="repeat-card" key={entry.id}>
+        <legend>Planta {index + 1}</legend><div className="field-grid">
+          <label>Nombre<input maxLength={120} value={entry.name} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, name: event.target.value } : row))} /></label>
+          <label>Especie (opcional)<input maxLength={160} value={entry.species} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, species: event.target.value } : row))} /></label>
+          <label>Ubicación<input maxLength={240} placeholder="Por ejemplo, balcón, maceta izquierda" value={entry.location} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, location: event.target.value } : row))} /></label>
+          <label>Luz o ubicación especial<input maxLength={240} value={entry.light} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, light: event.target.value } : row))} /></label>
+          <label>Precauciones<textarea maxLength={500} rows={2} value={entry.precautions} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, precautions: event.target.value } : row))} /></label>
+          <label>Dónde encontrar útiles<input maxLength={240} value={entry.supplies} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, supplies: event.target.value } : row))} /></label>
+        </div>
+        <div className="section-heading"><h3>Cuidados</h3><button className="small-action" disabled={entry.care.length >= 12} type="button" onClick={() => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: [...row.care, { id: crypto.randomUUID(), action: "", amount: null, unit: "", durationMinutes: null, day: "", frequency: "", time: "", notes: "" }] } : row))}>Añadir cuidado</button></div>
+        {entry.care.map((care, careIndex) => <fieldset className="repeat-card" key={care.id}><legend>Cuidado {careIndex + 1}</legend>
+          <div className="field-grid">
+            <label>Acción<input maxLength={160} placeholder="Regar, podar, abonar…" value={care.action} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: row.care.map((item) => item.id === care.id ? { ...item, action: event.target.value } : item) } : row))} /></label>
+            <label>Cantidad<input min="0.01" max="100000" step="any" type="number" value={care.amount ?? ""} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: row.care.map((item) => item.id === care.id ? { ...item, amount: event.target.value ? Number(event.target.value) : null } : item) } : row))} /></label>
+            <label>Unidad<input maxLength={32} placeholder="ml, litros…" value={care.unit} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: row.care.map((item) => item.id === care.id ? { ...item, unit: event.target.value } : item) } : row))} /></label>
+            <label>Duración (minutos)<input min="1" max="1440" type="number" value={care.durationMinutes ?? ""} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: row.care.map((item) => item.id === care.id ? { ...item, durationMinutes: event.target.value ? Number(event.target.value) : null } : item) } : row))} /></label>
+            <label>Día o franja<input maxLength={100} value={care.day} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: row.care.map((item) => item.id === care.id ? { ...item, day: event.target.value } : item) } : row))} /></label>
+            <label>Frecuencia<input maxLength={160} placeholder="Cada dos días" value={care.frequency} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: row.care.map((item) => item.id === care.id ? { ...item, frequency: event.target.value } : item) } : row))} /></label>
+            <label>Momento del día<input maxLength={100} value={care.time} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: row.care.map((item) => item.id === care.id ? { ...item, time: event.target.value } : item) } : row))} /></label>
+            <label>Indicaciones<textarea maxLength={500} rows={2} value={care.notes} onChange={(event) => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: row.care.map((item) => item.id === care.id ? { ...item, notes: event.target.value } : item) } : row))} /></label>
+          </div><button className="text-action danger-action" type="button" onClick={() => setField("plants", space.plants.map((row) => row.id === entry.id ? { ...row, care: row.care.filter((item) => item.id !== care.id) } : row))}>Quitar cuidado</button>
+        </fieldset>)}
+        <button className="text-action danger-action" type="button" onClick={() => setField("plants", space.plants.filter((row) => row.id !== entry.id))}>Quitar planta</button>
+      </fieldset>)}
+      {space.plants.length === 0 ? <p className="empty-inline">Aún no hay plantas en este grupo.</p> : null}
+    </section> : null}
+
+    {home || business ? <>
+      <section className="editor-section" aria-labelledby="space-location-title">
+        <h2 id="space-location-title">{home ? "Llegada a la vivienda" : "Identificación y llegada"}</h2>
+        <label>Dirección (opcional)<input maxLength={300} value={space.location.address} onChange={(event) => setField("location", { ...space.location, address: event.target.value })} /></label>
+        <label>Indicaciones para llegar<textarea maxLength={700} rows={3} value={space.location.arrival} onChange={(event) => setField("location", { ...space.location, arrival: event.target.value })} /></label>
+      </section>
+      <section className="editor-section" aria-labelledby="space-access-title">
+        <h2 id="space-access-title">{home ? "Acceso a la vivienda" : "Llaves y alarma"}</h2>
+        <p className="field-help">El código, la alarma y la ubicación de las llaves solo estarán disponibles al comenzar el relevo.</p>
+        <label>Instrucciones de entrada<input maxLength={500} value={space.access.entryInstructions} onChange={(event) => setField("access", { ...space.access, entryInstructions: event.target.value })} /></label>
+        <label>Código de entrada<input autoComplete="off" maxLength={120} value={space.access.code} onChange={(event) => setField("access", { ...space.access, code: event.target.value })} /></label>
+        <label>Código de alarma<input autoComplete="off" maxLength={120} value={space.access.alarmCode} onChange={(event) => setField("access", { ...space.access, alarmCode: event.target.value })} /></label>
+        <label>Dónde están las llaves<input maxLength={160} value={space.access.keyLocation} onChange={(event) => setField("access", { ...space.access, keyLocation: event.target.value })} /></label>
+      </section>
+    </> : null}
+
+    {home ? <>
+      <section className="editor-section">
+        <h2>Instrucciones de la vivienda</h2>
+        <label>Indicaciones generales<textarea maxLength={1000} rows={4} value={space.instructions} onChange={(event) => setField("instructions", event.target.value)} /></label>
+      </section>
+      <section className="editor-section">
+        <div className="section-heading"><div><h2>Zonas de la vivienda</h2><p className="field-help">Cada zona se puede compartir por separado, por ejemplo solo el balcón.</p></div><button className="small-action" disabled={space.zones.length >= 12} type="button" onClick={addZone}>Añadir zona</button></div>
+        {space.zones.map((zone, index) => <fieldset className="repeat-card" key={zone.id}><legend>Zona {index + 1}</legend>
+          <label>Nombre<input maxLength={120} placeholder="Balcón, cocina…" value={zone.name} onChange={(event) => setField("zones", space.zones.map((item) => item.id === zone.id ? { ...item, name: event.target.value } : item))} /></label>
+          <label>Instrucciones<textarea maxLength={700} rows={3} value={zone.instructions} onChange={(event) => setField("zones", space.zones.map((item) => item.id === zone.id ? { ...item, instructions: event.target.value } : item))} /></label>
+          <label>Restricciones<input maxLength={500} value={zone.restrictions} onChange={(event) => setField("zones", space.zones.map((item) => item.id === zone.id ? { ...item, restrictions: event.target.value } : item))} /></label>
+          <label>Dónde encontrar cosas útiles<input maxLength={300} value={zone.supplies} onChange={(event) => setField("zones", space.zones.map((item) => item.id === zone.id ? { ...item, supplies: event.target.value } : item))} /></label>
+          <button className="text-action danger-action" type="button" onClick={() => setField("zones", space.zones.filter((item) => item.id !== zone.id))}>Quitar zona</button>
+        </fieldset>)}
+      </section>
+      <section className="editor-section">
+        <h2>Fichas relacionadas (opcional)</h2>
+        <p className="field-help">Vincular una ficha ayuda a organizarla. No comparte su contenido ni concede acceso; selecciónala por separado al preparar un relevo.</p>
+        {linkedCardOptions.map((card) => <label className="field-choice" key={card.id}>
+          <input type="checkbox" checked={space.linkedCards.includes(card.id)} onChange={() => setField("linkedCards", space.linkedCards.includes(card.id) ? space.linkedCards.filter((id) => id !== card.id) : [...space.linkedCards, card.id])} />
+          <span><strong>{card.name}</strong><small>{card.subtype === "plant" ? "Plantas" : "Mascota"}</small></span>
+        </label>)}
+        {linkedCardOptions.length === 0 ? <p className="empty-inline">No hay fichas propias de plantas o mascotas para vincular.</p> : null}
+      </section>
+    </> : null}
+
+    {business ? <>
+      <section className="editor-section">
+        <h2>Apertura y cierre</h2>
+        <label>Para abrir<textarea maxLength={1000} rows={3} value={space.opening} onChange={(event) => setField("opening", event.target.value)} /></label>
+        <label>Para cerrar<textarea maxLength={1000} rows={3} value={space.closing} onChange={(event) => setField("closing", event.target.value)} /></label>
+      </section>
+      <section className="editor-section">
+        <div className="section-heading"><div><h2>Zonas y permisos</h2><p className="field-help">Anota en qué zonas se puede entrar y cuáles tienen restricciones.</p></div><button className="small-action" disabled={space.zones.length >= 12} type="button" onClick={addZone}>Añadir zona</button></div>
+        {space.zones.map((zone, index) => <fieldset className="repeat-card" key={zone.id}><legend>Zona {index + 1}</legend>
+          <label>Nombre<input maxLength={120} value={zone.name} onChange={(event) => setField("zones", space.zones.map((item) => item.id === zone.id ? { ...item, name: event.target.value } : item))} /></label>
+          <label>Acceso permitido<input maxLength={300} value={zone.permission} onChange={(event) => setField("zones", space.zones.map((item) => item.id === zone.id ? { ...item, permission: event.target.value } : item))} /></label>
+          <label>Instrucciones<textarea maxLength={700} rows={3} value={zone.instructions} onChange={(event) => setField("zones", space.zones.map((item) => item.id === zone.id ? { ...item, instructions: event.target.value } : item))} /></label>
+          <label>Restricciones<input maxLength={500} value={zone.restrictions} onChange={(event) => setField("zones", space.zones.map((item) => item.id === zone.id ? { ...item, restrictions: event.target.value } : item))} /></label>
+          <button className="text-action danger-action" type="button" onClick={() => setField("zones", space.zones.filter((item) => item.id !== zone.id))}>Quitar zona</button>
+        </fieldset>)}
+      </section>
+      <section className="editor-section">
+        <div className="section-heading"><div><h2>Equipos</h2><p className="field-help">Incluye solo las indicaciones necesarias para este encargo.</p></div><button className="small-action" disabled={space.equipment.length >= 12} type="button" onClick={() => setField("equipment", [...space.equipment, { id: crypto.randomUUID(), name: "", location: "", instructions: "", precautions: "" }])}>Añadir equipo</button></div>
+        {space.equipment.map((equipment, index) => <fieldset className="repeat-card" key={equipment.id}><legend>Equipo {index + 1}</legend>
+          <label>Equipo<input maxLength={160} value={equipment.name} onChange={(event) => setField("equipment", space.equipment.map((item) => item.id === equipment.id ? { ...item, name: event.target.value } : item))} /></label>
+          <label>Ubicación<input maxLength={240} value={equipment.location} onChange={(event) => setField("equipment", space.equipment.map((item) => item.id === equipment.id ? { ...item, location: event.target.value } : item))} /></label>
+          <label>Indicaciones<textarea maxLength={700} rows={3} value={equipment.instructions} onChange={(event) => setField("equipment", space.equipment.map((item) => item.id === equipment.id ? { ...item, instructions: event.target.value } : item))} /></label>
+          <label>Precauciones<textarea maxLength={500} rows={2} value={equipment.precautions} onChange={(event) => setField("equipment", space.equipment.map((item) => item.id === equipment.id ? { ...item, precautions: event.target.value } : item))} /></label>
+          <button className="text-action danger-action" type="button" onClick={() => setField("equipment", space.equipment.filter((item) => item.id !== equipment.id))}>Quitar equipo</button>
+        </fieldset>)}
+      </section>
+    </> : null}
+
+    {home || business ? <>
+      <section className="editor-section">
+        <div className="section-heading"><div><h2>Incidencias</h2><p className="field-help">Describe la situación y la acción indicada.</p></div><button className="small-action" disabled={space.incident.length >= 12} type="button" onClick={addIncident}>Añadir incidencia</button></div>
+        {space.incident.map((incident, index) => <fieldset className="repeat-card" key={incident.id}><legend>Incidencia {index + 1}</legend>
+          <label>Situación<input maxLength={300} value={incident.situation} onChange={(event) => setField("incident", space.incident.map((item) => item.id === incident.id ? { ...item, situation: event.target.value } : item))} /></label>
+          <label>Qué hacer<textarea maxLength={700} rows={3} value={incident.action} onChange={(event) => setField("incident", space.incident.map((item) => item.id === incident.id ? { ...item, action: event.target.value } : item))} /></label>
+          <button className="text-action danger-action" type="button" onClick={() => setField("incident", space.incident.filter((item) => item.id !== incident.id))}>Quitar incidencia</button>
+        </fieldset>)}
+      </section>
+      <section className="editor-section">
+        <h2>Contacto de referencia</h2>
+        <div className="field-grid"><label>Nombre<input maxLength={120} value={space.contact.name} onChange={(event) => setField("contact", { ...space.contact, name: event.target.value })} /></label>
+          <label>Teléfono<input maxLength={40} value={space.contact.phone} onChange={(event) => setField("contact", { ...space.contact, phone: event.target.value })} /></label>
+          <label className="field-wide">Notas<textarea maxLength={500} rows={2} value={space.contact.notes} onChange={(event) => setField("contact", { ...space.contact, notes: event.target.value })} /></label></div>
+      </section>
+    </> : null}
+  </>;
 }

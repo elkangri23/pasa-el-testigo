@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
-type CardSummary = { id: string; category: "pet" | "person"; name: string; subtype: string; revision: number; updatedAt: string; permission: "owner" | "read" | "edit" };
+type CardSummary = { id: string; category: "pet" | "person" | "space"; name: string; subtype: string; revision: number; updatedAt: string; permission: "owner" | "read" | "edit" };
 
 export default function CardsPage() {
   const [cards, setCards] = useState<CardSummary[]>([]);
@@ -48,8 +48,8 @@ export default function CardsPage() {
             {cards.map((card) => (
               <li key={card.id}>
                 <Link className="card-link" href={`/fichas/${card.id}`}>
-                  <span className="card-icon" aria-hidden="true">{card.category === "person" ? "👤" : "🐾"}</span>
-                  <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "child" ? "Persona · niño o niña" : card.subtype === "older_adult" ? "Persona · persona mayor" : "Persona · adulta" : `Mascota · ${card.subtype === "dog" ? "perro" : card.subtype === "cat" ? "gato" : "otra mascota"}`} · {card.permission === "owner" ? "Titular" : card.permission === "edit" ? "Puede editar" : "Solo consulta"}</small></span>
+                  <span className="card-icon" aria-hidden="true">{card.category === "person" ? "👤" : card.category === "space" ? "🏠" : "🐾"}</span>
+                  <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "child" ? "Persona · niño o niña" : card.subtype === "older_adult" ? "Persona · persona mayor" : "Persona · adulta" : card.category === "space" ? `Espacio · ${card.subtype === "plant" ? "plantas y jardín" : card.subtype === "home" ? "vivienda" : "local"}` : `Mascota · ${card.subtype === "dog" ? "perro" : card.subtype === "cat" ? "gato" : "otra mascota"}`} · {card.permission === "owner" ? "Titular" : card.permission === "edit" ? "Puede editar" : "Solo consulta"}</small></span>
                   <span className="card-arrow" aria-hidden="true">›</span>
                 </Link>
               </li>

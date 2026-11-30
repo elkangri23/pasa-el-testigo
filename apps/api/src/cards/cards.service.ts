@@ -163,8 +163,128 @@ type PersonCardPayload = {
     authorizedContacts: Array<{ name: string; relationship: string; purpose: string; phone: string; email: string }>;
   };
 };
-type CardCategory = "pet" | "person";
-type CardPayload = PetCardPayload | PersonCardPayload;
+type SpaceCardPayload = {
+  name: string;
+  location: { address: string; arrival: string };
+  access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string };
+  photo?: { id: string; mimeType: string; sizeBytes: number; width: number; height: number } | null;
+  plants: Array<{ id: string; name: string; species: string; location: string; light: string; precautions: string; supplies: string; care: Array<{ id: string; action: string; amount: number | null; unit: string; durationMinutes: number | null; day: string; frequency: string; time: string; notes: string }> }>;
+  zones: Array<{ id: string; name: string; permission: string; instructions: string; restrictions: string; supplies: string }>;
+  instructions: string;
+  opening: string;
+  closing: string;
+  equipment: Array<{ id: string; name: string; location: string; instructions: string; precautions: string }>;
+  incident: Array<{ id: string; situation: string; action: string }>;
+  contact: { name: string; phone: string; notes: string };
+  linkedCards: string[];
+};
+type CardCategory = "pet" | "person" | "space";
+type CardPayload = PetCardPayload | PersonCardPayload | SpaceCardPayload;
+
+function spaceId(value: unknown, label: string): string {
+  if (value === undefined || value === null || value === "") return randomUUID();
+  if (typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new BadRequestException(`${label} no es válido.`);
+  }
+  return value;
+}
+
+function normalizeSpacePayload(value: unknown, subtype: string): SpaceCardPayload {
+  const source = object(value);
+  if (!source) throw new BadRequestException("La ficha no tiene un formato válido.");
+  const name = text(source.name, "El nombre", 100);
+  if (!name) throw new BadRequestException("Escribe un nombre para la ficha.");
+  const location = object(source.location) ?? {};
+  const access = object(source.access) ?? {};
+  const contact = object(source.contact) ?? {};
+  const normalizeRows = <T>(input: unknown, label: string, convert: (item: Record<string, unknown>, index: number) => T, keep: (item: Record<string, unknown>) => boolean): T[] => {
+    const entries = rows(input, label);
+    return entries.filter((entry) => {
+      const item = object(entry);
+      return !item || keep(item);
+    }).map((entry, index) => {
+      const item = object(entry);
+      if (!item) throw new BadRequestException(`${label}: la fila ${index + 1} no es válida.`);
+      return convert(item, index);
+    });
+  };
+  const zones = normalizeRows(source.zones, "Las zonas", (item, index) => ({
+    id: spaceId(item.id, `El ID de la zona ${index + 1}`),
+    name: text(item.name, `El nombre de la zona ${index + 1}`, 120),
+    permission: text(item.permission, `El acceso permitido a la zona ${index + 1}`, 300),
+    instructions: text(item.instructions, `Las instrucciones de la zona ${index + 1}`, 700),
+    restrictions: text(item.restrictions, `Las restricciones de la zona ${index + 1}`, 500),
+    supplies: text(item.supplies, `La ubicación de las cosas de la zona ${index + 1}`, 300)
+  }), (item) => typeof item.name !== "string" || item.name.trim().length > 0);
+  const plants = normalizeRows(source.plants, "Las plantas", (item, index) => {
+    const care = normalizeRows(item.care, `Los cuidados de la planta ${index + 1}`, (row, careIndex) => {
+      const duration = row.durationMinutes;
+      if (duration !== undefined && duration !== null && duration !== "" &&
+          (typeof duration !== "number" || !Number.isInteger(duration) || duration < 1 || duration > 1440)) {
+        throw new BadRequestException(`La duración del cuidado ${careIndex + 1} debe estar entre 1 y 1440 minutos.`);
+      }
+      return {
+        id: spaceId(row.id, `El ID del cuidado ${careIndex + 1}`),
+        action: text(row.action, `La acción del cuidado ${careIndex + 1}`, 160),
+        amount: quantity(row.amount, `La cantidad del cuidado ${careIndex + 1}`, 100000),
+        unit: text(row.unit, `La unidad del cuidado ${careIndex + 1}`, 32),
+        durationMinutes: typeof duration === "number" ? duration : null,
+        day: text(row.day, `El día del cuidado ${careIndex + 1}`, 100),
+        frequency: text(row.frequency, `La frecuencia del cuidado ${careIndex + 1}`, 160),
+        time: text(row.time, `La franja del cuidado ${careIndex + 1}`, 100),
+        notes: text(row.notes, `Las indicaciones del cuidado ${careIndex + 1}`, 500)
+      };
+    }, (row) => typeof row.action !== "string" || row.action.trim().length > 0);
+    return {
+      id: spaceId(item.id, `El ID de la planta ${index + 1}`),
+      name: text(item.name, `El nombre de la planta ${index + 1}`, 120),
+      species: text(item.species, `La especie de la planta ${index + 1}`, 160),
+      location: text(item.location, `La ubicación de la planta ${index + 1}`, 240),
+      light: text(item.light, `La luz de la planta ${index + 1}`, 240),
+      precautions: text(item.precautions, `Las precauciones de la planta ${index + 1}`, 500),
+      supplies: text(item.supplies, `Los útiles de la planta ${index + 1}`, 240),
+      care
+    };
+  }, (item) => typeof item.name !== "string" || item.name.trim().length > 0);
+  const equipment = normalizeRows(source.equipment, "Los equipos", (item, index) => ({
+    id: spaceId(item.id, `El ID del equipo ${index + 1}`),
+    name: text(item.name, `El nombre del equipo ${index + 1}`, 160),
+    location: text(item.location, `La ubicación del equipo ${index + 1}`, 240),
+    instructions: text(item.instructions, `Las instrucciones del equipo ${index + 1}`, 700),
+    precautions: text(item.precautions, `Las precauciones del equipo ${index + 1}`, 500)
+  }), (item) => typeof item.name !== "string" || item.name.trim().length > 0);
+  const incidents = normalizeRows(source.incident, "Las incidencias", (item, index) => ({
+    id: spaceId(item.id, `El ID de la incidencia ${index + 1}`),
+    situation: text(item.situation, `La situación ${index + 1}`, 300),
+    action: text(item.action, `Qué hacer ante la situación ${index + 1}`, 700)
+  }), (item) => typeof item.situation !== "string" || item.situation.trim().length > 0);
+  const linkedCards = subtype === "home" ? rows(source.linkedCards, "Las fichas vinculadas").map((entry, index) => {
+    if (typeof entry !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entry)) {
+      throw new BadRequestException(`La ficha vinculada ${index + 1} no es válida.`);
+    }
+    return entry;
+  }) : [];
+  if (new Set(linkedCards).size !== linkedCards.length) throw new BadRequestException("No repitas una ficha vinculada.");
+  return {
+    name,
+    location: { address: text(location.address, "La dirección", 300), arrival: text(location.arrival, "Las indicaciones de llegada", 700) },
+    access: {
+      entryInstructions: text(access.entryInstructions, "Las instrucciones de entrada", 500),
+      code: text(access.code, "El código de entrada", 120),
+      alarmCode: text(access.alarmCode, "El código de alarma", 120),
+      keyLocation: text(access.keyLocation, "La ubicación de las llaves", 160)
+    },
+    plants: subtype === "plant" ? plants : [],
+    zones: subtype === "home" || subtype === "business" ? zones : [],
+    instructions: text(source.instructions, "Las instrucciones generales", 1000),
+    opening: text(source.opening, "Las instrucciones de apertura", 1000),
+    closing: text(source.closing, "Las instrucciones de cierre", 1000),
+    equipment: subtype === "business" ? equipment : [],
+    incident: subtype === "home" || subtype === "business" ? incidents : [],
+    contact: { name: text(contact.name, "El contacto de referencia", 120), phone: text(contact.phone, "El teléfono de referencia", 40), notes: text(contact.notes, "Las notas de contacto", 500) },
+    linkedCards
+  };
+}
 
 function normalizePersonPayload(value: unknown, subtype: string): PersonCardPayload {
   const source = object(value);
@@ -266,11 +386,14 @@ function normalizePersonPayload(value: unknown, subtype: string): PersonCardPayl
 }
 
 function cardCategory(subtype: string): CardCategory {
-  return subtype === "adult" || subtype === "older_adult" || subtype === "child" ? "person" : "pet";
+  if (["adult", "older_adult", "child"].includes(subtype)) return "person";
+  if (["plant", "home", "business"].includes(subtype)) return "space";
+  return "pet";
 }
 
 function normalizeCardPayload(value: unknown, subtype: string): CardPayload {
-  return cardCategory(subtype) === "person" ? normalizePersonPayload(value, subtype) : normalizePayload(value);
+  const category = cardCategory(subtype);
+  return category === "person" ? normalizePersonPayload(value, subtype) : category === "space" ? normalizeSpacePayload(value, subtype) : normalizePayload(value);
 }
 
 function fromCiphertext(encryption: FieldEncryption, id: string, ciphertext: string, subtype: string): CardPayload {
@@ -337,7 +460,7 @@ export class CardsService {
 
   async create(token: string | null, input: PetCardInput) {
     const account = await this.requireAccount(token);
-    const supportedSubtypes = new Set(["dog", "cat", "other", "adult", "older_adult", "child"]);
+    const supportedSubtypes = new Set(["dog", "cat", "other", "adult", "older_adult", "child", "plant", "home", "business"]);
     if (typeof input.subtype !== "string" || !supportedSubtypes.has(input.subtype)) {
       throw new BadRequestException("Elige un tipo de ficha válido.");
     }
@@ -346,6 +469,7 @@ export class CardsService {
       throw new BadRequestException("La categoría y la plantilla de la ficha no coinciden.");
     }
     const payload = normalizeCardPayload(input.payload, input.subtype);
+    await this.assertLinkedCards(account.id, payload, input.subtype);
     const id = randomUUID();
     const encrypted = this.encryption.encrypt(JSON.stringify(payload), `cards:${id}:payload`);
     const result = await this.database.pool.query<{ revision: number; updated_at: Date }>(
@@ -374,6 +498,7 @@ export class CardsService {
     if (!access || (access.owner_id !== account.id && !access.permission)) throw new NotFoundException("No se ha encontrado esta ficha.");
     if (access.owner_id !== account.id && access.permission !== "edit") throw new ForbiddenException("Tienes permiso de consulta, pero no para editar esta ficha.");
     const payload = normalizeCardPayload(input.payload, access.subtype);
+    await this.assertLinkedCards(access.owner_id, payload, access.subtype);
     const encrypted = this.encryption.encrypt(JSON.stringify(payload), `cards:${id}:payload`);
     const updated = await this.database.pool.query<{ revision: number; subtype: string; category: CardCategory; updated_at: Date }>(
       `UPDATE cards AS c
@@ -407,6 +532,19 @@ export class CardsService {
       id, category: card.category, subtype: card.subtype, payload: { ...payload, photo },
       revision: card.revision, updatedAt: card.updated_at
     };
+  }
+
+  private async assertLinkedCards(ownerId: string, payload: CardPayload, subtype: string): Promise<void> {
+    if (subtype !== "home") return;
+    const linkedCards = (payload as SpaceCardPayload).linkedCards;
+    if (!linkedCards.length) return;
+    const linked = await this.database.pool.query<{ id: string; subtype: string }>(
+      "SELECT id, subtype FROM cards WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND archived_at IS NULL",
+      [linkedCards, ownerId]
+    );
+    if (linked.rowCount !== linkedCards.length || linked.rows.some((card) => !["plant", "dog", "cat", "other"].includes(card.subtype))) {
+      throw new BadRequestException("Vincula solo fichas propias y activas de plantas o mascotas.");
+    }
   }
 
   async listCollaborators(token: string | null, cardId: string) {

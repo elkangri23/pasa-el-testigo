@@ -59,7 +59,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Compartir el balcón expone solo lo elegido. Un vínculo por sí solo no concede acceso. Al comenzar se habilita el dato de entrada seleccionado.
 
-**Evidencia.** Vista antes/durante y caso de enlace entre fichas.
+**Evidencia.** [Acta T17](../evidencia/t17/acta.md): proyecciones antes/durante con una sola zona elegida, datos de acceso retenidos hasta el inicio, vínculos válidos/denegados y plantillas de planta y local.
 
 <a id="t18"></a>
 ## T18 · Completar vehículo, objeto y Otro

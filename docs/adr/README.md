@@ -16,3 +16,4 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | [ADR-010](010-persistencia-de-fichas.md) | Aceptada en T05 | Contenido JSON cifrado y revisión optimista |
 | [ADR-011](011-sustitucion-de-destinatario.md) | Aceptada en T11 | Versionar una invitación corregida conservando su historial |
 | [ADR-012](012-intercambios-por-ocasion.md) | Aceptada en T16 | Mantener pertenencias en el relevo concreto |
+| [ADR-013](013-espacios-y-zonas.md) | Aceptada en T17 | Proyectar zonas por identificador y tratar los vínculos como referencias organizativas |

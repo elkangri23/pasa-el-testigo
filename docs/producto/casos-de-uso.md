@@ -137,9 +137,9 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Quién y cuándo.** Creador con espacios.
 
-**Recorrido.** Asocia plantas al balcón, define cuidados por planta o apertura del local y comparte zonas concretas.
+**Recorrido.** Crea una ficha `plant`, `home` o `business`; registra cuidados independientes por planta, o zonas, instrucciones generales, llegada, incidencias y contacto. Para un local añade apertura, cierre y equipos. En la vivienda puede vincular fichas propias de plantas o mascotas para organizarse. El titular elige por destinatario las fichas y zonas concretas que incluirá.
 
-**Variantes.** Una planta vinculada exige selección propia. Las zonas privadas siguen omitidas. Los códigos se desbloquean al inicio.
+**Variantes.** El vínculo no comparte datos ni autoriza una ficha: hay que seleccionarla por separado. Las zonas privadas permanecen omitidas. Los códigos, la alarma y la ubicación de llaves solo muestran su hora disponible antes del inicio y se desbloquean al comenzar.
 
 **Resultado observable.** El resumen identifica cada lugar, cuidado y contacto autorizado.
 

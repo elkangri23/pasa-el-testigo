@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
-type Card = { id: string; category: "pet" | "person"; name: string; subtype: string };
+type Card = { id: string; category: "pet" | "person" | "space"; name: string; subtype: string };
 type ExchangeRow = { item: string; status: "carry" | "return" | "stays" | "forgotten"; location: string };
 type Exchange = Record<string, { note: string; belongings: ExchangeRow[] }>;
 type Recipient = { id?: string; name: string; email: string };
@@ -60,6 +60,10 @@ function messageFrom(body: unknown, fallback: string): string {
 function previewValue(payload: Record<string, unknown>, path: string): string {
   const parts = path.split(".");
   let value: unknown = payload;
+  if (parts.length === 2 && parts[0] === "zones") {
+    const zones = Array.isArray(payload.zones) ? payload.zones as Array<Record<string, unknown>> : [];
+    return formatStructuredValue(zones.find((zone) => zone.id === parts[1]) ?? null);
+  }
   if (parts[0] === "feeding" || parts[0] === "walks") {
     const [section, key] = parts;
     const rows = Array.isArray(payload[section]) ? payload[section] as Array<Record<string, unknown>> : [];
@@ -81,7 +85,11 @@ const structuredLabels: Record<string, string> = {
   consult: "A quién consultar", relationship: "Relación", phone: "Teléfono", email: "Correo",
   notes: "Notas", situation: "Situación", action: "Qué hacer", level: "Nivel", meaning: "Significado",
   note: "Nota", purpose: "Motivo de contacto", handoffInstructions: "Entrega o recogida",
-  status: "Situación", item: "Pertenencia"
+  status: "Situación", item: "Pertenencia", species: "Especie", care: "Cuidados",
+  amount: "Cantidad", unit: "Unidad", durationMinutes: "Duración (minutos)", day: "Día o franja",
+  frequency: "Frecuencia", light: "Luz o ubicación especial", precautions: "Precauciones",
+  supplies: "Dónde encontrar útiles", permission: "Acceso permitido", restrictions: "Restricciones",
+  address: "Dirección", arrival: "Indicaciones de llegada"
 };
 
 function formatStructuredValue(value: unknown): string {
@@ -580,7 +588,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             <p className="field-help">Solo se incluirán las fichas que marques.</p>
             <div className="selection-list">{cards.map((card) => <label className="selection-option" key={card.id}>
               <input type="checkbox" checked={selectedCards.includes(card.id)} onChange={() => toggleCard(card.id)} />
-              <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "child" ? "Niño o niña" : card.subtype === "older_adult" ? "Persona mayor" : "Persona adulta" : "Mascota"}</small></span>
+              <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "child" ? "Niño o niña" : card.subtype === "older_adult" ? "Persona mayor" : "Persona adulta" : card.category === "space" ? card.subtype === "plant" ? "Plantas y jardín" : card.subtype === "home" ? "Vivienda" : "Local" : "Mascota"}</small></span>
             </label>)}</div>
           </section>
           <section className="editor-section">
