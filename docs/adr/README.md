@@ -10,7 +10,7 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | [ADR-004](004-claves.md) | Aceptada en T03 | Custodia y rotación de claves |
 | [ADR-005](005-fotos.md) | Propuesta para T14 | Almacenamiento privado de fotos |
 | [ADR-006](006-calendario.md) | Aceptada para puntuales en T06; recurrencias pendientes T19 | Zona y límites temporales |
-| [ADR-007](007-verificacion.md) | Propuesta para T09 y T28 | Desafíos y límites del destinatario |
+| [ADR-007](007-verificacion.md) | Aceptada para T09; límites de origen para T31 | Desafíos y límites del destinatario |
 | [ADR-008](008-avisos.md) | Aceptada para T08; T20 amplía avisos | Publicación y reintento de correo |
 | [ADR-009](009-registro-y-sesion.md) | Aceptada en T04 | Registro del creador y sesión |
 | [ADR-010](010-persistencia-de-fichas.md) | Aceptada en T05 | Contenido JSON cifrado y revisión optimista |

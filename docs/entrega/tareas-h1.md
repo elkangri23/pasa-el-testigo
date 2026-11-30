@@ -70,11 +70,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [ADR-007](../adr/007-verificacion.md).
 
-**Entrega.** Resolver enlace, enviar código temporal al buzón asociado y crear sesión independiente. Configurar caducidad, intentos y reenvío según la política documentada.
+**Entrega.** Resolver enlace, enviar código temporal solo al buzón asignado y crear una sesión individual, renovable por actividad, con cookie separada de la cuenta del titular. El código y la sesión quedan asociados a una invitación concreta.
 
-**Aceptación.** Un enlace solo no permite leer. Tras reenviar, el código anterior falla. Cerrar sesión o superar siete días de inactividad obliga a verificar.
+**Aceptación.** Un enlace solo no crea sesión. Se usan ocho cifras, caducidad de 10 minutos, cinco intentos por desafío y diez intentos acumulados por invitación. El reenvío espera 60 segundos, invalida el código anterior y respeta cinco envíos por buzón en 24 horas. Un código solo se consume una vez. Cerrar sesión, caducar tras siete días sin actividad, terminar o revocar la invitación impide continuar. Tokens inválidos reciben la misma respuesta genérica y no envían correo.
 
-**Evidencia.** Secuencia con reloj controlado y dos navegadores.
+**Evidencia.** Verificado el 30 de noviembre de 2026 con `pnpm build`, `pnpm crypto:verify`, `pnpm auth:verify` y `git diff --check`. Mailpit confirmó el envío al buzón asignado y que el correo no revela datos del relevo. La integración prueba respuesta genérica para enlace desconocido, caducidad, reemplazo e invalidez del código anterior, cinco fallos por desafío, límite acumulado de diez, un solo uso, cooldown, cinco envíos diarios por buzón, cookies separadas, sesiones simultáneas, cierre de sesión y caducidad por siete días sin actividad manipulando el reloj de PostgreSQL. El script elimina cuentas y mensajes sintéticos al finalizar.
 
 <a id="t10"></a>
 ## T10 · Consultar y confirmar una versión

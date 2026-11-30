@@ -9,6 +9,7 @@ import { DatabaseModule } from "./database.module";
 import { DatabaseService } from "./database.service";
 import { CardsModule } from "./cards/cards.module";
 import { HandoffsModule } from "./handoffs/handoffs.module";
+import { InvitationsModule } from "./invitations/invitations.module";
 
 const localEnvironment = resolve(__dirname, "../../../.env");
 
@@ -49,7 +50,7 @@ class AppController {
   }
 }
 
-@Module({ imports: [DatabaseModule, AuthModule, CardsModule, HandoffsModule], controllers: [AppController] })
+@Module({ imports: [DatabaseModule, AuthModule, CardsModule, HandoffsModule, InvitationsModule], controllers: [AppController] })
 class AppModule {}
 
 async function bootstrap() {
