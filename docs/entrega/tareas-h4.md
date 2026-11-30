@@ -9,11 +9,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [Procedimiento de operación](../auditoria/operacion.md) · [ADR-003](../adr/003-sin-copias.md).
 
-**Entrega.** Ejecutar el procedimiento en un entorno de ensayo con configuración equivalente al VPS, registrar migración, rotación y respuesta a un incidente simulado.
+**Entrega.** Proveer un perfil local de ensayo con proxy de borde, límites por IP, readiness y servicios privados; ejecutar con datos ficticios el procedimiento de despliegue, migración, verificación de claves y recuperación ante un fallo simulado. Mantener el inventario real del VPS separado del repositorio.
 
-**Aceptación.** Solo se exponen servicios públicos previstos. Un despliegue fallido permite volver a una versión compatible. Se documentan pérdida posible y migraciones irreversibles.
+**Aceptación.** (1) El ensayo publica solo el proxy en loopback; API, PostgreSQL y Mailpit no reciben puertos públicos. El ejemplo de desarrollo puede mantener puertos de loopback para depuración y no se presenta como despliegue real. (2) La limitación usa la IP de conexión observada por Nginx, no `X-Forwarded-For` aportado por el cliente; el upstream sobrescribe esa cabecera. (3) Readiness espera por PostgreSQL y queda fuera de las rutas públicas del proxy. (4) Un fallo simulado se detecta y el servicio vuelve a estado saludable tras reiniciar. (5) La secuencia de versión anterior/nueva explica compatibilidad de esquema y migración hacia delante; no se promete rollback de datos. (6) Se conserva la decisión de no tener copias y se registra su pérdida irreversible. Configuración de dominio, TLS, alojamiento, política de logs y proveedores efectivos se completan y revisan al preparar el VPS real.
 
-**Evidencia.** Acta de operación y revisión de configuración sin secretos.
+**Evidencia.** [Acta T30](../evidencia/t30/acta.md), configuración de ensayo con valores ficticios y revisión de que `.env`, claves y ficheros privados de producción permanecen fuera de Git. La ejecución local no sustituye el ensayo contra el proveedor/VPS elegido.
 
 <a id="t31"></a>
 ## T31 · Auditar producto, privacidad, seguridad y accesibilidad

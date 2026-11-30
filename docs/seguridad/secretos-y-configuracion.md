@@ -35,5 +35,6 @@ Detener el push o la integración. Revocar o rotar la credencial de inmediato, a
 - [`.env.example`](../../.env.example) muestra los nombres de variables de una instalación local.
 - [`.env.test.example`](../../.env.test.example) muestra la configuración de pruebas ficticia.
 - [`compose.example.yaml`](../../compose.example.yaml) y [`Dockerfile.example`](../../Dockerfile.example) son plantillas locales no aptas para producción.
+- [`nginx.rehearsal.example.conf`](../../nginx.rehearsal.example.conf) es una plantilla de ensayo local, sin TLS ni dominio/credenciales reales; sus umbrales son didácticos y no se deben trasladar sin revisión.
 
 Las variables declaradas en las plantillas se actualizarán cuando las tareas de arquitectura definan los nombres usados por la aplicación. No copiar en ellas valores obtenidos de una cuenta o servidor.
