@@ -1,6 +1,10 @@
 # Acta T23 · Passkeys y Google OIDC
 
-**Estado:** implementación verificada en la rama `feat/t23-passkeys-google-v2`; pendiente de PR, revisión automática de secretos y merge a `main`.
+**Estado:** integrada en `main` mediante [PR #41](https://github.com/elkangri23/pasa-el-testigo/pull/41).
+
+**Commit de la tarea:** `1851beb14cdffef23bcd424aa72c468629d986fc` · **merge:** `c2d0829d4e30a4caedde8b23349c996223c2dc97`.
+
+**Control de secretos:** GitGuardian Security Checks · correcto en PR #41.
 
 **ADR:** [ADR-015 · Passkeys y Google OIDC](../../adr/015-passkeys-y-google.md).
 
@@ -20,7 +24,12 @@
 | `pnpm build` | Correcto: contratos, web y API. |
 | `pnpm auth:verify` | Correcto: disponibilidad Google, opciones de registro passkey, rechazo de desafío repetido, reautenticación por contraseña, cuentas sin contraseña, dos retiradas simultáneas con resultado 200/409 y protección del método restante. |
 | `git diff --check` | Sin errores de formato; quedan avisos de conversión de fin de línea de Git en archivos LF. |
+| GitGuardian Security Checks en PR #41 | Correcto: no se detectaron secretos. |
 
 ## Alcance de esta evidencia
 
 La prueba automatizada usa la configuración ficticia de Google y no realiza una autorización real contra Google. Tampoco completa la ceremonia criptográfica con un autenticador físico o virtual: verifica la generación y consumo del desafío, así como el rechazo de replay. Antes de habilitar Google en una instancia hay que configurar su cliente OAuth y URI de retorno propios; antes de publicar passkeys hay que servir la aplicación con HTTPS y el RP ID definitivo.
+
+## Revisión del control de secretos
+
+El primer PR (#40) fue sustituido porque GitGuardian detectó como contraseña genérica el nombre de una cabecera sintética de sesión generada en tiempo de ejecución en la prueba. No era una credencial fija ni real. Se renombró el encabezado en el fixture y se abrió la PR #41 desde `main`, sin reescribir historial compartido. El control pasó en la PR integrada.
