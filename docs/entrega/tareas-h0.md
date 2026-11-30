@@ -11,9 +11,9 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrega.** Crear el monorepo pnpm, web Next.js, API NestJS y paquete de contratos en TypeScript. Documentar las versiones elegidas y el arranque local.
 
-**Aceptación.** Desde una copia limpia se resuelven dependencias con el fichero de bloqueo y ambas aplicaciones arrancan con la configuración de ejemplo.
+**Aceptación.** Desde una copia limpia se resuelven dependencias con `pnpm install --frozen-lockfile` y ambas aplicaciones arrancan sin credenciales reales. El archivo `.env.example` muestra únicamente valores ficticios.
 
-**Evidencia.** Instrucciones reproducibles, versiones y salida de arranque depurada.
+**Evidencia.** Verificado el 30 de noviembre de 2026 con Node 24.22.1, pnpm 12.16.1, Next.js 16.4.6, React 19.3.1, NestJS 12.6.3 y TypeScript 5.9.3. `pnpm install --frozen-lockfile` terminó con el lockfile al día. `pnpm build` terminó correctamente. `pnpm dev` levantó web en 127.0.0.1:3000 y API en 127.0.0.1:3001. Ambas respondieron HTTP 200. La API devolvió `{"service":"pasa-el-testigo-api","status":"ready"}`. Los servidores se apagaron después de la comprobación.
 
 <a id="t02"></a>
 ## T02 · Conectar API y persistencia local

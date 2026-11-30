@@ -4,7 +4,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 
 | Tarea | Hito | Depende de | Estado | Evidencia o bloqueo |
 |---|---|---|---|---|
-| [T01 · Crear el espacio de trabajo](tareas-h0.md#t01) | H0 | — | Pendiente | — |
+| [T01 · Crear el espacio de trabajo](tareas-h0.md#t01) | H0 | — | En revisión | rama `build/t01-monorepo-pnpm`, instalación congelada y build verificados, evidencia funcional en la tarjeta. |
 | [T02 · Conectar API y persistencia local](tareas-h0.md#t02) | H0 | T01 | Pendiente | — |
 | [T03 · Preparar protección de campos sensibles](tareas-h0.md#t03) | H0 | T02 | Pendiente | — |
 | [T04 · Registrar y verificar al creador](tareas-h1.md#t04) | H1 | T02 | Pendiente | — |
