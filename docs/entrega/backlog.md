@@ -14,7 +14,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T08 · Emitir invitaciones individuales](tareas-h1.md#t08) | H1 | T07 | Hecha | [PR #10](https://github.com/elkangri23/pasa-el-testigo/pull/10) · merge `2d92674` |
 | [T09 · Verificar el buzón del destinatario](tareas-h1.md#t09) | H1 | T08 | Hecha | [PR #12](https://github.com/elkangri23/pasa-el-testigo/pull/12) · merge `00aedcf` |
 | [T10 · Consultar y confirmar una versión](tareas-h1.md#t10) | H1 | T09 | Hecha | [PR #14](https://github.com/elkangri23/pasa-el-testigo/pull/14) · merge `2fc0dcb` |
-| [T11 · Corregir destinatario y terminar acceso](tareas-h1.md#t11) | H1 | T10 | En revisión | `pnpm build`, `pnpm crypto:verify`, `pnpm auth:verify`, `pnpm db:migrate` y `git diff --check` pasan; PR e integración pendientes. |
+| [T11 · Corregir destinatario y terminar acceso](tareas-h1.md#t11) | H1 | T10 | Hecha | [PR #16](https://github.com/elkangri23/pasa-el-testigo/pull/16) · merge `507c2c0`; pruebas y criterios de aceptación completados. |
 | [T12 · Demostrar el MVP de Lilo](tareas-h1.md#t12) | H1 | T11 | Pendiente | — |
 | [T13 · Asignar permisos de colaboración](tareas-h2.md#t13) | H2 | T05 | Pendiente | — |
 | [T14 · Adjuntar y servir fotos autorizadas](tareas-h2.md#t14) | H2 | T07, T11 | Pendiente | — |
