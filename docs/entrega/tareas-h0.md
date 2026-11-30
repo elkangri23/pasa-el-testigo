@@ -35,8 +35,8 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [ADR-004](../adr/004-claves.md).
 
-**Entrega.** Aplicar el diseño de claves de ADR-004 una vez elegido para el entorno. Construir escritura, lectura y rotación con datos ficticios.
+**Entrega.** Cifrar valores sensibles con AES-256-GCM y claves versionadas locales, separadas de la base de datos y Git. Proveer generación privada de clave, migración de almacenamiento, verificación de cifrado y rotación reanudable.
 
-**Aceptación.** La base y los logs carecen del valor original. Un fallo de clave impide leer, una rotación interrumpida se puede reanudar.
+**Aceptación.** La clave local se genera sin imprimirse y `.env` permanece ignorado por Git. Un valor sintético se cifra y descifra con su contexto; otro contexto o una clave ausente no permiten leerlo. La base contiene solo el sobre cifrado. La rotación admite varias claves, procesa por lotes de forma idempotente y se puede reanudar desde el principio tras una interrupción sin volver a cifrar los valores ya migrados.
 
-**Evidencia.** Muestra saneada de formato y ensayo de interrupción.
+**Evidencia.** Verificado el 30 de noviembre de 2026. `git check-ignore -v .env` confirmó la exclusión. `pnpm keys:generate` creó una clave local sin imprimirla; `pnpm keys:add` añadió una segunda y se activó conservando ambas en `.env`. `pnpm install --frozen-lockfile` y `pnpm build` finalizaron correctamente. `docker compose -f compose.example.yaml up --build -d` levantó PostgreSQL y la API, aplicó `0002_sensitive_values` y `/api/v1/health/ready` devolvió `ready` con la base `up`. `pnpm crypto:verify` verificó cifrado/descifrado, contexto de campo, rechazo de una clave no disponible y ciphertext en PostgreSQL sin el texto sintético. Para la rotación real se insertaron dos valores sintéticos con la clave anterior; `rotate-sensitive-values.mjs --limit=1` migró uno y se detuvo, la pasada siguiente migró el restante y comprobó ambos con la clave nueva, y una repetición no los volvió a cifrar. Se eliminaron los valores sintéticos al terminar. Los mensajes de herramientas no mostraron material de clave.
