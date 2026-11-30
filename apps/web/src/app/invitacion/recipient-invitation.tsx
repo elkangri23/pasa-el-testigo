@@ -36,6 +36,10 @@ const fieldLabels: Record<string, string> = {
   "profile.functioning.mobility": "Movilidad · nivel, significado y nota",
   "profile.functioning.vision": "Visión · nivel, significado y nota",
   "profile.functioning.hearing": "Audición · nivel, significado y nota",
+  "profile.school": "Colegio y actividades",
+  "profile.authorizedContacts": "Contactos autorizados",
+  "exchange.belongings": "Intercambio · pertenencias",
+  "exchange.note": "Intercambio · nota",
   "feeding.food": "Alimentación · comida",
   "feeding.quantity": "Alimentación · cantidad",
   "feeding.unit": "Alimentación · unidad",
@@ -67,7 +71,8 @@ const structuredLabels: Record<string, string> = {
   medications: "Pautas", name: "Nombre", dose: "Cantidad indicada", when: "Cuándo",
   consult: "A quién consultar", relationship: "Relación", phone: "Teléfono", email: "Correo",
   notes: "Notas", situation: "Situación", action: "Qué hacer", level: "Nivel", meaning: "Significado",
-  note: "Nota"
+  note: "Nota", purpose: "Motivo de contacto", handoffInstructions: "Entrega o recogida",
+  status: "Qué ocurre", item: "Pertenencia"
 };
 
 function formatStructuredValue(value: unknown): string[] {
@@ -80,6 +85,7 @@ function formatStructuredValue(value: unknown): string[] {
     const meaning = (value as Record<string, unknown>).meaning;
     const duplicateMeaning = level === "unknown" && meaning === "No lo sé / no evaluado" || level === "not_applicable" && meaning === "No aplica";
     return entries.flatMap(([key, item]) => {
+      if (key === "status" && typeof item === "string") item = ({ carry: "Va con el niño", return: "Debe volver", stays: "Se queda aquí", forgotten: "Se ha olvidado" } as Record<string, string>)[item] ?? item;
       if (key === "meaning" && duplicateMeaning) return [];
       if (key === "level" && item === "unknown") item = "No lo sé / no evaluado";
       if (key === "level" && item === "not_applicable") item = "No aplica";

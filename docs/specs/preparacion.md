@@ -10,6 +10,8 @@ La segunda pantalla permite cero, uno o dos destinatarios en filas separadas. Ca
 
 `POST /handoffs` crea el borrador con `cardIds`, `startLocal`, `endLocal`, `timeZone`, `note` y `recipients`. `GET /handoffs` lista los borradores propios; `GET /handoffs/{id}` recupera uno y sus selecciones; `PATCH /handoffs/{id}` guarda esos mismos campos junto a `revision`. El servidor deriva `owner_id` de la sesión, exige fichas propias no archivadas, cifra nota/nombres/correos y aplica actualización condicional por revisión. Un conflicto devuelve `409 REVISION_CHANGED`; un borrador ajeno o inexistente devuelve `404`.
 
+Para la plantilla `person/child`, el borrador también acepta `exchange`, un mapa opcional `{[cardId]: {note, belongings}}`. La pertenencia exige un objeto y una situación entre `carry`, `return`, `stays` y `forgotten`, más ubicación opcional. El servidor verifica que cada ID sea una ficha infantil seleccionada, limita a 30 filas y cifra el mapa con contexto ligado al relevo. Al reabrir, el titular recupera sus datos. La selección de `exchange.belongings` y `exchange.note` es explícita por persona, igual que el resto de los campos. Una ocasión nueva no hereda el intercambio de otra.
+
 ### Selección y previsualización implementadas para T07
 
 Las rutas del catálogo proceden del servidor y solo incluyen campos con valor. Cada destinatario puede elegir campos distintos de cada ficha. El servidor valida las rutas contra una lista permitida, vuelve a comprobar que la ficha pertenece al borrador/titular y nunca acepta una lista de campos que amplíe el acceso. El identificador de destinatario permanece estable al guardar el borrador si no cambia su correo; sustituir el correo crea una identidad nueva y elimina su selección.

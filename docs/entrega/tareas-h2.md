@@ -44,11 +44,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrada.** [T06](../entrega/tareas-h1.md#t06), [T15](../entrega/tareas-h2.md#t15). [Spec de trabajo](../specs/fichas.md) · [v1.2 §4.3](../../Pasa_el_Testigo_Especificacion.md) · [CU10](../producto/casos-de-uso.md#cu10).
 
-**Entrega.** Implementar ficha de niño y pertenencias de cada intercambio. Mantener colegio, rutinas y contactos reutilizables.
+**Entrega.** Crear la plantilla `person/child` con rutina, colegio/actividad y contactos autorizados reutilizables. Guardar pertenencias y nota en el borrador puntual, cifrarlas por relevo y permitir seleccionar esos campos por destinatario. Admitir hasta 30 pertenencias con situación «va con el niño», «debe volver», «se queda aquí» u «olvidada», y ubicación opcional. Aplicar [ADR-012](../adr/012-intercambios-por-ocasion.md).
 
-**Aceptación.** Cambiar la mochila del segundo viernes conserva rutinas y deja intacta la lista del primero.
+**Aceptación.** Crear dos borradores para viernes distintos con una sola ficha infantil: el segundo tiene una lista distinta, la rutina/colegio compartidos se conservan en ambos y la primera lista no cambia. El titular solo devuelve al destinatario los campos del intercambio marcados en su selección. El ciphertext no contiene los nombres de las pertenencias en claro.
 
-**Evidencia.** Dos ocurrencias ficticias con listas distintas.
+**Evidencia.** [Acta T16](../evidencia/t16/acta.md): dos borradores ficticios con listas distintas, dato reusable presente en ambas proyecciones y ausencia de filtración del campo no seleccionado.
 
 <a id="t17"></a>
 ## T17 · Completar plantas y espacios

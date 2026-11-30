@@ -25,6 +25,7 @@ export type HandoffInput = {
   endLocal: unknown;
   timeZone: unknown;
   note: unknown;
+  exchange: unknown;
   recipients: unknown;
 };
 export type HandoffUpdate = HandoffInput & { revision: unknown };
@@ -40,6 +41,7 @@ type Handoff = {
   endsAt: Date;
   timeZone: string;
   note: string;
+  exchange: Record<string, { note: string; belongings: Array<{ item: string; status: string; location: string }> }>;
   cardIds: string[];
   recipients: Array<Recipient & { id: string }>;
   selections: HandoffSelection[];
@@ -104,6 +106,36 @@ function normalizeRecipients(value: unknown): Recipient[] {
     throw new BadRequestException("Cada destinatario necesita un correo diferente.");
   }
   return recipients;
+}
+
+function normalizeExchange(value: unknown): Handoff["exchange"] {
+  if (value === undefined || value === null) return {};
+  const source = record(value);
+  if (!source) throw new BadRequestException("El intercambio debe tener un formato válido.");
+  const output: Handoff["exchange"] = {};
+  for (const [cardId, entry] of Object.entries(source)) {
+    if (!idPattern.test(cardId)) throw new BadRequestException("El intercambio contiene una ficha no válida.");
+    const item = record(entry);
+    if (!item || !Array.isArray(item.belongings) || item.belongings.length > 30) {
+      throw new BadRequestException("La lista del intercambio admite hasta 30 pertenencias.");
+    }
+    const statuses = new Set(["carry", "return", "stays", "forgotten"]);
+    const pendingRows = item.belongings.filter((entry) => {
+      const row = record(entry);
+      return !row || typeof row.item !== "string" || row.item.trim().length > 0;
+    });
+    const belongings = pendingRows.map((entry, index) => {
+      const row = record(entry);
+      if (!row) throw new BadRequestException(`La pertenencia ${index + 1} no es válida.`);
+      const status = shortText(row.status, `La situación de la pertenencia ${index + 1}`, 20);
+      if (!statuses.has(status)) throw new BadRequestException(`La situación de la pertenencia ${index + 1} no está admitida.`);
+      const name = shortText(row.item, `La pertenencia ${index + 1}`, 160);
+      if (!name) throw new BadRequestException(`Escribe el nombre de la pertenencia ${index + 1}.`);
+      return { item: name, status, location: shortText(row.location, `Dónde se queda la pertenencia ${index + 1}`, 200) };
+    });
+    output[cardId] = { note: shortText(item.note, "La nota del intercambio", 1000), belongings };
+  }
+  return output;
 }
 
 function formatter(timeZone: string): Intl.DateTimeFormat {
@@ -205,14 +237,17 @@ export class HandoffsService {
     const account = await this.auth.getSession(token);
     const data = this.normalize(input);
     await this.assertCards(account.id, data.cardIds);
+    await this.assertChildExchanges(account.id, data.cardIds, data.exchange);
     const id = randomUUID();
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
       await client.query(
-        `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [id, account.id, data.startsAt, data.endsAt, data.timeZone, this.encryption.encrypt(data.note, `handoffs:${id}:note`)]
+        `INSERT INTO handoffs (id, owner_id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, account.id, data.startsAt, data.endsAt, data.timeZone,
+          this.encryption.encrypt(data.note, `handoffs:${id}:note`),
+          this.encryption.encrypt(JSON.stringify(data.exchange), `handoffs:${id}:exchange`)]
       );
       await this.replaceCards(client, id, data.cardIds);
       await this.replaceRecipients(client, id, data.recipients);
@@ -234,15 +269,17 @@ export class HandoffsService {
     }
     const data = this.normalize(input);
     await this.assertCards(account.id, data.cardIds);
+    await this.assertChildExchanges(account.id, data.cardIds, data.exchange);
     const client = await this.database.pool.connect();
     try {
       await client.query("BEGIN");
       const updated = await client.query(
         `UPDATE handoffs SET starts_at = $1, ends_at = $2, time_zone = $3,
-           note_ciphertext = $4, revision = revision + 1, updated_at = now()
-         WHERE id = $5 AND owner_id = $6 AND revision = $7 AND status = 'draft'
+           note_ciphertext = $4, exchange_ciphertext = $5, revision = revision + 1, updated_at = now()
+         WHERE id = $6 AND owner_id = $7 AND revision = $8 AND status = 'draft'
          RETURNING id`,
-        [data.startsAt, data.endsAt, data.timeZone, this.encryption.encrypt(data.note, `handoffs:${id}:note`), id, account.id, input.revision]
+        [data.startsAt, data.endsAt, data.timeZone, this.encryption.encrypt(data.note, `handoffs:${id}:note`),
+          this.encryption.encrypt(JSON.stringify(data.exchange), `handoffs:${id}:exchange`), id, account.id, input.revision]
       );
       if (!updated.rowCount) {
         const existing = await client.query(
@@ -270,6 +307,10 @@ export class HandoffsService {
   async getFields(token: string | null, id: string) {
     const account = await this.auth.getSession(token);
     const draft = await this.readDraft(account.id, id);
+    const exchangeCiphertext = await this.database.pool.query<{ exchange_ciphertext: string }>(
+      "SELECT exchange_ciphertext FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft'", [id, account.id]
+    );
+    const exchanges = this.decryptExchange(id, exchangeCiphertext.rows[0]?.exchange_ciphertext);
     const result = await this.database.pool.query<{
       id: string; subtype: string; payload_ciphertext: string; revision: number;
     }>(
@@ -282,6 +323,7 @@ export class HandoffsService {
     return Promise.all(result.rows.map(async (card) => {
       const payload = record(this.readCardPayload(card.id, card.payload_ciphertext)) ?? {};
       payload.photo = await this.photos.currentForCard(card.id);
+      if (card.subtype === "child") payload.exchange = exchanges[card.id] ?? { note: "", belongings: [] };
       return {
         id: card.id,
         subtype: card.subtype,
@@ -386,8 +428,8 @@ export class HandoffsService {
     let preview: { recipientId: string; snapshot: string; generatedAt: Date; baseCardRevisions: Record<string, number> };
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
-      const handoff = await client.query<{ revision: number; starts_at: Date; note_ciphertext: string }>(
-        "SELECT revision, starts_at, note_ciphertext FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft' FOR UPDATE",
+      const handoff = await client.query<{ revision: number; starts_at: Date; note_ciphertext: string; exchange_ciphertext: string }>(
+        "SELECT revision, starts_at, note_ciphertext, exchange_ciphertext FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft' FOR UPDATE",
         [id, account.id]
       );
       const row = handoff.rows[0];
@@ -395,6 +437,7 @@ export class HandoffsService {
       if (row.revision !== input.revision) {
         throw new ConflictException({ code: "REVISION_CHANGED", message: "El borrador cambió en otra sesión. Recarga antes de previsualizar." });
       }
+      const exchanges = this.decryptExchange(id, row.exchange_ciphertext);
       const recipient = await client.query<{ id: string }>(
         "SELECT id FROM handoff_recipients WHERE id = $1 AND handoff_id = $2 FOR UPDATE",
         [input.recipientId, id]
@@ -412,8 +455,8 @@ export class HandoffsService {
       const cards = [] as Array<{ id: string; revision: number; payload: unknown; selectedFields: string[] }>;
       const baseCardRevisions: Record<string, number> = {};
       for (const selection of selections.rows) {
-        const cardRow = await client.query<{ id: string; revision: number; payload_ciphertext: string }>(
-          `SELECT c.id, c.revision, c.payload_ciphertext
+        const cardRow = await client.query<{ id: string; subtype: string; revision: number; payload_ciphertext: string }>(
+          `SELECT c.id, c.subtype, c.revision, c.payload_ciphertext
            FROM cards c JOIN handoff_cards hc ON hc.card_id = c.id AND hc.handoff_id = $2
            WHERE c.id = $1 AND c.owner_id = $3 AND c.archived_at IS NULL FOR SHARE OF c`,
           [selection.card_id, id, account.id]
@@ -422,6 +465,9 @@ export class HandoffsService {
         if (!card) throw new NotFoundException("Una ficha seleccionada no está disponible.");
         const payload = record(this.readCardPayload(card.id, card.payload_ciphertext)) ?? {};
         payload.photo = await this.photos.currentForCard(card.id);
+        if (card.subtype === "child") {
+          payload.exchange = exchanges[card.id] ?? { note: "", belongings: [] };
+        }
         cards.push({
           id: card.id,
           revision: card.revision,
@@ -439,6 +485,7 @@ export class HandoffsService {
       const snapshot = JSON.stringify({
         startsAt: row.starts_at.toISOString(),
         note: this.encryption.decrypt(row.note_ciphertext, `handoffs:${id}:note`),
+        exchange: this.decryptExchange(id, row.exchange_ciphertext),
         cards
       });
       const encrypted = this.encryption.encrypt(snapshot, `handoffs:${id}:recipients:${input.recipientId}:preview`);
@@ -1027,8 +1074,31 @@ export class HandoffsService {
       endsAt,
       cardIds: normalizeIds(input.cardIds),
       note: shortText(input.note, "La nota del periodo", 2000),
+      exchange: normalizeExchange(input.exchange),
       recipients: normalizeRecipients(input.recipients)
     };
+  }
+
+  private async assertChildExchanges(ownerId: string, cardIds: string[], exchange: Handoff["exchange"]): Promise<void> {
+    const ids = Object.keys(exchange);
+    if (ids.some((id) => !cardIds.includes(id))) throw new BadRequestException("El intercambio solo puede referirse a fichas de este relevo.");
+    if (!ids.length) return;
+    const result = await this.database.pool.query<{ id: string; subtype: string }>(
+      "SELECT id, subtype FROM cards WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND archived_at IS NULL",
+      [ids, ownerId]
+    );
+    if (result.rowCount !== ids.length || result.rows.some((card) => card.subtype !== "child")) {
+      throw new BadRequestException("Las pertenencias del intercambio solo se admiten en fichas de niño o niña seleccionadas.");
+    }
+  }
+
+  private decryptExchange(id: string, ciphertext?: string): Handoff["exchange"] {
+    if (!ciphertext) return {};
+    try {
+      return normalizeExchange(JSON.parse(this.encryption.decrypt(ciphertext, `handoffs:${id}:exchange`)));
+    } catch {
+      throw new InternalServerErrorException("No se ha podido leer el intercambio guardado.");
+    }
   }
 
   private async assertCards(ownerId: string, cardIds: string[]): Promise<void> {
@@ -1087,9 +1157,9 @@ export class HandoffsService {
 
   private async readDraft(ownerId: string, id: string): Promise<Handoff> {
     const result = await this.database.pool.query<{
-      id: string; starts_at: Date; ends_at: Date; time_zone: string; note_ciphertext: string; revision: number; updated_at: Date;
+      id: string; starts_at: Date; ends_at: Date; time_zone: string; note_ciphertext: string; exchange_ciphertext: string; revision: number; updated_at: Date;
     }>(
-      `SELECT id, starts_at, ends_at, time_zone, note_ciphertext, revision, updated_at
+      `SELECT id, starts_at, ends_at, time_zone, note_ciphertext, exchange_ciphertext, revision, updated_at
        FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft'`,
       [id, ownerId]
     );
@@ -1112,6 +1182,7 @@ export class HandoffsService {
       endsAt: row.ends_at,
       timeZone: row.time_zone,
       note: this.encryption.decrypt(row.note_ciphertext, `handoffs:${id}:note`),
+      exchange: this.decryptExchange(id, row.exchange_ciphertext),
       cardIds: cards.rows.map((card) => card.card_id),
       recipients: recipientRows.rows.map((recipient) => ({
         id: recipient.id,

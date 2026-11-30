@@ -34,6 +34,7 @@ let lastId = "00000000-0000-0000-0000-000000000000";
 let rotatedCount = 0;
 let visitedCount = 0;
 let rotatedPhotos = 0;
+let rotatedExchanges = 0;
 
 if ((!Number.isSafeInteger(limit) && limit !== Number.POSITIVE_INFINITY) || limit <= 0) {
   process.stderr.write("The optional row limit must be a positive integer.\n");
@@ -81,9 +82,22 @@ try {
     if (page.rowCount < batchSize || rotatedCount >= limit) break;
   }
 
+  const exchanges = await pool.query("SELECT id, exchange_ciphertext FROM handoffs WHERE exchange_ciphertext <> '' ORDER BY id");
+  for (const row of exchanges.rows) {
+    if (rotatedCount + rotatedExchanges >= limit) break;
+    visitedCount += 1;
+    const replacement = cipher.rotate(row.exchange_ciphertext, "handoffs:" + row.id + ":exchange");
+    if (replacement === row.exchange_ciphertext) continue;
+    const updated = await pool.query(
+      "UPDATE handoffs SET exchange_ciphertext = $2 WHERE id = $1 AND exchange_ciphertext = $3",
+      [row.id, replacement, row.exchange_ciphertext]
+    );
+    rotatedExchanges += updated.rowCount ?? 0;
+  }
+
   const photos = await pool.query("SELECT id FROM photos ORDER BY id");
   for (const photo of photos.rows) {
-    if (rotatedCount + rotatedPhotos >= limit) break;
+    if (rotatedCount + rotatedExchanges + rotatedPhotos >= limit) break;
     visitedCount += 1;
     const path = resolve(photoDirectory, photo.id + ".enc");
     const encrypted = await readFile(path);
@@ -100,7 +114,7 @@ try {
   }
 
   process.stdout.write(
-    "Visited " + visitedCount + " encrypted values and photos; rotated " + rotatedCount + " values and " + rotatedPhotos + " photos.\n"
+    "Visited " + visitedCount + " encrypted values, exchanges and photos; rotated " + rotatedCount + " values, " + rotatedExchanges + " exchanges and " + rotatedPhotos + " photos.\n"
   );
 } catch {
   process.stderr.write("Key rotation stopped safely. Rerun it after correcting the issue.\n");

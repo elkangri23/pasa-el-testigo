@@ -74,6 +74,7 @@ export default function NewCardPage() {
             </> : <>
               <option value="adult">Persona adulta</option>
               <option value="older_adult">Persona mayor</option>
+              <option value="child">Niño o niña</option>
             </>}
           </select>
           {error ? <p className="form-error" role="alert">{error}</p> : null}

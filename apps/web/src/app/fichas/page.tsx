@@ -49,7 +49,7 @@ export default function CardsPage() {
               <li key={card.id}>
                 <Link className="card-link" href={`/fichas/${card.id}`}>
                   <span className="card-icon" aria-hidden="true">{card.category === "person" ? "👤" : "🐾"}</span>
-                  <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "older_adult" ? "Persona · persona mayor" : "Persona · adulta" : `Mascota · ${card.subtype === "dog" ? "perro" : card.subtype === "cat" ? "gato" : "otra mascota"}`} · {card.permission === "owner" ? "Titular" : card.permission === "edit" ? "Puede editar" : "Solo consulta"}</small></span>
+                  <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "child" ? "Persona · niño o niña" : card.subtype === "older_adult" ? "Persona · persona mayor" : "Persona · adulta" : `Mascota · ${card.subtype === "dog" ? "perro" : card.subtype === "cat" ? "gato" : "otra mascota"}`} · {card.permission === "owner" ? "Titular" : card.permission === "edit" ? "Puede editar" : "Solo consulta"}</small></span>
                   <span className="card-arrow" aria-hidden="true">›</span>
                 </Link>
               </li>

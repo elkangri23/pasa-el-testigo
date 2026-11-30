@@ -16,6 +16,8 @@ type PersonProfile = {
   contact: { name: string; relationship: string; phone: string; email: string; notes: string };
   emergency: { situation: string; action: string; contact: string };
   functioning: Record<PersonScaleDimension, { level: PersonScaleLevel; meaning: string; note: string }>;
+  school: { name: string; location: string; schedule: string; handoffInstructions: string };
+  authorizedContacts: Array<{ name: string; relationship: string; purpose: string; phone: string; email: string }>;
 };
 type PetPayload = { name: string; preferredName: string; profile: PersonProfile; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string }; photo?: CardPhoto | null };
 type CardResult = { category: "pet" | "person"; payload: PetPayload; revision: number; subtype: string; permission?: "owner" | "read" | "edit" };
@@ -33,6 +35,8 @@ function emptyPersonProfile(): PersonProfile {
     health: { allergies: "", instructions: "", medications: [] },
     contact: { name: "", relationship: "", phone: "", email: "", notes: "" },
     emergency: { situation: "", action: "", contact: "" },
+    school: { name: "", location: "", schedule: "", handoffInstructions: "" },
+    authorizedContacts: [],
     functioning: { mobility: emptyScale("mobility"), vision: emptyScale("vision"), hearing: emptyScale("hearing") }
   };
 }
@@ -101,6 +105,8 @@ export default function CardEditor({ cardId }: { cardId: string }) {
           health: { ...emptyPersonProfile().health, ...card.payload.profile?.health },
           contact: { ...emptyPersonProfile().contact, ...card.payload.profile?.contact },
           emergency: { ...emptyPersonProfile().emergency, ...card.payload.profile?.emergency },
+          school: { ...emptyPersonProfile().school, ...card.payload.profile?.school },
+          authorizedContacts: card.payload.profile?.authorizedContacts ?? [],
           functioning: { ...emptyPersonProfile().functioning, ...card.payload.profile?.functioning }
         }, veterinarians: {
           trusted: { ...emptyVet(), ...card.payload.veterinarians?.trusted },
@@ -401,6 +407,31 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             </fieldset>)}
             {payload.profile.routines.length === 0 ? <p className="empty-inline">No hay rutinas añadidas.</p> : null}
           </section>
+          {subtype === "child" ? <>
+            <section className="editor-section" aria-labelledby="school-title">
+              <h2 id="school-title">Colegio y actividades</h2>
+              <div className="field-grid">
+                <label>Centro o actividad<input maxLength={160} value={payload.profile.school.name} onChange={(event) => updateProfile("school", { ...payload.profile.school, name: event.target.value })} /></label>
+                <label>Ubicación<input maxLength={240} value={payload.profile.school.location} onChange={(event) => updateProfile("school", { ...payload.profile.school, location: event.target.value })} /></label>
+                <label>Horario<input maxLength={240} value={payload.profile.school.schedule} onChange={(event) => updateProfile("school", { ...payload.profile.school, schedule: event.target.value })} /></label>
+                <label className="field-wide">Indicaciones de entrega o recogida<textarea maxLength={600} rows={3} value={payload.profile.school.handoffInstructions} onChange={(event) => updateProfile("school", { ...payload.profile.school, handoffInstructions: event.target.value })} /></label>
+              </div>
+            </section>
+            <section className="editor-section" aria-labelledby="authorized-contacts-title">
+              <div className="section-heading"><div><h2 id="authorized-contacts-title">Contactos autorizados</h2><p className="field-help">Indica para qué se puede contactar con cada persona.</p></div>
+                <button className="small-action" disabled={payload.profile.authorizedContacts.length >= 12} type="button" onClick={() => updateProfile("authorizedContacts", [...payload.profile.authorizedContacts, { name: "", relationship: "", purpose: "", phone: "", email: "" }])}>Añadir contacto</button></div>
+              {payload.profile.authorizedContacts.map((contact, index) => <fieldset className="repeat-card" key={`authorized-contact-${index}`}>
+                <legend>Contacto {index + 1}</legend><div className="field-grid">
+                  <label>Nombre<input maxLength={120} value={contact.name} onChange={(event) => updateProfile("authorizedContacts", payload.profile.authorizedContacts.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></label>
+                  <label>Relación<input maxLength={100} value={contact.relationship} onChange={(event) => updateProfile("authorizedContacts", payload.profile.authorizedContacts.map((item, i) => i === index ? { ...item, relationship: event.target.value } : item))} /></label>
+                  <label className="field-wide">Para qué se puede contactar<input maxLength={240} value={contact.purpose} onChange={(event) => updateProfile("authorizedContacts", payload.profile.authorizedContacts.map((item, i) => i === index ? { ...item, purpose: event.target.value } : item))} /></label>
+                  <label>Teléfono<input maxLength={40} value={contact.phone} onChange={(event) => updateProfile("authorizedContacts", payload.profile.authorizedContacts.map((item, i) => i === index ? { ...item, phone: event.target.value } : item))} /></label>
+                  <label>Correo electrónico<input maxLength={254} type="email" value={contact.email} onChange={(event) => updateProfile("authorizedContacts", payload.profile.authorizedContacts.map((item, i) => i === index ? { ...item, email: event.target.value } : item))} /></label>
+                </div><button className="text-action danger-action" type="button" onClick={() => updateProfile("authorizedContacts", payload.profile.authorizedContacts.filter((_, i) => i !== index))}>Quitar contacto</button>
+              </fieldset>)}
+              {payload.profile.authorizedContacts.length === 0 ? <p className="empty-inline">No hay contactos autorizados añadidos.</p> : null}
+            </section>
+          </> : null}
           <section className="editor-section" aria-labelledby="supports-title">
             <div className="section-heading"><div><h2 id="supports-title">Apoyos</h2><p className="field-help">Describe la ayuda concreta y cómo prefiere recibirla.</p></div>
               <button className="small-action" disabled={payload.profile.supports.length >= 12} type="button" onClick={() => updateProfile("supports", [...payload.profile.supports, { need: "", preferredHelp: "", technicalAid: "", location: "" }])}>Añadir apoyo</button></div>
