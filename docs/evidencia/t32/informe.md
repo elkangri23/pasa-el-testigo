@@ -1,7 +1,7 @@
 # Informe T32 · Medición exploratoria de rendimiento y capacidad
 
-**Fecha:** 30-11-2026  
-**Revisión observada:** rama `feat/t32-rendimiento`, descendiente de `main` `b5a6be8`.  
+**Fecha:** 30-11-2026
+**Revisión observada:** rama `feat/t32-rendimiento`, descendiente de `main` `b5a6be8`.
 **Dictamen:** **medición insuficiente para aceptar capacidad o estimar usuarios concurrentes**. Se midieron tres rutas públicas en local aislado. No se midieron recorridos autenticados ni cargas con datos representativos.
 
 ## Entorno y reproducibilidad
