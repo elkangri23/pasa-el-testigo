@@ -79,11 +79,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [ADR-006](../adr/006-calendario.md).
 
-**Entrega.** Implementar las cuatro pautas con fecha final, edición de esta o esta y futuras, zonas y ampliación previa al fin.
+**Entrega.** Implementar las cuatro pautas (diaria, días elegidos, semanal y quincenal) con fin local inclusivo, conservar la hora en la zona IANA, materializar ocurrencias aisladas, editar esta o esta y las futuras, y ampliar antes del vencimiento. Rechazar sin cambios las series que contengan horas locales inexistentes o ambiguas.
 
-**Aceptación.** Un paseo a las 09:00 conserva la hora local al cambiar de estación. Editar una ocurrencia mantiene las anteriores. Un relevo vencido no se amplía.
+**Aceptación.** Un paseo a las 09:00 conserva la hora local al cambiar de estación. Editar una ocurrencia mantiene las anteriores; copiar cambios a futuras no cambia ninguna ocurrencia publicada. Cada fecha tiene invitaciones y vencimiento propios. Un relevo vencido no se amplía.
 
-**Evidencia.** Serie a ambos lados del cambio horario y excepción aislada.
+**Evidencia.** [Acta T19](../evidencia/t19/acta.md): calendario civil a ambos lados del cambio horario, serie materializada con contextos cifrados independientes, edición aislada, propagación de cambios a futuros y rechazo atómico si ya hay una ocurrencia futura publicada.
 
 <a id="t20"></a>
 ## T20 · Publicar cambios importantes

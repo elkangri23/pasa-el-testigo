@@ -809,6 +809,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
     endLocal: "2027-01-17T11:00",
     timeZone: "Europe/Madrid",
     note: "Nota privada sintética de este relevo",
+    recurrence: { rule: { frequency: "weekly" }, untilDate: "2027-01-29" },
     recipients: [
       { name: "Ana Ejemplo", email: inviteEmails[0] },
       { name: "Luis Ejemplo", email: inviteEmails[1] }
@@ -972,6 +973,70 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
     assert.equal(previewResponse.status, 201);
   }
 
+  const prematurePublish = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/publish`, {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, "Idempotency-Key": randomUUID() },
+    body: JSON.stringify({ revision: selectedDraft.revision })
+  });
+  assert.equal(prematurePublish.status, 409);
+  assert.equal((await prematurePublish.json()).code, "SERIES_NOT_PREPARED");
+  const seriesResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/repetitions`, {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({})
+  });
+  assert.equal(seriesResponse.status, 201);
+  const series = await seriesResponse.json();
+  assert.equal(series.occurrences.length, 3);
+  assert.deepEqual(series.occurrences.map((item) => item.date), ["2027-01-15", "2027-01-22", "2027-01-29"]);
+  assert.ok(series.occurrences.every((item) => item.status === "draft"));
+  assert.equal((await fetch(apiBase + `/handoffs/${encodeURIComponent(series.occurrences[1].id)}/repetitions`, { headers: { Cookie: otherCookie } })).status, 404);
+  const childResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(series.occurrences[1].id)}`, { headers: { Cookie: cookie } });
+  assert.equal(childResponse.status, 200);
+  const childDraft = await childResponse.json();
+  assert.equal(childDraft.recipients.length, 2);
+  assert.notEqual(childDraft.recipients[0].id, draft.recipients[0].id);
+  assert.deepEqual(childDraft.selections[0].cards, selectedDraft.selections[0].cards);
+  const childPreview = await fetch(apiBase + `/handoffs/${encodeURIComponent(childDraft.id)}/previews/${encodeURIComponent(childDraft.recipients[0].id)}`, { headers: { Cookie: cookie } });
+  assert.equal(childPreview.status, 200);
+  assert.equal((await childPreview.json()).during.startsAt, "2027-01-22T15:00:00.000Z");
+
+  const changedOccurrence = await fetch(apiBase + `/handoffs/${encodeURIComponent(childDraft.id)}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      cardIds: childDraft.cardIds, startLocal: "2027-01-22T16:00", endLocal: "2027-01-24T11:00",
+      timeZone: childDraft.timeZone, note: "Nota aislada de la segunda ocurrencia", recipients: childDraft.recipients,
+      exchange: childDraft.exchange, assetDetails: childDraft.assetDetails, recurrence: childDraft.recurrence,
+      revision: childDraft.revision
+    })
+  });
+  assert.equal(changedOccurrence.status, 200);
+  assert.equal((await changedOccurrence.json()).note, "Nota aislada de la segunda ocurrencia");
+  const unchangedFirstOccurrence = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}`, { headers: { Cookie: cookie } });
+  assert.equal((await unchangedFirstOccurrence.json()).note, changedInput.note);
+  const applyFutureResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/repetitions/apply-future`, {
+    method: "POST", headers: { Cookie: cookie }
+  });
+  const applyFutureBody = await applyFutureResponse.json();
+  assert.equal(applyFutureResponse.status, 201, JSON.stringify(applyFutureBody));
+  assert.equal(applyFutureBody.updated, 2);
+  const refreshedChild = await fetch(apiBase + `/handoffs/${encodeURIComponent(childDraft.id)}`, { headers: { Cookie: cookie } });
+  assert.equal((await refreshedChild.json()).note, changedInput.note);
+  const lastOccurrence = series.occurrences[2];
+  const lastDraftResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(lastOccurrence.id)}`, { headers: { Cookie: cookie } });
+  assert.equal(lastDraftResponse.status, 200);
+  const lastDraft = await lastDraftResponse.json();
+  const publishLastResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(lastDraft.id)}/publish`, {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, "Idempotency-Key": randomUUID() },
+    body: JSON.stringify({ revision: lastDraft.revision })
+  });
+  const publishLastBody = await publishLastResponse.json();
+  assert.equal(publishLastResponse.status, 201, JSON.stringify(publishLastBody));
+  const blockedFutureUpdate = await fetch(apiBase + `/handoffs/${encodeURIComponent(childDraft.id)}/repetitions/apply-future`, {
+    method: "POST", headers: { Cookie: cookie }
+  });
+  assert.equal(blockedFutureUpdate.status, 409);
+  assert.equal((await blockedFutureUpdate.json()).code, "PUBLISHED_FUTURE_OCCURRENCE");
+  const unchangedAfterConflict = await fetch(apiBase + `/handoffs/${encodeURIComponent(childDraft.id)}`, { headers: { Cookie: cookie } });
+  assert.equal((await unchangedAfterConflict.json()).note, changedInput.note);
+
   const idempotencyKey = randomUUID();
   const publishPath = "/handoffs/" + encodeURIComponent(draft.id) + "/publish";
   const publishHeaders = { "Content-Type": "application/json", Cookie: cookie, "Idempotency-Key": idempotencyKey };
@@ -1040,6 +1105,17 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
     body: JSON.stringify({ revision: selectedDraft.revision })
   })).status, 404);
 
+  const extensionBefore = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/extend`, {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ endLocal: "2027-01-17T11:00" })
+  });
+  assert.equal(extensionBefore.status, 400, "No se permite acortar un relevo al ampliarlo.");
+  const extensionResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/extend`, {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ endLocal: "2027-01-18T11:00" })
+  });
+  assert.equal(extensionResponse.status, 201);
+  assert.equal((await extensionResponse.json()).endsAt, "2027-01-18T10:00:00.000Z");
   await pool.query(
     "UPDATE invitation_outbox SET status = 'failed', attempts = 1, available_at = now() + interval '1 hour' WHERE invitation_id = $1",
     [publication.invitations[0].id]
@@ -1316,6 +1392,9 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   assert.equal(revokedPublication.invitations[1].url, null);
 
   await pool.query("UPDATE handoffs SET ends_at = clock_timestamp() - interval '1 second' WHERE id = $1", [handoffId]);
+  const extensionAfterExpiry = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/extend`, "POST", ownerCookie, { endLocal: "2027-01-19T11:00" });
+  assert.equal(extensionAfterExpiry.status, 409);
+  assert.equal((await extensionAfterExpiry.json()).code, "HANDOFF_EXPIRED");
   assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: replacementCookie } })).status, 401);
   assert.equal((await invitationRequest("/invitation/view", "GET", replacementCookie)).status, 401);
   const expiredPublicationResponse = await fetch(apiBase + `/handoffs/${encodeURIComponent(handoffId)}/publication`, { headers: { Cookie: ownerCookie } });
@@ -1430,7 +1509,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, collaboration, person and space cards, recipient-specific exchanges and health selection, vehicle custody/driving, object loans, custom encargo cards, scale descriptors, sanitized photos, encrypted publication, invitation verification, revocation, receipts, and expiry verified.\n"
+    "Registration, collaboration, reusable cards, independent recurring occurrences, future-change propagation, vehicle and object loans, encrypted previews, invitation verification, revocation, receipts, extension, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");

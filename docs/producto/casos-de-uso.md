@@ -163,9 +163,9 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Quién y cuándo.** Creador con calendario.
 
-**Recorrido.** Programa un paseo semanal a las 09:00 en la zona del lugar, fija fin y cambia solo la próxima ocurrencia.
+**Recorrido.** Programa un paseo diario, en días elegidos, semanal o cada dos semanas en la zona del lugar; fija una fecha final inclusiva y comprueba la vista previa. La app resuelve cada fecha con la zona IANA para conservar la hora local aunque cambie la estación. Cada fecha queda como borrador y se publica después de revisar su vista previa. Edita solo una ocurrencia o aplica los cambios a esa y las futuras.
 
-**Variantes.** Puede elegir esta y futuras. Quien viaje ve ambas horas. La ampliación debe ocurrir antes del vencimiento.
+**Variantes.** Puede elegir esta y futuras; las anteriores mantienen su contenido y periodo. Si una fecha produce una hora ambigua o inexistente, se pide corregir la hora y no se crea una serie parcial. Si ya hay ocurrencias futuras publicadas, la copia masiva se rechaza sin cambios. Quien viaje ve ambas horas. La ampliación del plazo solo está disponible antes del vencimiento y afecta a la ocurrencia seleccionada.
 
 **Resultado observable.** Las ocurrencias conservan su hora local y las pasadas mantienen sus instrucciones.
 
