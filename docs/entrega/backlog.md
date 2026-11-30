@@ -27,7 +27,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T21 · Archivar, recuperar y eliminar fichas](tareas-h2.md#t21) | H2 | T14, T20 | Hecha | [PR #36](https://github.com/elkangri23/pasa-el-testigo/pull/36), merge `151b1f4`; [acta T21](../evidencia/t21/acta.md). |
 | [T22 · Completar navegación y recordatorios](tareas-h2.md#t22) | H2 | T10, T19 | Hecha | [PR #38](https://github.com/elkangri23/pasa-el-testigo/pull/38), merge `f743928`; compilación, recorrido integrado y GitGuardian correctos; [acta T22](../evidencia/t22/acta.md). |
 | [T23 · Incorporar passkeys y Google](tareas-h3.md#t23) | H3 | T04 | Hecha | [PR #41](https://github.com/elkangri23/pasa-el-testigo/pull/41), merge `c2d0829`; GitGuardian correcto; [acta T23](../evidencia/t23/acta.md). |
-| [T24 · Activar TOTP y códigos de recuperación](tareas-h3.md#t24) | H3 | T04, T23 | En curso | Rama `feat/t24-totp-recuperacion`; desafío MFA temporal, TOTP y códigos de recuperación de un uso. |
+| [T24 · Activar TOTP y códigos de recuperación](tareas-h3.md#t24) | H3 | T04, T23 | Hecha | [PR #43](https://github.com/elkangri23/pasa-el-testigo/pull/43), merge `1068ba6`; GitGuardian correcto; [acta T24](../evidencia/t24/acta.md). |
 | [T25 · Recuperar cuenta y cerrar sesiones](tareas-h3.md#t25) | H3 | T23, T24 | Pendiente | — |
 | [T26 · Exportar cuenta, ficha y relevo](tareas-h3.md#t26) | H3 | T14, T20 | Pendiente | — |
 | [T27 · Cerrar cuenta y aplicar retención](tareas-h3.md#t27) | H3 | T11, T21, T25, T26 | Pendiente | — |

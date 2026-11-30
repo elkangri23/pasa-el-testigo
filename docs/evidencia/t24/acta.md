@@ -1,6 +1,8 @@
 # Acta T24 · Segundo factor TOTP y recuperación
 
-**Estado:** implementación verificada en la rama `feat/t24-totp-recuperacion`; pendiente de PR, control GitGuardian y merge a `main`.
+**Estado:** integrada en `main` mediante la [PR #43](https://github.com/elkangri23/pasa-el-testigo/pull/43). Commit de funcionalidad: `017f77c`; merge: `1068ba6`.
+
+**Control del repositorio:** GitGuardian terminó correctamente con «No secrets detected» en el commit integrado.
 
 **ADR:** [ADR-016 · Segundo factor TOTP y recuperación](../../adr/016-totp-y-recuperacion.md).
 
