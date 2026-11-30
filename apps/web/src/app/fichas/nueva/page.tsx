@@ -7,7 +7,7 @@ const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1
 
 export default function NewCardPage() {
   const [name, setName] = useState("");
-  const [category, setCategory] = useState<"pet" | "person" | "space">("pet");
+  const [category, setCategory] = useState<"pet" | "person" | "space" | "item">("pet");
   const [subtype, setSubtype] = useState("dog");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -27,7 +27,8 @@ export default function NewCardPage() {
           payload: category === "pet"
             ? { name, feeding: [], walks: [], leashLocation: "", veterinarians: {} }
             : category === "person" ? { name, preferredName: "", profile: {} }
-              : { name, location: {}, access: {}, plants: [], zones: [], instructions: "", opening: "", closing: "", equipment: [], incident: [], contact: {}, linkedCards: [] }
+              : category === "space" ? { name, location: {}, access: {}, plants: [], zones: [], instructions: "", opening: "", closing: "", equipment: [], incident: [], contact: {}, linkedCards: [] }
+                : { name, vehicleType: "", make: "", model: "", plate: "", description: "", instructions: "", accessories: [], custody: {}, driving: {}, documents: {}, assistance: {}, components: [], use: {}, incident: {}, list: [], day: "", time: "", location: "", precautions: "", contacts: [] }
         })
       });
       if (response.status === 401) {
@@ -52,20 +53,21 @@ export default function NewCardPage() {
       <section className="auth-card" aria-labelledby="page-title">
         <Link className="back-link" href="/fichas">← Tus fichas</Link>
         <p className="eyebrow">Nueva ficha</p>
-        <h1 id="page-title">¿De quién nos ocupamos?</h1>
-        <p className="field-help">Elige una plantilla. Solo el nombre es obligatorio; podrás completar el resto poco a poco.</p>
+        <h1 id="page-title">¿Qué vas a preparar?</h1>
+        <p className="field-help">Elige una plantilla para una persona, mascota, espacio o préstamo. Solo el nombre o título es obligatorio; podrás completar el resto poco a poco.</p>
         <form className="auth-form" onSubmit={createCard}>
           <label htmlFor="name">Nombre</label>
           <input autoComplete="off" autoFocus id="name" maxLength={100} required value={name} onChange={(event) => setName(event.target.value)} />
           <label htmlFor="category">Tipo de ficha</label>
           <select id="category" value={category} onChange={(event) => {
-            const nextCategory = event.target.value as "pet" | "person" | "space";
+            const nextCategory = event.target.value as "pet" | "person" | "space" | "item";
             setCategory(nextCategory);
-            setSubtype(nextCategory === "pet" ? "dog" : nextCategory === "person" ? "adult" : "plant");
+            setSubtype(nextCategory === "pet" ? "dog" : nextCategory === "person" ? "adult" : nextCategory === "space" ? "plant" : "custom");
           }}>
             <option value="pet">Mascota</option>
             <option value="person">Persona</option>
             <option value="space">Espacio</option>
+            <option value="item">Vehículo, objeto u otro encargo</option>
           </select>
           <label htmlFor="subtype">Plantilla</label>
           <select id="subtype" value={subtype} onChange={(event) => setSubtype(event.target.value)}>
@@ -77,10 +79,14 @@ export default function NewCardPage() {
               <option value="adult">Persona adulta</option>
               <option value="older_adult">Persona mayor</option>
               <option value="child">Niño o niña</option>
-            </> : <>
+            </> : category === "space" ? <>
               <option value="plant">Plantas y jardín</option>
               <option value="home">Vivienda</option>
               <option value="business">Local</option>
+            </> : <>
+              <option value="vehicle">Vehículo</option>
+              <option value="object">Objeto o equipo</option>
+              <option value="custom">Otro encargo</option>
             </>}
           </select>
           {error ? <p className="form-error" role="alert">{error}</p> : null}

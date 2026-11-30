@@ -95,9 +95,23 @@ try {
     rotatedExchanges += updated.rowCount ?? 0;
   }
 
+  const assetDetails = await pool.query("SELECT id, asset_details_ciphertext FROM handoffs WHERE asset_details_ciphertext <> '' ORDER BY id");
+  let rotatedAssetDetails = 0;
+  for (const row of assetDetails.rows) {
+    if (rotatedCount + rotatedExchanges + rotatedAssetDetails >= limit) break;
+    visitedCount += 1;
+    const replacement = cipher.rotate(row.asset_details_ciphertext, "handoffs:" + row.id + ":asset-details");
+    if (replacement === row.asset_details_ciphertext) continue;
+    const updated = await pool.query(
+      "UPDATE handoffs SET asset_details_ciphertext = $2 WHERE id = $1 AND asset_details_ciphertext = $3",
+      [row.id, replacement, row.asset_details_ciphertext]
+    );
+    rotatedAssetDetails += updated.rowCount ?? 0;
+  }
+
   const photos = await pool.query("SELECT id FROM photos ORDER BY id");
   for (const photo of photos.rows) {
-    if (rotatedCount + rotatedExchanges + rotatedPhotos >= limit) break;
+    if (rotatedCount + rotatedExchanges + rotatedAssetDetails + rotatedPhotos >= limit) break;
     visitedCount += 1;
     const path = resolve(photoDirectory, photo.id + ".enc");
     const encrypted = await readFile(path);
@@ -114,7 +128,7 @@ try {
   }
 
   process.stdout.write(
-    "Visited " + visitedCount + " encrypted values, exchanges and photos; rotated " + rotatedCount + " values, " + rotatedExchanges + " exchanges and " + rotatedPhotos + " photos.\n"
+    "Visited " + visitedCount + " encrypted values, exchanges, asset details and photos; rotated " + rotatedCount + " values, " + rotatedExchanges + " exchanges, " + rotatedAssetDetails + " asset details and " + rotatedPhotos + " photos.\n"
   );
 } catch {
   process.stderr.write("Key rotation stopped safely. Rerun it after correcting the issue.\n");

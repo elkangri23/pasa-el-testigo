@@ -598,6 +598,117 @@ async function verifySpaceCards(cookie, childCardId) {
   assert.equal(business.payload.equipment[0].precautions, "No desconectar");
 }
 
+async function verifyAssetCardsAndLoans(cookie) {
+  const vehicleResponse = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "item", subtype: "vehicle", payload: {
+      name: "Coche sintético", vehicleType: "Coche", make: "Marca de prueba", model: "Modelo de prueba", plate: "TEST-001",
+      custody: { stayLocation: "Garaje sintético", restrictions: "No mover", care: "Dejar cerrado", contact: "Titular de prueba" },
+      driving: { instructions: "Conducir con cuidado", fuelOrCharge: "Eléctrico", refueling: "Devolver con carga suficiente" },
+      documents: { registration: { status: "present", location: "Guantera" }, inspection: { status: "unknown", location: "" }, insurance: { status: "absent", location: "" } },
+      assistance: { owner: "+34 600 000 020", provider: "+34 600 000 021" }
+    } })
+  });
+  assert.equal(vehicleResponse.status, 201, await vehicleResponse.clone().text());
+  const vehicle = await vehicleResponse.json();
+  assert.equal(vehicle.category, "item");
+  assert.equal(vehicle.subtype, "vehicle");
+
+  const objectResponse = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "item", subtype: "object", payload: {
+      name: "Proyector de prueba", components: [{ name: "Cable HDMI sintético", location: "Estuche" }],
+      use: { instructions: "Conectar antes de encender", precautions: "No tapar la ventilación", restrictions: "Interior" },
+      incident: { action: "Desconectar y avisar", contact: "Titular de prueba" }
+    } })
+  });
+  assert.equal(objectResponse.status, 201, await objectResponse.clone().text());
+  const objectCard = await objectResponse.json();
+  assert.equal(objectCard.payload.components[0].name, "Cable HDMI sintético");
+
+  const otherResponse = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "item", subtype: "custom", payload: { name: "Recoger paquete de prueba", description: "Paquete de utilería", instructions: "Preguntar por el pedido sintético", list: ["Sobre de prueba"], day: "Viernes", time: "Por la tarde", location: "Mostrador de prueba", precautions: "No abrir", contacts: [{ name: "Recepción de prueba", phone: "+34 600 000 022", purpose: "Recogida" }] } })
+  });
+  assert.equal(otherResponse.status, 201, await otherResponse.clone().text());
+  const other = await otherResponse.json();
+  assert.equal(other.category, "item");
+  const blankOther = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "item", subtype: "custom", payload: { name: " " } })
+  });
+  assert.equal(blankOther.status, 400);
+
+  async function createDraft(cardId, detail, label) {
+    const email = label + "-" + randomUUID() + "@example.invalid";
+    syntheticEmails.push(email);
+    const response = await fetch(apiBase + "/handoffs", {
+      method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ cardIds: [cardId], startLocal: "2027-06-02T09:00", endLocal: "2027-06-02T18:00", timeZone: "Europe/Madrid", note: "Ensayo sintético", recipients: [{ name: "Destinatario de prueba", email }], assetDetails: { [cardId]: detail } })
+    });
+    assert.equal(response.status, 201, await response.clone().text());
+    return await response.json();
+  }
+
+  async function selectAndPreview(draft, cardId, fields) {
+    const saved = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/selections", {
+      method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ revision: draft.revision, selections: [{ recipientId: draft.recipients[0].id, cards: [{ cardId, fields }] }] })
+    });
+    assert.equal(saved.status, 200, await saved.clone().text());
+    const current = await saved.json();
+    const previewResponse = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/preview", {
+      method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ revision: current.revision, recipientId: draft.recipients[0].id })
+    });
+    assert.equal(previewResponse.status, 201, await previewResponse.clone().text());
+    return (await previewResponse.json()).during.cards[0].payload;
+  }
+
+  const vehicleUse = (mode) => ({ kind: "vehicle", mode, pickup: { place: "Garaje sintético", time: "09:00", instructions: "Llaves en sobre" }, return: { place: "Garaje sintético", time: "18:00", instructions: "Cerrar" }, condition: { note: "Sin daños descritos", mileage: "12000 km" }, accessories: [{ name: "Cable de carga", location: "Maletero" }] });
+  const custodyDraft = await createDraft(vehicle.id, vehicleUse("custody"), "custodia");
+  const custodyFields = await (await fetch(apiBase + "/handoffs/" + encodeURIComponent(custodyDraft.id) + "/fields", { headers: { Cookie: cookie } })).json();
+  const custodyOptions = custodyFields.find((card) => card.id === vehicle.id).fields;
+  assert.equal(custodyOptions.some((field) => field.path.startsWith("documents.")), false);
+  const forbiddenCustody = await fetch(apiBase + "/handoffs/" + encodeURIComponent(custodyDraft.id) + "/selections", {
+    method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: custodyDraft.revision, selections: [{ recipientId: custodyDraft.recipients[0].id, cards: [{ cardId: vehicle.id, fields: ["name", "documents.registration"] }] }] })
+  });
+  assert.equal(forbiddenCustody.status, 400);
+  const custodyPayload = await selectAndPreview(custodyDraft, vehicle.id, ["name", "occasion.mode", "occasion.pickup", "custody"]);
+  assert.equal(custodyPayload.occasion.mode, "custody");
+  assert.equal(custodyPayload.documents, undefined);
+
+  const drivingDraft = await createDraft(vehicle.id, vehicleUse("driving"), "conduccion");
+  const drivingFields = await (await fetch(apiBase + "/handoffs/" + encodeURIComponent(drivingDraft.id) + "/fields", { headers: { Cookie: cookie } })).json();
+  assert.ok(drivingFields.find((card) => card.id === vehicle.id).fields.some((field) => field.path === "documents.registration"));
+  const drivingPayload = await selectAndPreview(drivingDraft, vehicle.id, ["name", "occasion.mode", "occasion.return", "documents.registration", "driving"]);
+  assert.equal(drivingPayload.occasion.mode, "driving");
+  assert.equal(drivingPayload.documents.registration.status, "present");
+  assert.equal(drivingPayload.driving.instructions, "Conducir con cuidado");
+  const encryptedDetails = await pool.query("SELECT asset_details_ciphertext FROM handoffs WHERE id = $1", [drivingDraft.id]);
+  assert.equal(encryptedDetails.rows[0].asset_details_ciphertext.includes("Garaje sintético"), false);
+
+  const objectOccasion = (place) => ({ kind: "object", delivery: { place, time: "10:00", condition: "Sin daños descritos" }, return: { place: "Casa de prueba", time: "18:00", condition: "Conservar componentes" } });
+  const firstLoan = await createDraft(objectCard.id, objectOccasion("Primera entrega sintética"), "prestamo-uno");
+  const secondLoan = await createDraft(objectCard.id, objectOccasion("Segunda entrega sintética"), "prestamo-dos");
+  assert.equal(firstLoan.assetDetails[objectCard.id].delivery.place, "Primera entrega sintética");
+  assert.equal(secondLoan.assetDetails[objectCard.id].delivery.place, "Segunda entrega sintética");
+  const objectPayload = await selectAndPreview(firstLoan, objectCard.id, ["name", "components", "use", "occasion.delivery", "occasion.return"]);
+  assert.equal(objectPayload.components[0].name, "Cable HDMI sintético");
+  assert.equal(objectPayload.occasion.delivery.place, "Primera entrega sintética");
+  const objectAfterLoans = await (await fetch(apiBase + "/cards/" + encodeURIComponent(objectCard.id), { headers: { Cookie: cookie } })).json();
+  assert.equal(objectAfterLoans.payload.components[0].name, "Cable HDMI sintético");
+
+  const otherDraft = await createDraft(other.id, undefined, "otro-encargo");
+  const otherFields = await (await fetch(apiBase + "/handoffs/" + encodeURIComponent(otherDraft.id) + "/fields", { headers: { Cookie: cookie } })).json();
+  const otherPayload = await selectAndPreview(otherDraft, other.id, ["name", "instructions", "list", "day", "location", "contacts"]);
+  assert.equal(otherPayload.name, "Recoger paquete de prueba");
+  assert.equal(otherPayload.instructions, "Preguntar por el pedido sintético");
+  assert.deepEqual(otherPayload.list, ["Sobre de prueba"]);
+  assert.ok(otherFields.find((card) => card.id === other.id).fields.some((field) => field.path === "name"));
+}
+
 async function verifyPersonHandoff(cookie, olderCardId) {
   const emails = ["salud-" + randomUUID() + "@example.invalid", "rutina-" + randomUUID() + "@example.invalid"];
   syntheticEmails.push(...emails);
@@ -1246,6 +1357,7 @@ try {
   const personFixture = await verifyPersonCards(initialCookie);
   await verifyChildExchanges(initialCookie, personFixture.childCardId);
   await verifySpaceCards(initialCookie, personFixture.childCardId);
+  await verifyAssetCardsAndLoans(initialCookie);
   await verifyHandoffs(initialCookie, cardFixture.cardId, cardFixture.otherCookie, cardFixture.photoId);
   await verifyPersonHandoff(initialCookie, personFixture.olderCardId);
   await verifyPersonNonApplicable(initialCookie, personFixture.olderCardId);
@@ -1318,7 +1430,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, collaboration, child/adult/older-adult profiles, recipient-specific child exchanges and health selection, scale descriptors, sanitized photos, encrypted publication, invitation verification, revocation, receipts, and expiry verified.\n"
+    "Registration, collaboration, person and space cards, recipient-specific exchanges and health selection, vehicle custody/driving, object loans, custom encargo cards, scale descriptors, sanitized photos, encrypted publication, invitation verification, revocation, receipts, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");

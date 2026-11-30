@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
-type Card = { id: string; category: "pet" | "person" | "space"; name: string; subtype: string };
+type Card = { id: string; category: "pet" | "person" | "space" | "item"; name: string; subtype: string };
 type ExchangeRow = { item: string; status: "carry" | "return" | "stays" | "forgotten"; location: string };
 type Exchange = Record<string, { note: string; belongings: ExchangeRow[] }>;
+type VehicleOccasion = { kind: "vehicle"; mode: "" | "custody" | "driving"; pickup: { place: string; time: string; instructions: string }; return: { place: string; time: string; instructions: string }; condition: { note: string; mileage: string }; accessories: Array<{ name: string; location: string }> };
+type ObjectOccasion = { kind: "object"; delivery: { place: string; time: string; condition: string }; return: { place: string; time: string; condition: string } };
+type AssetDetails = Record<string, VehicleOccasion | ObjectOccasion>;
 type Recipient = { id?: string; name: string; email: string };
 type SelectionCard = { cardId: string; fields: string[] };
 type FieldOption = { path: string; label: string; protectedUntilStart: boolean };
@@ -29,6 +32,7 @@ type PublicationResult = {
 type Draft = {
   id: string; startsAt: string; endsAt: string; timeZone: string; note: string;
   exchange: Exchange;
+  assetDetails: AssetDetails;
   cardIds: string[]; recipients: Recipient[]; revision: number;
   selections: Array<{ recipientId: string; cards: SelectionCard[] }>;
 };
@@ -59,6 +63,7 @@ function messageFrom(body: unknown, fallback: string): string {
 
 function previewValue(payload: Record<string, unknown>, path: string): string {
   const parts = path.split(".");
+  if (path === "occasion.mode") return ({ driving: "Conducción", custody: "Custodia" } as Record<string, string>)[String((payload.occasion as Record<string, unknown> | undefined)?.mode ?? "")] ?? "";
   let value: unknown = payload;
   if (parts.length === 2 && parts[0] === "zones") {
     const zones = Array.isArray(payload.zones) ? payload.zones as Array<Record<string, unknown>> : [];
@@ -89,7 +94,7 @@ const structuredLabels: Record<string, string> = {
   amount: "Cantidad", unit: "Unidad", durationMinutes: "Duración (minutos)", day: "Día o franja",
   frequency: "Frecuencia", light: "Luz o ubicación especial", precautions: "Precauciones",
   supplies: "Dónde encontrar útiles", permission: "Acceso permitido", restrictions: "Restricciones",
-  address: "Dirección", arrival: "Indicaciones de llegada"
+  address: "Dirección", arrival: "Indicaciones de llegada", vehicleType: "Tipo de vehículo", make: "Marca", model: "Modelo", plate: "Matrícula", mode: "Modo", pickup: "Recogida", return: "Devolución", condition: "Estado", mileage: "Kilometraje", accessories: "Accesorios", place: "Lugar", fuelOrCharge: "Combustible o carga", refueling: "Repostaje o recarga", registration: "Permiso de circulación", inspection: "Documentación de ITV", insurance: "Documentación del seguro", owner: "Persona propietaria", provider: "Seguro o asistencia", stayLocation: "Dónde debe permanecer", components: "Componentes", use: "Uso", list: "Lista", contacts: "Contactos"
 };
 
 function formatStructuredValue(value: unknown): string {
@@ -103,7 +108,8 @@ function formatStructuredValue(value: unknown): string {
     const duplicateMeaning = level === "unknown" && meaning === "No lo sé / no evaluado" || level === "not_applicable" && meaning === "No aplica";
     return entries
     .map(([key, item]) => {
-      if (key === "status" && typeof item === "string") item = ({ carry: "Va con el niño", return: "Debe volver", stays: "Se queda aquí", forgotten: "Se ha olvidado" } as Record<string, string>)[item] ?? item;
+      if (key === "status" && typeof item === "string") item = ({ carry: "Va con el niño", return: "Debe volver", stays: "Se queda aquí", forgotten: "Se ha olvidado", present: "Está en el vehículo", absent: "No está a bordo", unknown: "No lo sé" } as Record<string, string>)[item] ?? item;
+      if (key === "mode" && typeof item === "string") item = ({ driving: "Conducción", custody: "Custodia" } as Record<string, string>)[item] ?? item;
       if (key === "meaning" && duplicateMeaning) return "";
       if (key === "level" && item === "unknown") item = "No lo sé / no evaluado";
       if (key === "level" && item === "not_applicable") item = "No aplica";
@@ -128,6 +134,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const [endLocal, setEndLocal] = useState("");
   const [note, setNote] = useState("");
   const [exchange, setExchange] = useState<Exchange>({});
+  const [assetDetails, setAssetDetails] = useState<AssetDetails>({});
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [step, setStep] = useState<1 | 2 | 3>(initialStep);
   const [fieldCards, setFieldCards] = useState<FieldCard[]>([]);
@@ -150,9 +157,9 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const revisionRef = useRef(0);
   const savedSnapshot = useRef("");
   const inFlight = useRef<Promise<boolean> | null>(null);
-  const draftPayload = useRef({ cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange });
+  const draftPayload = useRef({ cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails });
   const saveLatest = useRef<() => Promise<boolean>>(async () => false);
-  draftPayload.current = { cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange };
+  draftPayload.current = { cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails };
 
   useEffect(() => {
     const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid";
@@ -189,6 +196,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             setEndLocal(inputForZone(draft.endsAt, draft.timeZone));
             setNote(draft.note);
             setExchange(draft.exchange ?? {});
+            setAssetDetails(draft.assetDetails ?? {});
             setRecipients(draft.recipients);
             setSelectedRecipientId(draft.recipients[0]?.id ?? "");
             setSelections(Object.fromEntries(draft.selections.map((selection) => [selection.recipientId, selection.cards])));
@@ -199,6 +207,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               timeZone: draft.timeZone,
               note: draft.note,
               exchange: draft.exchange ?? {},
+              assetDetails: draft.assetDetails ?? {},
               recipients: draft.recipients
             });
           }
@@ -304,10 +313,18 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     if (hasIncompleteRecipient || JSON.stringify(draftPayload.current) === savedSnapshot.current) return;
     const timer = window.setTimeout(() => void saveLatest.current(), 700);
     return () => window.clearTimeout(timer);
-  }, [loading, selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange]);
+  }, [loading, selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails]);
 
   async function continueToRecipients(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const vehicleWithoutMode = cards.find((card) => {
+      const details = assetDetails[card.id];
+      return card.subtype === "vehicle" && selectedCards.includes(card.id) && (details?.kind !== "vehicle" || !details.mode);
+    });
+    if (vehicleWithoutMode) {
+      setError(`Elige si la otra persona conducirá o custodiará ${vehicleWithoutMode.name}.`);
+      return;
+    }
     const succeeded = await saveDraft();
     if (succeeded) {
       setStep(2);
@@ -346,9 +363,11 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       timeZone: saved.timeZone,
       note: saved.note,
       exchange: saved.exchange ?? {},
+      assetDetails: saved.assetDetails ?? {},
       recipients: saved.recipients
     });
     setRecipients(saved.recipients);
+    setAssetDetails(saved.assetDetails ?? {});
     setSelectedRecipientId(saved.recipients[0]?.id ?? "");
     setSelections(Object.fromEntries(saved.selections.map((selection) => [selection.recipientId, selection.cards])));
     setStep(3);
@@ -565,8 +584,16 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   }
 
   function toggleCard(cardId: string) {
-    setSelectedCards((current) => current.includes(cardId) ? current.filter((id) => id !== cardId) : [...current, cardId]);
-    if (selectedCards.includes(cardId)) setExchange((current) => { const next = { ...current }; delete next[cardId]; return next; });
+    const removing = selectedCards.includes(cardId);
+    setSelectedCards((current) => removing ? current.filter((id) => id !== cardId) : [...current, cardId]);
+    if (removing) {
+      setExchange((current) => { const next = { ...current }; delete next[cardId]; return next; });
+      setAssetDetails((current) => { const next = { ...current }; delete next[cardId]; return next; });
+    } else {
+      const card = cards.find((entry) => entry.id === cardId);
+      if (card?.subtype === "vehicle") setAssetDetails((current) => ({ ...current, [cardId]: current[cardId] ?? { kind: "vehicle", mode: "", pickup: { place: "", time: "", instructions: "" }, return: { place: "", time: "", instructions: "" }, condition: { note: "", mileage: "" }, accessories: [] } }));
+      if (card?.subtype === "object") setAssetDetails((current) => ({ ...current, [cardId]: current[cardId] ?? { kind: "object", delivery: { place: "", time: "", condition: "" }, return: { place: "", time: "", condition: "" } } }));
+    }
   }
 
   return (
@@ -588,7 +615,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             <p className="field-help">Solo se incluirán las fichas que marques.</p>
             <div className="selection-list">{cards.map((card) => <label className="selection-option" key={card.id}>
               <input type="checkbox" checked={selectedCards.includes(card.id)} onChange={() => toggleCard(card.id)} />
-              <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "child" ? "Niño o niña" : card.subtype === "older_adult" ? "Persona mayor" : "Persona adulta" : card.category === "space" ? card.subtype === "plant" ? "Plantas y jardín" : card.subtype === "home" ? "Vivienda" : "Local" : "Mascota"}</small></span>
+              <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "child" ? "Niño o niña" : card.subtype === "older_adult" ? "Persona mayor" : "Persona adulta" : card.category === "space" ? card.subtype === "plant" ? "Plantas y jardín" : card.subtype === "home" ? "Vivienda" : "Local" : card.category === "item" ? card.subtype === "vehicle" ? "Vehículo" : card.subtype === "object" ? "Objeto o equipo" : "Otro encargo" : "Mascota"}</small></span>
             </label>)}</div>
           </section>
           <section className="editor-section">
@@ -623,6 +650,29 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               {details.belongings.length === 0 ? <p className="empty-inline">No has añadido pertenencias para esta ocasión.</p> : null}
               <label>Nota del intercambio<textarea maxLength={1000} rows={3} value={details.note} onChange={(event) => updateExchange({ ...details, note: event.target.value })} placeholder="Por ejemplo, el cuaderno se devuelve el lunes." /></label>
             </section>;
+          })}
+          {cards.filter((card) => (card.subtype === "vehicle" || card.subtype === "object") && selectedCards.includes(card.id)).map((card) => {
+            const details = assetDetails[card.id];
+            if (!details) return null;
+            const update = (next: VehicleOccasion | ObjectOccasion) => setAssetDetails((current) => ({ ...current, [card.id]: next }));
+            if (details.kind === "vehicle") return <section className="editor-section" key={`vehicle-use-${card.id}`}>
+              <h2>Uso de {card.name}</h2>
+              <p className="field-help">El modo de este préstamo determina si se pueden compartir documentos a bordo.</p>
+              <label>¿La persona va a conducir o solo custodiarlo?<select required value={details.mode} onChange={(event) => update({ ...details, mode: event.target.value as VehicleOccasion["mode"] })}><option value="">Elige una opción</option><option value="driving">Va a conducirlo</option><option value="custody">Solo lo custodiará</option></select></label>
+              <div className="field-grid">
+                <label>Lugar de recogida<input maxLength={300} value={details.pickup.place} onChange={(event) => update({ ...details, pickup: { ...details.pickup, place: event.target.value } })} /></label>
+                <label>Momento de recogida<input maxLength={120} value={details.pickup.time} onChange={(event) => update({ ...details, pickup: { ...details.pickup, time: event.target.value } })} /></label>
+                <label>Instrucciones para recogerlo<input maxLength={500} value={details.pickup.instructions} onChange={(event) => update({ ...details, pickup: { ...details.pickup, instructions: event.target.value } })} /></label>
+                <label>Lugar de devolución<input maxLength={300} value={details.return.place} onChange={(event) => update({ ...details, return: { ...details.return, place: event.target.value } })} /></label>
+                <label>Momento de devolución<input maxLength={120} value={details.return.time} onChange={(event) => update({ ...details, return: { ...details.return, time: event.target.value } })} /></label>
+                <label>Instrucciones para devolverlo<input maxLength={500} value={details.return.instructions} onChange={(event) => update({ ...details, return: { ...details.return, instructions: event.target.value } })} /></label>
+                <label>Estado de entrega<input maxLength={500} value={details.condition.note} onChange={(event) => update({ ...details, condition: { ...details.condition, note: event.target.value } })} /></label>
+                <label>Kilometraje<input maxLength={40} value={details.condition.mileage} onChange={(event) => update({ ...details, condition: { ...details.condition, mileage: event.target.value } })} /></label>
+              </div>
+              <div className="section-heading"><h3>Accesorios entregados</h3><button className="small-action" disabled={details.accessories.length >= 12} type="button" onClick={() => update({ ...details, accessories: [...details.accessories, { name: "", location: "" }] })}>Añadir accesorio</button></div>
+              {details.accessories.map((part, index) => <div className="field-grid" key={`vehicle-accessory-${index}`}><label>Accesorio<input maxLength={160} value={part.name} onChange={(event) => update({ ...details, accessories: details.accessories.map((row, i) => i === index ? { ...row, name: event.target.value } : row) })} /></label><label>Dónde está<input maxLength={240} value={part.location} onChange={(event) => update({ ...details, accessories: details.accessories.map((row, i) => i === index ? { ...row, location: event.target.value } : row) })} /></label><button className="text-action danger-action" type="button" onClick={() => update({ ...details, accessories: details.accessories.filter((_, i) => i !== index) })}>Quitar</button></div>)}
+            </section>;
+            return <section className="editor-section" key={`object-loan-${card.id}`}><h2>Préstamo de {card.name}</h2><p className="field-help">Las condiciones de esta entrega y devolución pertenecen a este relevo. Los componentes se conservan en la ficha.</p><div className="field-grid"><label>Lugar de entrega<input maxLength={300} value={details.delivery.place} onChange={(event) => update({ ...details, delivery: { ...details.delivery, place: event.target.value } })} /></label><label>Momento de entrega<input maxLength={120} value={details.delivery.time} onChange={(event) => update({ ...details, delivery: { ...details.delivery, time: event.target.value } })} /></label><label>Estado al entregar<textarea maxLength={500} rows={2} value={details.delivery.condition} onChange={(event) => update({ ...details, delivery: { ...details.delivery, condition: event.target.value } })} /></label><label>Lugar de devolución<input maxLength={300} value={details.return.place} onChange={(event) => update({ ...details, return: { ...details.return, place: event.target.value } })} /></label><label>Momento de devolución<input maxLength={120} value={details.return.time} onChange={(event) => update({ ...details, return: { ...details.return, time: event.target.value } })} /></label><label>Estado esperado al devolver<textarea maxLength={500} rows={2} value={details.return.condition} onChange={(event) => update({ ...details, return: { ...details.return, condition: event.target.value } })} /></label></div></section>;
           })}
           <div className="wizard-actions"><Link className="secondary-action" href="/fichas">Cancelar</Link><button className="primary-action" disabled={busy || selectedCards.length === 0} type="submit">{busy ? "Guardando…" : "Guardar y continuar"}</button></div>
         </form>

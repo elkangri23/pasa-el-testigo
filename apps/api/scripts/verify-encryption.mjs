@@ -71,6 +71,13 @@ assert.deepEqual(
   ["synthetic-1", "synthetic-2"]
 );
 assert.equal(interruptedBatch.every((value) => newCipher.keyId(value) === "new"), true);
+const assetDetailsContext = "handoffs:" + syntheticRecordId + ":asset-details";
+const assetDetails = { kind: "vehicle", mode: "driving", pickup: { place: "Synthetic location" } };
+const encryptedAssetDetails = oldCipher.encrypt(JSON.stringify(assetDetails), assetDetailsContext);
+const rotatedAssetDetails = newCipher.rotate(encryptedAssetDetails, assetDetailsContext);
+assert.equal(rotatedAssetDetails.includes("Synthetic location"), false);
+assert.deepEqual(JSON.parse(newCipher.decrypt(rotatedAssetDetails, assetDetailsContext)), assetDetails);
+assert.throws(() => newCipher.decrypt(rotatedAssetDetails, assetDetailsContext + ":wrong"));
 let interruptedPhoto = oldCipher.encryptBytes(syntheticImage, "photos:rotation-test:image");
 interruptedPhoto = newCipher.rotateBytes(interruptedPhoto, "photos:rotation-test:image");
 assert.deepEqual(newCipher.decryptBytes(interruptedPhoto, "photos:rotation-test:image"), syntheticImage);
