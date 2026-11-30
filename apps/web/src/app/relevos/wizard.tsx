@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -281,7 +282,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
           }
         }
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "No se han podido cargar los datos.");
+        setError(userFacingError(caught, "No se han podido cargar los datos."));
       } finally {
         setLoading(false);
       }
@@ -300,7 +301,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
         return await response.json() as FieldCard[];
       })
       .then((result) => { if (active) setFieldCards(result); })
-      .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : "No se han podido cargar los campos."); })
+      .catch((caught) => { if (active) setError(userFacingError(caught, "No se han podido cargar los campos.")); })
       .finally(() => { if (active) setFieldsLoading(false); });
     return () => { active = false; };
   }, [step, id, loading]);
@@ -317,7 +318,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
         return await response.json() as PreviewResult;
       })
       .then((result) => { if (active) setPreview(result); })
-      .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : "No se ha podido cargar la vista previa."); });
+      .catch((caught) => { if (active) setError(userFacingError(caught, "No se ha podido cargar la vista previa.")); });
     return () => { active = false; };
   }, [step, id, selectedRecipientId]);
 
@@ -358,7 +359,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
         if (!currentId) router.replace(`/relevos/${result.id}?paso=${step === 1 ? 1 : 2}`);
         return true;
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "No se ha podido guardar el borrador.");
+        setError(userFacingError(caught, "No se ha podido guardar el borrador."));
         return false;
       } finally {
         setBusy(false);
@@ -520,7 +521,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       setPreviewMoment("before");
       setMessage("Vista previa generada con los campos seleccionados.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido generar la vista previa.");
+      setError(userFacingError(caught, "No se ha podido generar la vista previa."));
     } finally {
       setBusy(false);
     }
@@ -561,7 +562,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       }
       setMessage("El relevo está publicado. Puedes copiar o compartir cada enlace individual.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido publicar el relevo.");
+      setError(userFacingError(caught, "No se ha podido publicar el relevo."));
     } finally {
       setBusy(false);
     }
@@ -585,7 +586,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       setSeriesInfo(result);
       setMessage(`Se han preparado ${result.occurrences.length} borradores independientes. Cada uno conserva su periodo y vista previa.`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se han podido preparar las ocurrencias.");
+      setError(userFacingError(caught, "No se han podido preparar las ocurrencias."));
     } finally {
       setBusy(false);
     }
@@ -609,7 +610,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       setApplyFutureConfirmed(false);
       setMessage(`Cambios aplicados a ${result.updated ?? 0} ocurrencias futuras. Las anteriores conservan sus instrucciones.`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se han podido aplicar los cambios futuros.");
+      setError(userFacingError(caught, "No se han podido aplicar los cambios futuros."));
     } finally {
       setBusy(false);
     }
@@ -660,7 +661,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
         ? "Destinatario actualizado. El enlace anterior y sus sesiones ya no sirven."
         : "Datos del destinatario actualizados.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido cambiar el destinatario.");
+      setError(userFacingError(caught, "No se ha podido cambiar el destinatario."));
     } finally {
       setBusy(false);
     }
@@ -686,7 +687,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       setReplacementInvitationId("");
       setMessage("Acceso retirado. Las demás invitaciones siguen igual.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido retirar esta invitación.");
+      setError(userFacingError(caught, "No se ha podido retirar esta invitación."));
     } finally {
       setBusy(false);
     }
@@ -714,7 +715,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       setPublication(await response.json() as PublicationResult);
       setMessage("Estado de recepción actualizado.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido actualizar el estado.");
+      setError(userFacingError(caught, "No se ha podido actualizar el estado."));
     } finally {
       setBusy(false);
     }
@@ -737,7 +738,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       setChangeReview(result);
       setMessage(result.invitations.length ? "Revisa qué personas recibirán una nueva versión." : "No hay cambios en los campos compartidos.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se han podido comparar los cambios.");
+      setError(userFacingError(caught, "No se han podido comparar los cambios."));
     } finally {
       setBusy(false);
     }
@@ -767,7 +768,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       setChangeReviewConfirmed(false);
       setMessage("Nueva versión publicada. Solo las personas afectadas han recibido el aviso.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se han podido publicar los cambios.");
+      setError(userFacingError(caught, "No se han podido publicar los cambios."));
     } finally {
       setBusy(false);
     }
@@ -788,7 +789,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       setPublication(result);
       setMessage("Se ha procesado el reintento de los avisos pendientes.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se han podido reintentar los avisos pendientes.");
+      setError(userFacingError(caught, "No se han podido reintentar los avisos pendientes."));
     } finally {
       setBusy(false);
     }
@@ -821,7 +822,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       }
       setMessage("Nuevo fin guardado. El acceso se mantendrá hasta ese momento.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido ampliar el relevo.");
+      setError(userFacingError(caught, "No se ha podido ampliar el relevo."));
     } finally {
       setBusy(false);
     }
@@ -841,7 +842,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   }
 
   return (
-    <main className="workspace-page">
+    <main className="workspace-page" id="workspace-main" tabIndex={-1}>
       <header className="workspace-header">
         <Link className="back-link" href={id ? "/relevos" : "/fichas"}>← {id ? "Mis borradores" : "Mis fichas"}</Link>
         <p className="eyebrow">Relevo puntual · Paso {step} de 3</p>

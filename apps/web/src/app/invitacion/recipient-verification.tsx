@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -52,7 +53,7 @@ export function RecipientVerification({ token }: { token?: string }) {
       setCode("");
       setMessage(typeof result.message === "string" ? result.message : "Si el enlace está activo, recibirás un código en el buzón asociado.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido solicitar el código.");
+      setError(userFacingError(caught, "No se ha podido solicitar el código."));
     } finally {
       setBusy(false);
     }
@@ -78,7 +79,7 @@ export function RecipientVerification({ token }: { token?: string }) {
       if (!response.ok) throw new Error(messageFrom(result, "El código no es válido o ha caducado. Solicita uno nuevo."));
       window.location.replace("/invitacion");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido verificar el código.");
+      setError(userFacingError(caught, "No se ha podido verificar el código."));
     } finally {
       setBusy(false);
     }

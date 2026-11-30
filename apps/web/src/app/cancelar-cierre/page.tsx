@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
@@ -26,7 +27,7 @@ export default function CancelAccountClosurePage() {
       });
       if (!response.ok) throw new Error("El enlace no es válido o ha caducado. Inicia sesión para comprobar el estado de tu cuenta.");
       setToken(""); setDone(true);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido cancelar el cierre."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido cancelar el cierre.")); }
     finally { setBusy(false); }
   }
 

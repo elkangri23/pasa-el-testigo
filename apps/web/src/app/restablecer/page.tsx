@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
@@ -28,7 +29,7 @@ export default function ResetPasswordPage() {
       const response = await fetch(`${apiBase}/accounts/password-reset/complete`, { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ token, password }) });
       if (!response.ok) { const body = await response.json().catch(() => ({})) as { message?: string }; throw new Error(body.message ?? "El enlace no es válido o ha caducado."); }
       setToken(""); setPassword(""); setConfirmation(""); setDone(true);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido cambiar la contraseña."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido cambiar la contraseña.")); }
     finally { setBusy(false); }
   }
 

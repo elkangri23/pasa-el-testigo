@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
@@ -69,7 +70,7 @@ export default function AccountPage() {
       if (params.get("auth") === "updated") setNotice("El método de acceso se ha actualizado.");
       if (params.get("authError")) setError("No se ha podido completar el acceso con Google. Vuelve a intentarlo.");
       if (params.has("auth") || params.has("authError")) window.history.replaceState({}, "", "/cuenta");
-    }).catch((caught) => setError(caught instanceof Error ? caught.message : "No se han podido cargar los métodos de acceso."))
+    }).catch((caught) => setError(userFacingError(caught, "No se han podido cargar los métodos de acceso.")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -79,7 +80,7 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}/sessions/current`, { method: "DELETE", credentials: "include" });
       if (!response.ok) throw new Error("No se pudo cerrar la sesión. Inténtalo de nuevo.");
       window.location.assign("/acceso");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se pudo cerrar la sesión."); }
+    } catch (caught) { setError(userFacingError(caught, "No se pudo cerrar la sesión.")); }
     finally { setBusy(""); }
   }
 
@@ -91,7 +92,7 @@ export default function AccountPage() {
       });
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido reautenticar la cuenta."));
       setPassword(""); await loadMethods(); setNotice("Cuenta reautenticada. Ya puedes gestionar métodos durante cinco minutos.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido reautenticar la cuenta."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido reautenticar la cuenta.")); }
     finally { setBusy(""); }
   }
 
@@ -103,7 +104,7 @@ export default function AccountPage() {
       });
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido reautenticar con TOTP."));
       setTotpCode(""); await loadMethods(); setNotice("Cuenta reautenticada. Ya puedes gestionar métodos durante cinco minutos.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido reautenticar con TOTP."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido reautenticar con TOTP.")); }
     finally { setBusy(""); }
   }
 
@@ -119,7 +120,7 @@ export default function AccountPage() {
       });
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido reautenticar la cuenta."));
       await loadMethods(); setNotice("Cuenta reautenticada. Ya puedes gestionar métodos durante cinco minutos.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido reautenticar con passkey."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido reautenticar con passkey.")); }
     finally { setBusy(""); }
   }
 
@@ -136,7 +137,7 @@ export default function AccountPage() {
       });
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido guardar la passkey."));
       setPasskeyName(""); await loadMethods(); setNotice("Passkey añadida a tu cuenta.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido añadir la passkey."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido añadir la passkey.")); }
     finally { setBusy(""); }
   }
 
@@ -146,7 +147,7 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}/accounts/totp/setup`, { method: "POST", credentials: "include", cache: "no-store" });
       if (!response.ok) throw new Error(await errorMessage(response, "Reautentícate antes de configurar el segundo factor."));
       setTotpSetup(await response.json() as { secret: string; otpauthUrl: string; expiresInSeconds: number });
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido iniciar la configuración TOTP."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido iniciar la configuración TOTP.")); }
     finally { setBusy(""); }
   }
 
@@ -160,7 +161,7 @@ export default function AccountPage() {
       const result = await response.json() as { recoveryCodes: string[] };
       setRecoveryCodes(result.recoveryCodes); setTotpSetup(null); setTotpCode("");
       await loadMethods(); setNotice("Segundo factor activado. Guarda ahora los códigos de recuperación.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido activar el segundo factor."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido activar el segundo factor.")); }
     finally { setBusy(""); }
   }
 
@@ -171,7 +172,7 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}/accounts/totp`, { method: "DELETE", credentials: "include" });
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido desactivar el segundo factor."));
       setRecoveryCodes([]); await loadMethods(); setNotice("Segundo factor desactivado. Hemos enviado un aviso a tu correo.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido desactivar el segundo factor."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido desactivar el segundo factor.")); }
     finally { setBusy(""); }
   }
 
@@ -182,7 +183,7 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}${path}`, { method: "DELETE", credentials: "include" });
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido retirar el método."));
       await loadMethods(); setNotice(`${label} retirado.`);
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido retirar el método."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido retirar el método.")); }
     finally { setBusy(""); }
   }
 
@@ -193,7 +194,7 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}/accounts/password`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: newPassword }) });
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido cambiar la contraseña. Reautentícate e inténtalo de nuevo."));
       setNewPassword(""); setConfirmPassword(""); await loadSessions(); setNotice("Contraseña actualizada. Las demás sesiones se han cerrado.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido cambiar la contraseña."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido cambiar la contraseña.")); }
     finally { setBusy(""); }
   }
 
@@ -203,7 +204,7 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}/accounts/email/change`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: newEmail }) });
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido solicitar el cambio de correo."));
       setNewEmail(""); setNotice("Si se puede cambiar a esa dirección, recibirás un enlace de confirmación.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido solicitar el cambio de correo."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido solicitar el cambio de correo.")); }
     finally { setBusy(""); }
   }
 
@@ -213,7 +214,7 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}/sessions/${encodeURIComponent(id)}`, { method: "DELETE", credentials: "include" });
       if (!response.ok) throw new Error(await errorMessage(response, "No se ha podido cerrar esa sesión."));
       await loadSessions(); setNotice("Sesión cerrada.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido cerrar esa sesión."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido cerrar esa sesión.")); }
     finally { setBusy(""); }
   }
 
@@ -224,7 +225,7 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}/sessions/others`, { method: "DELETE", credentials: "include" });
       if (!response.ok) throw new Error(await errorMessage(response, "No se han podido cerrar las demás sesiones. Reautentícate e inténtalo de nuevo."));
       await loadSessions(); setNotice("Las demás sesiones se han cerrado.");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se han podido cerrar las demás sesiones."); }
+    } catch (caught) { setError(userFacingError(caught, "No se han podido cerrar las demás sesiones.")); }
     finally { setBusy(""); }
   }
 
@@ -235,7 +236,7 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}/account/closure`, { method: "POST", credentials: "include", cache: "no-store" });
       if (!response.ok) throw new Error(await errorMessage(response, "Reautentícate y vuelve a solicitar el cierre."));
       window.location.assign("/acceso?cierre=solicitado");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido solicitar el cierre."); setBusy(""); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido solicitar el cierre.")); setBusy(""); }
   }
 
   async function eraseAccountNow() {
@@ -246,13 +247,13 @@ export default function AccountPage() {
       const response = await fetch(`${apiBase}/account`, { method: "DELETE", credentials: "include", cache: "no-store" });
       if (!response.ok) throw new Error(await errorMessage(response, "Reautentícate y vuelve a intentarlo."));
       window.location.assign("/");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido suprimir la cuenta."); setBusy(""); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido suprimir la cuenta.")); setBusy(""); }
   }
 
   const methodCount = Number(Boolean(methods?.password)) + Number(Boolean(methods?.google)) + (methods?.passkeys.length ?? 0);
 
   return (
-    <main className="auth-page">
+    <main className="auth-page" id="workspace-main" tabIndex={-1}>
       <section className="auth-card account-card" aria-labelledby="page-title" aria-busy={loading}>
         <Link className="back-link" href="/">Pasa el Testigo</Link>
         <p className="eyebrow">Tu cuenta</p>

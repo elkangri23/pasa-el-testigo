@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { startAuthentication } from "@simplewebauthn/browser";
@@ -43,7 +44,7 @@ export default function SignInPage() {
       if (response.status === 202) { setMfaRequired(true); setPassword(""); return; }
       window.location.assign("/cuenta");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido iniciar sesión.");
+      setError(userFacingError(caught, "No se ha podido iniciar sesión."));
     } finally {
       setBusy(false);
     }
@@ -64,7 +65,7 @@ export default function SignInPage() {
       if (verification.status === 202) { setMfaRequired(true); return; }
       window.location.assign("/inicio");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido iniciar sesión con passkey.");
+      setError(userFacingError(caught, "No se ha podido iniciar sesión con passkey."));
     } finally { setBusy(false); }
   }
 
@@ -76,7 +77,7 @@ export default function SignInPage() {
       });
       if (!response.ok) throw new Error("El código no es válido o ha caducado. Comprueba el código e inténtalo otra vez.");
       window.location.assign("/inicio");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido comprobar el segundo factor."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido comprobar el segundo factor.")); }
     finally { setBusy(false); }
   }
 

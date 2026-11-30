@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../../user-facing-error";
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -153,7 +154,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
       })
       .catch((caught) => {
         if (!active) return;
-        setError(caught instanceof Error ? caught.message : "No se ha podido abrir esta ficha.");
+        setError(userFacingError(caught, "No se ha podido abrir esta ficha."));
         setSaveState("error");
       });
     return () => { active = false; };
@@ -169,7 +170,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
         if (active) setCollaborators(result);
       })
       .catch((caught) => {
-        if (active) setCollaboratorError(caught instanceof Error ? caught.message : "No se han podido cargar los colaboradores.");
+        if (active) setCollaboratorError(userFacingError(caught, "No se han podido cargar los colaboradores."));
       });
     return () => { active = false; };
   }, [cardId, permission]);
@@ -202,7 +203,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
       setSaveState("saved");
       if (JSON.stringify(latestPayload.current) !== snapshot) queueMicrotask(() => void saveLatest.current());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido guardar el cambio.");
+      setError(userFacingError(caught, "No se ha podido guardar el cambio."));
       setSaveState("error");
     } finally {
       saving.current = false;
@@ -249,7 +250,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
       setCollaboratorEmail("");
       setCollaboratorStatus("Permiso guardado. La persona puede acceder con su cuenta verificada.");
     } catch (caught) {
-      setCollaboratorError(caught instanceof Error ? caught.message : "No se ha podido asignar el permiso.");
+      setCollaboratorError(userFacingError(caught, "No se ha podido asignar el permiso."));
     }
   }
 
@@ -266,7 +267,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
       setCollaborators((current) => current.map((item) => item.accountId === accountId ? { ...item, permission: nextPermission } : item));
       setCollaboratorStatus("Permiso actualizado.");
     } catch (caught) {
-      setCollaboratorError(caught instanceof Error ? caught.message : "No se ha podido cambiar el permiso.");
+      setCollaboratorError(userFacingError(caught, "No se ha podido cambiar el permiso."));
     }
   }
 
@@ -282,7 +283,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
       setCollaborators((current) => current.filter((item) => item.accountId !== accountId));
       setCollaboratorStatus("Acceso retirado.");
     } catch (caught) {
-      setCollaboratorError(caught instanceof Error ? caught.message : "No se ha podido retirar el acceso.");
+      setCollaboratorError(userFacingError(caught, "No se ha podido retirar el acceso."));
     }
   }
 
@@ -329,7 +330,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
       setPhotoStatus("Foto guardada. Se han eliminado sus metadatos y ajustado su tamaño.");
     } catch (caught) {
       setPhotoStatus("");
-      setPhotoError(caught instanceof Error ? caught.message : "No se ha podido guardar la foto.");
+      setPhotoError(userFacingError(caught, "No se ha podido guardar la foto."));
     }
   }
 
@@ -352,7 +353,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
       setPhotoStatus("Foto retirada.");
     } catch (caught) {
       setPhotoStatus("");
-      setPhotoError(caught instanceof Error ? caught.message : "No se ha podido retirar la foto.");
+      setPhotoError(userFacingError(caught, "No se ha podido retirar la foto."));
     }
   }
 
@@ -360,7 +361,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
   const canEdit = permission === "owner" || permission === "edit";
 
   return (
-    <main className="workspace-page">
+    <main className="workspace-page" id="workspace-main" tabIndex={-1}>
       <header className="workspace-header card-editor-header">
         <Link className="back-link" href="/fichas">← Tus fichas</Link>
         <p className="eyebrow">Ficha de {category === "person" ? subtype === "child" ? "niño o niña" : subtype === "older_adult" ? "persona mayor" : "persona adulta" : category === "space" ? subtype === "plant" ? "plantas y jardín" : subtype === "home" ? "vivienda" : "local" : category === "item" ? subtype === "vehicle" ? "vehículo" : subtype === "object" ? "objeto o equipo" : "otro encargo" : "mascota"}</p>

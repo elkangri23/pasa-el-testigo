@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -27,14 +28,14 @@ export default function HandoffsPage() {
         if (!response.ok) throw new Error("No se han podido cargar los relevos.");
         setHandoffs(await response.json() as Handoff[]);
       })
-      .catch((caught) => setError(caught instanceof Error ? caught.message : "No se han podido cargar los relevos."))
+      .catch((caught) => setError(userFacingError(caught, "No se han podido cargar los relevos.")))
       .finally(() => setLoading(false));
   }, []);
 
   const visible = useMemo(() => tab === "all" ? handoffs : handoffs.filter((handoff) => handoff.state === tab), [handoffs, tab]);
   const count = (state: Handoff["state"]) => handoffs.filter((handoff) => handoff.state === state).length;
 
-  return <main className="workspace-page">
+  return <main className="workspace-page" id="workspace-main" tabIndex={-1}>
     <header className="workspace-header">
       <p className="eyebrow">Relevos</p><h1>Tus relevos</h1>
       <p className="description">Revisa borradores, próximos cuidados, relevos en curso y los que ya terminaron.</p>

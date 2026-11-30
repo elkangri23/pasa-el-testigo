@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { Controller, Get, Module, Res } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import type { Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import type { HealthResponse, LivenessResponse, ReadinessResponse } from "@relevame/contracts";
 import { AuthModule } from "./auth/auth.module";
 import { DatabaseModule } from "./database.module";
@@ -58,6 +58,15 @@ class AppModule {}
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api/v1");
+  const expressApp = app.getHttpAdapter().getInstance();
+  expressApp.disable("x-powered-by");
+  app.use((_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader("X-Content-Type-Options", "nosniff");
+    response.setHeader("Referrer-Policy", "no-referrer");
+    response.setHeader("X-Frame-Options", "DENY");
+    response.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+    next();
+  });
   app.enableCors({
     origin: process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000",
     credentials: true,

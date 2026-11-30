@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -172,7 +173,7 @@ export function RecipientInvitation() {
 
   useEffect(() => {
     void loadView()
-      .catch((caught) => setError(caught instanceof Error ? caught.message : "No se ha podido abrir la invitación."))
+      .catch((caught) => setError(userFacingError(caught, "No se ha podido abrir la invitación.")))
       .finally(() => setLoading(false));
   }, [loadView]);
 
@@ -207,7 +208,7 @@ export function RecipientInvitation() {
       } : current);
       setMessage("Recepción confirmada.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido guardar la recepción. Puedes reintentarlo.");
+      setError(userFacingError(caught, "No se ha podido guardar la recepción. Puedes reintentarlo."));
     } finally {
       setBusy(false);
     }
@@ -227,7 +228,7 @@ export function RecipientInvitation() {
       setView((current) => current ? { ...current, reminder: { enabled: result.enabled as boolean, sentAt: result.sentAt ?? null } } : current);
       setMessage(enabled ? "Te enviaremos un correo cuando empiece el relevo." : "Recordatorio desactivado.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido cambiar el recordatorio.");
+      setError(userFacingError(caught, "No se ha podido cambiar el recordatorio."));
     } finally { setBusy(false); }
   }
 
@@ -261,7 +262,7 @@ export function RecipientInvitation() {
       setMessage(result.message ?? "Solicitud recibida.");
       window.setTimeout(() => window.location.replace("/invitacion"), 1200);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido tramitar la solicitud.");
+      setError(userFacingError(caught, "No se ha podido tramitar la solicitud."));
     } finally { setBusy(false); }
   }
 

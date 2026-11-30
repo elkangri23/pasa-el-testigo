@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -19,7 +20,7 @@ export default function ConfirmEmailPage() {
         if (!response.ok) { const body = await response.json().catch(() => ({})) as { message?: string }; throw new Error(body.message ?? "El enlace no es válido o ha caducado."); }
         setStatus("Correo actualizado. Por seguridad, se han cerrado todas las sesiones; inicia sesión con la nueva dirección.");
       })
-      .catch((caught: unknown) => { setError(true); setStatus(caught instanceof Error ? caught.message : "No se ha podido confirmar el correo."); });
+      .catch((caught: unknown) => { setError(true); setStatus(userFacingError(caught, "No se ha podido confirmar el correo.")); });
   }, []);
 
   return <main className="auth-page"><section className="auth-card" aria-labelledby="page-title">
