@@ -10,7 +10,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T04 · Registrar y verificar al creador](tareas-h1.md#t04) | H1 | T02 | Hecha | `pnpm build`, `pnpm auth:verify`, Mailpit, CORS y rutas web verificados en PR de T04. |
 | [T05 · Guardar la ficha de Lilo](tareas-h1.md#t05) | H1 | T03, T04 | Hecha | [PR #6](https://github.com/elkangri23/pasa-el-testigo/pull/6): `pnpm build`, `pnpm crypto:verify` y `pnpm auth:verify`; prueba cifrado, dos tomas, conflicto de revisión e aislamiento entre cuentas. Estado efectivo al integrar esta PR. |
 | [T06 · Preparar un relevo puntual](tareas-h1.md#t06) | H1 | T05 | Hecha | [PR #7](https://github.com/elkangri23/pasa-el-testigo/pull/7): `pnpm build`, `pnpm crypto:verify` y `pnpm auth:verify`; verifica borrador reabrible, dos destinatarios, cifrado de nota/contactos y validación de zona/intervalo. Estado efectivo al integrar esta PR. |
-| [T07 · Seleccionar campos y previsualizar](tareas-h1.md#t07) | H1 | T06 | En revisión | Rama `feat/t07-seleccion-previsualizacion` |
+| [T07 · Seleccionar campos y previsualizar](tareas-h1.md#t07) | H1 | T06 | Hecha | [PR #8](https://github.com/elkangri23/pasa-el-testigo/pull/8) · merge `6937cb7` |
 | [T08 · Emitir invitaciones individuales](tareas-h1.md#t08) | H1 | T07 | Pendiente | — |
 | [T09 · Verificar el buzón del destinatario](tareas-h1.md#t09) | H1 | T08 | Pendiente | — |
 | [T10 · Consultar y confirmar una versión](tareas-h1.md#t10) | H1 | T09 | Pendiente | — |

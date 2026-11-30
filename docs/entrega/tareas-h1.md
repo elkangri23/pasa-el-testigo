@@ -48,7 +48,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Dos destinatarios pueden recibir conjuntos de campos distintos; los campos no seleccionados no aparecen en ninguna respuesta. Código de entrada, alarma y llaves seleccionados se sustituyen antes del inicio por su hora de disponibilidad del servidor, y aparecen durante solo para quien los seleccionó. Una vista conserva la selección y valores capturados aunque después cambie la ficha base; la API señala `stale` para exigir regeneración antes de enviar. Otro titular no puede leer catálogo, selección ni preview. El email cambiado crea una identidad sin selección previa.
 
-**Evidencia.** Verificado el 30 de noviembre de 2026 con `pnpm build` y `pnpm auth:verify`. La integración compara dos selecciones para Lilo, comprueba exclusión/cifrado de valores sensibles, la hora de desbloqueo, el snapshot inmutable/obsoleto tras editar la base, la persistencia de IDs, los códigos de preflight CORS y el aislamiento del titular.
+**Evidencia.** Verificado el 30 de noviembre de 2026 con `pnpm build`, `pnpm --filter @relevame/web build`, `pnpm auth:verify`, `pnpm crypto:verify` y `git diff --check`. La integración compara dos selecciones para Lilo, comprueba exclusión/cifrado de valores sensibles, la hora de desbloqueo, el snapshot inmutable/obsoleto tras editar la base, la persistencia de IDs, los códigos de preflight CORS y el aislamiento del titular. [PR #8](https://github.com/elkangri23/pasa-el-testigo/pull/8), integrado en `main` como `6937cb7`.
 
 <a id="t08"></a>
 ## T08 · Emitir invitaciones individuales
