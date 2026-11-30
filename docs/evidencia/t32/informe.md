@@ -2,18 +2,19 @@
 
 **Fecha:** 30-11-2026
 **Revisión observada:** rama `feat/t32-rendimiento`, descendiente de `main` `b5a6be8`.
-**Dictamen:** **medición insuficiente para aceptar capacidad o estimar usuarios concurrentes**. Se midieron tres rutas públicas en local aislado. No se midieron recorridos autenticados ni cargas con datos representativos.
+**Dictamen:** **medición insuficiente para aceptar capacidad o estimar usuarios concurrentes**. Se hizo una línea base de rutas públicas y después tres repeticiones de rutas autenticadas con volumen de cuentas/fichas/borradores, siempre en local aislado.
 
 ## Entorno y reproducibilidad
 
 - Windows 11 build `26300.0`, Intel Core i7-1195G7 (8 procesadores lógicos, 15,7 GiB RAM), Node.js `v24.22.1`, pnpm `12.16.1`, Docker Engine `29.9.2`. Docker Desktop expuso 8 CPU y 7,58 GiB al contenedor. Imagen Node 24 Alpine para API y PostgreSQL 17 Alpine. No había proxy frontal ni límite individual de CPU/memoria por contenedor.
-- Stack Compose dedicado `pasa-t32-bench`, API en loopback `127.0.0.1:3303`, DB y Mailpit propios. API compilada dentro del contenedor (`pnpm --filter @relevame/api build`) y ejecutada con `start`. Sin cuentas, fichas, relevos, invitaciones o fotos sembradas.
-- Credenciales y clave sintéticas aleatorias en un archivo temporal fuera del repositorio. El proyecto no leyó `.env`, ni se conectó a los servicios habituales. El stack se eliminará al terminar.
+- Stack Compose dedicado `pasa-t32-bench`, API en loopback `127.0.0.1:3303`, DB y Mailpit propios. API compilada dentro del contenedor (`pnpm --filter @relevame/api build`) y ejecutada con `start`. El primer ensayo no tenía fixtures; una segunda ejecución registró 100 cuentas por el flujo real, 1.000 fichas y 500 borradores con dos receptores cada uno. No se publicaron invitaciones y no se generaron versiones compartidas.
+- Credenciales y clave sintéticas aleatorias en un archivo temporal fuera del repositorio. El proyecto no leyó `.env`, ni se conectó a los servicios habituales. El stack de ensayo se detuvo y eliminó al terminar cada ejecución.
 - Generador: [`scripts/performance/bench.mjs`](../../../scripts/performance/bench.mjs), Node `fetch`, llegada programada a tasa fija, límite configurable de concurrencia, latencia por respuesta, códigos HTTP, errores, arranques perdidos, concurrencia máxima, CPU/RSS del proceso generador.
-- Perfil exploratorio normal: tres repeticiones independientes de 15 s, 10 solicitudes/s, máximo 50 concurrentes; mezcla 60 % `GET /health/live`, 25 % `GET /health/ready`, 15 % `GET /accounts/google/availability`. Cada respuesta se leyó completa. Corridas y valores brutos: [01](corrida-01.json), [02](corrida-02.json), [03](corrida-03.json).
+- Perfil inicial de rutas públicas: tres repeticiones independientes de 15 s, 10 solicitudes/s, máximo 50 concurrentes; mezcla 60 % `GET /health/live`, 25 % `GET /health/ready`, 15 % `GET /accounts/google/availability`. Cada respuesta se leyó completa. Corridas y valores brutos: [01](corrida-01.json), [02](corrida-02.json), [03](corrida-03.json).
+- Perfil autenticado exploratorio: tres repeticiones de 15 s, 10 solicitudes/s, máximo 50 concurrentes; 60 % `GET /handoffs/summary`, 15 % `GET /cards`, 10 % `POST /handoffs/:id/preview` y 15 % `GET /handoffs/:id`. Se usaron 100 sesiones sintéticas distribuidas entre las cuentas sembradas. Valores brutos NDJSON: [autenticadas](autenticadas.ndjson). La semilla creó los datos antes de medir; las cookies se mantuvieron en memoria del generador y no se escribieron al archivo.
 - Pico exploratorio separado: 10 s constantes a 30 solicitudes/s, mismo reparto; no reproduce la rampa del protocolo. Recursos de contenedores observados aproximadamente una vez por segundo: [muestra de pico](pico-exploratorio.json), [CPU y memoria](recursos-pico.csv).
 
-No se ejecutó el calentamiento de 2 min ni el perfil normal de 10 min del protocolo, ni se preparó la semilla. Los tiempos se tomaron en una sola máquina con cliente y servicios locales; no representan una red móvil ni un VPS. Por ello, las muestras describen únicamente este ensayo.
+No se ejecutó el calentamiento de 2 min ni el perfil normal de 10 min del protocolo. El segundo perfil sí usó una semilla de cuentas, fichas y borradores, pero no incluyó invitaciones/versiones publicadas, fotos ni tareas de fondo. Los tiempos se tomaron en una sola máquina con cliente y servicios locales; no representan una red móvil ni un VPS. Por ello, las muestras describen únicamente este ensayo.
 
 ## Resultados por operación
 
@@ -33,6 +34,27 @@ Los percentiles son milisegundos. Cada repetición normal contiene 150 respuesta
 
 Cada repetición completó las 150 solicitudes programadas, con 0 errores y 0 inicios perdidos. La concurrencia máxima fue 1 porque las rutas locales respondieron antes del siguiente intervalo de 100 ms; no se ejercitó una cola de 50 clientes.
 
+## Perfil autenticado con 100 cuentas sintéticas
+
+El generador creó cuentas ficticias mediante registro y verificación de correo en Mailpit, guardó diez fichas por cuenta y cinco borradores con dos destinatarios cada uno. Cada medición hizo 150 solicitudes en 15 segundos; ninguna comenzó tarde ni devolvió error. El orden/peso se sortea por solicitud, por lo que el volumen de cada ruta varía ligeramente.
+
+| Ruta | Corrida | n | p50 ms | p95 ms | p99 ms | Errores | Código HTTP |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `GET /handoffs/summary` | 1 | 87 | 6,04 | 11,79 | 20,19 | 0 | 200 |
+| `GET /cards` | 1 | 25 | 7,10 | 12,29 | 14,08 | 0 | 200 |
+| `POST /handoffs/:id/preview` | 1 | 17 | 12,97 | 23,66 | 23,66 | 0 | 201 |
+| `GET /handoffs/:id` | 1 | 21 | 6,97 | 10,86 | 14,02 | 0 | 200 |
+| `GET /handoffs/summary` | 2 | 92 | 5,14 | 6,60 | 8,09 | 0 | 200 |
+| `GET /cards` | 2 | 24 | 5,06 | 6,25 | 6,90 | 0 | 200 |
+| `POST /handoffs/:id/preview` | 2 | 15 | 9,69 | 14,28 | 14,28 | 0 | 201 |
+| `GET /handoffs/:id` | 2 | 19 | 5,30 | 7,26 | 7,26 | 0 | 200 |
+| `GET /handoffs/summary` | 3 | 87 | 5,00 | 6,38 | 8,56 | 0 | 200 |
+| `GET /cards` | 3 | 28 | 5,26 | 6,77 | 7,15 | 0 | 200 |
+| `POST /handoffs/:id/preview` | 3 | 14 | 9,46 | 16,18 | 16,18 | 0 | 201 |
+| `GET /handoffs/:id` | 3 | 21 | 5,33 | 7,38 | 7,60 | 0 | 200 |
+
+La concurrencia máxima medida también fue 1 a 10 solicitudes/s, por debajo del límite configurado de 50. Los p95 observados quedan por debajo de los presupuestos propuestos para resumen/lista (400 ms) y vista previa (600 ms) en este perfil y hardware. Esto no sustituye la carga sostenida ni demuestra capacidad de 50 clientes concurrentes.
+
 | Pico exploratorio | n | Tasa | p50 / p95 / p99 | Errores | Perdidas | Concurrencia máxima |
 |---|---:|---:|---:|---:|---:|---:|
 | `GET /health/live` | 180 | 30/s total | 2,82 / 5,35 / 59,33 ms | 0 | 0 | 3 |
@@ -43,7 +65,7 @@ Durante el pico, las muestras de `docker stats` registraron máximos observados 
 
 ## Decisión y trabajo pendiente
 
-**No se acepta el objetivo de capacidad.** Los resultados son favorables solo para la respuesta inmediata de tres rutas sin autenticación, en loopback y con concurrencia muy baja. No se extrapolan a familias, usuarios simultáneos, VPS ni rendimiento móvil.
+**No se acepta todavía el objetivo de capacidad.** Los resultados iniciales son favorables para las rutas API públicas y autenticadas medidas, en loopback y con concurrencia observada muy baja. No se extrapolan a una instancia pública, usuarios simultáneos ni rendimiento móvil.
 
 Para satisfacer T32 aún falta repetir el protocolo completo con una candidata desplegable y semilla idéntica: 100 creadores, 1.000 fichas, 500 relevos, invitaciones y versiones; perfil de mezcla real durante 10 min después del calentamiento; rampa y recuperación; 3 repeticiones; exportación y retención simultáneas; fotos cifradas y denegación tras revocación; medición móvil/escritorio (LCP/INP/CLS); recursos y esperas DB a lo largo de toda la carga. Después se deben analizar desviaciones y repetir el mismo perfil tras cualquier cambio.
 
@@ -52,4 +74,4 @@ Para satisfacer T32 aún falta repetir el protocolo completo con una candidata d
 | T32-01 · P1 | No se ha medido la mezcla autenticada de lectura, vista previa, confirmación y publicación ni se han preparado datos volumétricos. | Desarrollo y operación | Tres ejecuciones válidas del perfil normal y del pico descritos en el protocolo, semilla restablecida, métricas por ruta, errores, recursos y dictamen. | Abierto; requiere entorno y fixtures de carga representativos. |
 | T32-02 · P2 | No hay evidencia de fotografías, tareas simultáneas de exportación/retención ni Core Web Vitals sintéticos. | Desarrollo y QA | Adjuntar mediciones reproducibles para fotos, trabajo simultáneo, móvil y escritorio; registrar muestra y límites. | Abierto. |
 
-El archivo de configuración `compose.example.yaml` contiene volúmenes del proyecto habitual, así que el ensayo usó un override temporal para retirar los volúmenes del servicio API; DB usó el volumen aislado del proyecto T32. Se eliminaron los contenedores, la red y el volumen `pasa-t32-bench`; los contenedores de otros proyectos siguen intactos. El entorno bloqueó la eliminación de los dos archivos temporales de configuración y credenciales sintéticas en `%TEMP%`. No contienen credenciales reales, no están en el repositorio y no se intentó retirarlos por otra vía.
+El archivo de configuración `compose.example.yaml` contiene volúmenes del proyecto habitual, así que el ensayo usó un override temporal para retirar los volúmenes del servicio API; DB usó el volumen aislado del proyecto T32. El stack `pasa-t32-bench` se eliminó después de esta segunda medición, incluidos contenedores, red y volumen; los demás proyectos siguen intactos. El entorno bloqueó la eliminación de los dos archivos temporales de configuración y credenciales sintéticas en `%TEMP%`. No contienen credenciales reales, no están en el repositorio y no se intentó retirarlos por otra vía.

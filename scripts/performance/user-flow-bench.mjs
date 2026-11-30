@@ -1,0 +1,235 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { performance } from "node:perf_hooks";
+
+const apiBase = (process.env.PERF_BASE_URL ?? "http://127.0.0.1:3303/api/v1").replace(/\/$/, "");
+const mailpitBase = (process.env.PERF_MAILPIT_URL ?? "http://127.0.0.1:3825/api/v1").replace(/\/$/, "");
+const accountCount = Number(process.env.PERF_ACCOUNT_COUNT ?? 100);
+const cardsPerAccount = Number(process.env.PERF_CARDS_PER_ACCOUNT ?? 10);
+const handoffsPerAccount = Number(process.env.PERF_HANDOFFS_PER_ACCOUNT ?? 5);
+const durationSeconds = Number(process.env.PERF_DURATION_SECONDS ?? 15);
+const warmupSeconds = Number(process.env.PERF_WARMUP_SECONDS ?? 0);
+const ratePerSecond = Number(process.env.PERF_RATE_PER_SECOND ?? 10);
+const maxConcurrency = Number(process.env.PERF_MAX_CONCURRENCY ?? 50);
+
+for (const [label, value] of Object.entries({ PERF_ACCOUNT_COUNT: accountCount, PERF_CARDS_PER_ACCOUNT: cardsPerAccount, PERF_HANDOFFS_PER_ACCOUNT: handoffsPerAccount, PERF_DURATION_SECONDS: durationSeconds, PERF_WARMUP_SECONDS: warmupSeconds, PERF_RATE_PER_SECOND: ratePerSecond, PERF_MAX_CONCURRENCY: maxConcurrency })) {
+  if (!Number.isFinite(value) || value < (label === "PERF_WARMUP_SECONDS" ? 0 : 1)) throw new Error(`${label} no tiene un valor válido.`);
+}
+
+async function jsonRequest(path, { method = "GET", cookie, body, headers = {} } = {}) {
+  const response = await fetch(`${apiBase}${path}`, {
+    method,
+    headers: {
+      ...(cookie ? { Cookie: cookie } : {}),
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...headers
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(20_000)
+  });
+  if (!response.ok) throw new Error(`${method} ${path} devolvió ${response.status}.`);
+  if (response.status === 204) return { response };
+  return { response, data: await response.json() };
+}
+
+async function verificationCode(email) {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    const listResponse = await fetch(`${mailpitBase}/messages?start=0&limit=50`);
+    if (!listResponse.ok) throw new Error(`Mailpit devolvió ${listResponse.status}.`);
+    const mailbox = await listResponse.json();
+    const message = mailbox.messages.find((item) => item.To?.some((recipient) => recipient.Address?.toLowerCase() === email));
+    if (message) {
+      const messageResponse = await fetch(`${mailpitBase}/message/${encodeURIComponent(message.ID)}`);
+      if (!messageResponse.ok) throw new Error(`No se pudo leer el mensaje sintético (${messageResponse.status}).`);
+      const content = await messageResponse.json();
+      const code = /\b(\d{8})\b/.exec(content.Text ?? "")?.[1];
+      if (code) return code;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("No llegó el código sintético de registro a Mailpit.");
+}
+
+async function createOwner(ownerIndex) {
+  const email = `perf-${ownerIndex}-${randomUUID()}@example.invalid`;
+  const password = `Perf-${randomBytes(36).toString("base64url")}!a1`;
+  const registration = await jsonRequest("/accounts", { method: "POST", body: { email } });
+  const challengeId = registration.data.challengeId;
+  const code = await verificationCode(email);
+  const verification = await jsonRequest("/accounts/verification", {
+    method: "POST",
+    body: { email, challengeId, code, password }
+  });
+  const cookie = verification.response.headers.getSetCookie().find((item) => item.startsWith("pasa_sesion="))?.split(";")[0];
+  if (!cookie) throw new Error("El registro sintético no devolvió la cookie de sesión.");
+
+  const cards = [];
+  for (let cardIndex = 0; cardIndex < cardsPerAccount; cardIndex++) {
+    const created = await jsonRequest("/cards", {
+      method: "POST",
+      cookie,
+      body: { subtype: "dog", payload: { name: `Ficha sintética ${ownerIndex}-${cardIndex}`, feeding: [], walks: [], leashLocation: "", veterinarians: {} } }
+    });
+    cards.push(created.data);
+  }
+
+  const handoffs = [];
+  for (let handoffIndex = 0; handoffIndex < handoffsPerAccount; handoffIndex++) {
+    const recipients = [0, 1].map((recipientIndex) => ({
+      name: `Receptor sintético ${recipientIndex + 1}`,
+      email: `receptor-${ownerIndex}-${handoffIndex}-${recipientIndex}@example.invalid`
+    }));
+    const created = await jsonRequest("/handoffs", {
+      method: "POST",
+      cookie,
+      body: {
+        cardIds: cards.slice(0, 2).map((card) => card.id),
+        startLocal: "2030-01-15T10:00",
+        endLocal: "2030-01-15T12:00",
+        timeZone: "Europe/Madrid",
+        note: "Dato sintético de carga; no usar para cuidados reales.",
+        exchange: {},
+        recipients
+      }
+    });
+    const handoff = created.data;
+    const selections = handoff.recipients.map((recipient) => ({
+      recipientId: recipient.id,
+      cards: [{ cardId: cards[0].id, fields: ["name"], importantFields: [] }]
+    }));
+    const selected = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/selections`, {
+      method: "PUT",
+      cookie,
+      body: { revision: handoff.revision, selections }
+    });
+    handoffs.push({ ...selected.data, previewRecipientId: selected.data.recipients[0].id });
+  }
+  return { cookie, cards, handoffs };
+}
+
+function makeRouteSamples() {
+  return [
+    { name: "GET /handoffs/summary", weight: 60, samples: [], errors: 0, statusCodes: new Map() },
+    { name: "GET /cards", weight: 15, samples: [], errors: 0, statusCodes: new Map() },
+    { name: "POST /handoffs/:id/preview", weight: 10, samples: [], errors: 0, statusCodes: new Map() },
+    { name: "GET /handoffs/:id", weight: 15, samples: [], errors: 0, statusCodes: new Map() }
+  ];
+}
+
+function percentile(values, percentileValue) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return Number(sorted[Math.ceil(percentileValue * sorted.length) - 1].toFixed(2));
+}
+
+const fixture = [];
+process.stderr.write(`Preparando ${accountCount} cuentas sintéticas, ${accountCount * cardsPerAccount} fichas y ${accountCount * handoffsPerAccount} borradores con dos receptores cada uno.\n`);
+for (let ownerIndex = 0; ownerIndex < accountCount; ownerIndex++) {
+  fixture.push(await createOwner(ownerIndex));
+  if ((ownerIndex + 1) % 10 === 0 || ownerIndex + 1 === accountCount) process.stderr.write(`Cuentas preparadas: ${ownerIndex + 1}/${accountCount}.\n`);
+}
+
+function nextTarget(route, index) {
+  const owner = fixture[index % fixture.length];
+  const handoff = owner.handoffs[Math.floor(index / fixture.length) % owner.handoffs.length];
+  if (route.name === "GET /handoffs/summary") return { path: "/handoffs/summary", cookie: owner.cookie };
+  if (route.name === "GET /cards") return { path: "/cards", cookie: owner.cookie };
+  if (route.name === "POST /handoffs/:id/preview") return {
+    path: `/handoffs/${encodeURIComponent(handoff.id)}/preview`,
+    cookie: owner.cookie,
+    method: "POST",
+    body: { revision: handoff.revision, recipientId: handoff.previewRecipientId }
+  };
+  return { path: `/handoffs/${encodeURIComponent(handoff.id)}`, cookie: owner.cookie };
+}
+
+async function runPhase({ seconds, capture, runNumber }) {
+  const routeResults = makeRouteSamples();
+  let inFlight = 0;
+  let maximumInFlight = 0;
+  let missedStarts = 0;
+  let completed = 0;
+  let routeCursor = 0;
+  const counters = { runNumber, phase: capture ? "medición" : "calentamiento", plannedSeconds: seconds, plannedRatePerSecond: ratePerSecond };
+  const started = performance.now();
+  const cpuStart = process.cpuUsage();
+  let maxRssBytes = process.memoryUsage().rss;
+  const sampler = setInterval(() => { maxRssBytes = Math.max(maxRssBytes, process.memoryUsage().rss); }, 250);
+
+  function chooseRoute() {
+    const bucket = Math.random() * 100;
+    let accumulated = 0;
+    const selected = routeResults.find((route) => (accumulated += route.weight) > bucket) ?? routeResults.at(-1);
+    return selected;
+  }
+
+  async function send(route, targetIndex) {
+    const target = nextTarget(route, targetIndex);
+    const startedRequest = performance.now();
+    try {
+      const response = await fetch(`${apiBase}${target.path}`, {
+        method: target.method ?? "GET",
+        headers: { Cookie: target.cookie, ...(target.body ? { "Content-Type": "application/json" } : {}) },
+        ...(target.body ? { body: JSON.stringify(target.body) } : {}),
+        signal: AbortSignal.timeout(10_000)
+      });
+      await response.arrayBuffer();
+      if (capture) {
+        route.samples.push(performance.now() - startedRequest);
+        route.statusCodes.set(response.status, (route.statusCodes.get(response.status) ?? 0) + 1);
+        if (!response.ok) route.errors++;
+      }
+    } catch {
+      if (capture) {
+        route.samples.push(performance.now() - startedRequest);
+        route.errors++;
+      }
+    } finally {
+      inFlight--;
+      completed++;
+    }
+  }
+
+  const intervalMs = 1000 / ratePerSecond;
+  for (let plannedAt = 0; plannedAt < seconds * 1000; plannedAt += intervalMs) {
+    const remaining = started + plannedAt - performance.now();
+    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+    if (inFlight >= maxConcurrency) { missedStarts++; continue; }
+    inFlight++;
+    maximumInFlight = Math.max(maximumInFlight, inFlight);
+    void send(chooseRoute(), routeCursor++);
+  }
+  while (inFlight > 0) await new Promise((resolve) => setTimeout(resolve, 10));
+  clearInterval(sampler);
+  if (!capture) return;
+
+  const cpu = process.cpuUsage(cpuStart);
+  const elapsedSeconds = (performance.now() - started) / 1000;
+  process.stdout.write(JSON.stringify({
+    ...counters,
+    observed: {
+      elapsedSeconds: Number(elapsedSeconds.toFixed(2)),
+      completed,
+      requestsPerSecond: Number((completed / elapsedSeconds).toFixed(2)),
+      missedStarts,
+      maximumInFlight,
+      maxRssMiB: Number((maxRssBytes / 1024 / 1024).toFixed(1)),
+      cpuMs: Number(((cpu.user + cpu.system) / 1000).toFixed(1))
+    },
+    operations: routeResults.map((route) => ({
+      route: route.name,
+      requests: route.samples.length,
+      p50Ms: percentile(route.samples, 0.5),
+      p95Ms: percentile(route.samples, 0.95),
+      p99Ms: percentile(route.samples, 0.99),
+      errors: route.errors,
+      statusCodes: Object.fromEntries([...route.statusCodes.entries()].sort((a, b) => a[0] - b[0]))
+    }))
+  }) + "\n");
+}
+
+const runCount = Number(process.env.PERF_RUN_COUNT ?? 3);
+for (let runNumber = 1; runNumber <= runCount; runNumber++) {
+  if (warmupSeconds > 0) await runPhase({ seconds: warmupSeconds, capture: false, runNumber });
+  await runPhase({ seconds: durationSeconds, capture: true, runNumber });
+}
