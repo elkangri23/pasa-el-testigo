@@ -1056,7 +1056,207 @@ h1 {
   margin: 0 0 1rem;
 }
 
+.public-page {
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(1.25rem, 5vw, 4rem) 1.25rem 1.5rem;
+}
+
+.public-content {
+  width: min(100%, 54rem);
+  flex: 1;
+}
+
+.landing-hero {
+  padding: clamp(1.25rem, 7vw, 5rem) 0 3rem;
+}
+
+.landing-hero h1 {
+  max-width: 13ch;
+}
+
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.landing-how,
+.landing-example {
+  margin: 1rem 0;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid #d6ded8;
+  border-radius: 0.85rem;
+  background: #fffefa;
+}
+
+.landing-how h2,
+.landing-example h2,
+.public-article h2 {
+  margin-top: 0;
+  color: #245548;
+  font-size: clamp(1.25rem, 4vw, 1.65rem);
+  line-height: 1.25;
+}
+
+.steps-list {
+  display: grid;
+  gap: 0.85rem;
+  margin: 1.25rem 0 0;
+  padding-left: 1.4rem;
+  line-height: 1.6;
+}
+
+.landing-example p,
+.public-article p,
+.public-article li {
+  color: #425d55;
+  line-height: 1.7;
+}
+
+.public-article {
+  padding-bottom: 3rem;
+}
+
+.public-article > h1 {
+  max-width: 19ch;
+  font-size: clamp(2.35rem, 7vw, 4rem);
+}
+
+.public-article h2 {
+  margin-top: 2.25rem;
+}
+
+.public-article a:not(.back-link),
+.public-footer a {
+  color: #245548;
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+
+.faq-list section {
+  margin: 1.5rem 0;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid #d6ded8;
+}
+
+.faq-list h2 {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 1.2rem;
+}
+
+.notice {
+  margin: 2rem 0;
+  padding: 1.25rem;
+  border-left: 0.3rem solid #a65c13;
+  background: #fff5e8;
+}
+
+.notice h2 {
+  margin: 0;
+}
+
+.notice p {
+  margin-bottom: 0;
+}
+
+.table-scroll {
+  max-width: 100%;
+  margin: 1.5rem 0;
+  overflow-x: auto;
+  border: 1px solid #d6ded8;
+  border-radius: 0.55rem;
+  background: #fffefa;
+}
+
+.table-scroll table {
+  width: 100%;
+  min-width: 42rem;
+  border-collapse: collapse;
+  line-height: 1.5;
+}
+
+.table-scroll caption {
+  padding: 0.85rem;
+  color: #425d55;
+  font-weight: 700;
+  text-align: left;
+}
+
+.table-scroll th,
+.table-scroll td {
+  padding: 0.8rem;
+  border-top: 1px solid #d6ded8;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table-scroll thead th {
+  background: #e9f1eb;
+}
+
+.public-footer {
+  width: min(100%, 54rem);
+  padding-top: 1.5rem;
+  border-top: 1px solid #d6ded8;
+  color: #60736d;
+  font-size: 0.9rem;
+}
+
+.public-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.public-footer p {
+  margin: 1rem 0 0;
+}
+
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 20;
+  padding: 0.75rem 1rem;
+  transform: translateY(-160%);
+  border-radius: 0.4rem;
+  background: #18312c;
+  color: white;
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.public-page a:focus-visible,
+.table-scroll:focus-visible {
+  outline: 3px solid #a65c13;
+  outline-offset: 3px;
+}
+
 @media (max-width: 36rem) {
+  .public-page {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .landing-hero {
+    padding-top: 2.5rem;
+  }
+
+  .landing-actions {
+    flex-direction: column;
+  }
+
+  .landing-actions > a {
+    width: 100%;
+  }
+
   .app-frame:has(.workspace-nav) {
     padding-left: 0;
     padding-bottom: 5.5rem;

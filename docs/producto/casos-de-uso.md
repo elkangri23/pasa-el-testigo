@@ -271,6 +271,6 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Variantes.** Puede completar el recorrido por teclado, recuperar el foco tras un error y consultar las cookies necesarias.
 
-**Resultado observable.** La persona llega al flujo correcto y reconoce quién recibirá sus datos.
+**Resultado observable.** La persona llega al flujo correcto y reconoce quién recibirá sus datos. La primera capa describe la selección por destinatario, datos opcionales sensibles, uso de proveedores de la instancia, plazos conocidos, ausencia de copias y cómo encontrar a la persona operadora. No suplanta los datos legales propios de cada despliegue. El inventario de cookies coincide con la implementación; no existe consentimiento para categorías opcionales mientras no se usen.
 
 [T29](../entrega/tareas-h3.md#t29) · [T31](../entrega/tareas-h4.md#t31) · [T33](../entrega/tareas-h4.md#t33)

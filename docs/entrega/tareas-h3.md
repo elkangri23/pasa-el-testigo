@@ -77,8 +77,8 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrada.** [T12](../entrega/tareas-h1.md#t12), [T22](../entrega/tareas-h2.md#t22). [Spec de trabajo](../specs/experiencia.md) · [v1.2 §1–2, 9–11, 13](../../Pasa_el_Testigo_Especificacion.md) · [CU21](../producto/casos-de-uso.md#cu21).
 
-**Entrega.** Crear landing, dos acciones principales, FAQ, ayuda, primera capa de privacidad y configuración de cookies basada en lo que se instala.
+**Entrega.** Landing responsive con acciones para preparar un relevo o abrir una invitación; explicación de tres pasos y ejemplo familiar; páginas públicas de FAQ, ayuda, primera capa de privacidad y cookies. El inventario debe reflejar las cookies y el almacenamiento que usa el código, con finalidad, ámbito y duración. La privacidad describe límites reales y deja explícito qué datos legales/proveedores debe completar cada operador.
 
-**Aceptación.** Desde móvil se puede crear un relevo o abrir el recibido. Las cookies presentes se corresponden con el inventario. El canal de ayuda es accesible por teclado.
+**Aceptación.** (1) Las dos acciones principales llegan a registro y a la sesión de destinatario sin requerir una cuenta receptora. (2) El pie enlaza ayuda, FAQ, privacidad y cookies desde todas las páginas públicas. (3) Rutas y controles se recorren por teclado, tienen foco visible, encabezados jerárquicos, enlaces con propósito comprensible y región de tabla accesible en móvil. (4) Inventario exacto: `pasa_sesion` (30 días), `pasa_mfa` (5 minutos), `pasa_invitacion` (7 días), y la clave temporal de idempotencia en `sessionStorage`; no hay analítica ni cookies opcionales activadas. (5) La privacidad no inventa responsable, contacto ni proveedor y señala esos datos como condición antes de publicar la instancia. (6) No se presenta la aplicación como servicio de emergencias ni como sustituto de profesionales.
 
-**Evidencia.** Recorrido público e inventario en navegador limpio.
+**Evidencia.** Build, recorrido de rutas y enlaces públicos, prueba responsive y teclado, e inventario cotejado con las opciones reales de `Set-Cookie` y las escrituras a almacenamiento web. Ver [acta T29](../evidencia/t29/acta.md). Los datos reales del operador se revisan en T30 antes del despliegue.
