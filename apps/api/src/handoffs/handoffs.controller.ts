@@ -49,6 +49,28 @@ export class HandoffsController {
     return this.handoffs.getPublication(readSessionCookie(cookieHeader), handoffId(id));
   }
 
+  @Post(":id/changes/preview")
+  @Header("Cache-Control", "no-store")
+  previewChanges(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.handoffs.previewChanges(readSessionCookie(cookieHeader), handoffId(id));
+  }
+
+  @Post(":id/changes/publish")
+  @Header("Cache-Control", "no-store")
+  publishChanges(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Body() body: { previewHash: unknown }
+  ) {
+    return this.handoffs.publishChanges(readSessionCookie(cookieHeader), handoffId(id), body?.previewHash);
+  }
+
+  @Post(":id/notifications/retry")
+  @Header("Cache-Control", "no-store")
+  retryPendingNotifications(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.handoffs.retryPendingNotifications(readSessionCookie(cookieHeader), handoffId(id));
+  }
+
   @Get(":id/repetitions")
   @Header("Cache-Control", "no-store")
   getRepetitions(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {

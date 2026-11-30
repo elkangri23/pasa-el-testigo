@@ -14,6 +14,15 @@ export class InvitationMailer {
     });
   }
 
+  async sendChangeNotice(message: InvitationMessage): Promise<void> {
+    await this.transport.sendMail({
+      from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>",
+      to: message.email,
+      subject: "Hay cambios en una invitación de cuidado",
+      text: `Han actualizado una invitación de cuidado. Abre este enlace para revisar la versión vigente:\n\n${message.url}\n\nSi no esperabas este mensaje, puedes ignorarlo.`
+    });
+  }
+
   async sendVerificationCode(email: string, code: string): Promise<void> {
     await this.transport.sendMail({
       from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>",

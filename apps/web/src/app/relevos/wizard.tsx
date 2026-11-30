@@ -12,7 +12,7 @@ type VehicleOccasion = { kind: "vehicle"; mode: "" | "custody" | "driving"; pick
 type ObjectOccasion = { kind: "object"; delivery: { place: string; time: string; condition: string }; return: { place: string; time: string; condition: string } };
 type AssetDetails = Record<string, VehicleOccasion | ObjectOccasion>;
 type Recipient = { id?: string; name: string; email: string };
-type SelectionCard = { cardId: string; fields: string[] };
+type SelectionCard = { cardId: string; fields: string[]; importantFields: string[] };
 type FieldOption = { path: string; label: string; protectedUntilStart: boolean };
 type FieldCard = { id: string; subtype: string; fields: FieldOption[] };
 type PreviewCard = { id: string; payload: Record<string, unknown>; withheld: Array<{ path: string; label: string; availableAt: string }> };
@@ -26,8 +26,12 @@ type PublicationResult = {
     access: { status: "active" | "revoked" | "expired" };
     shared: Array<{ cardName: string; fields: string[] }>;
     delivery: { status: "queued" | "sending" | "sent" | "failed"; attempts: number; sentAt: string | null };
-    receipt: { version: number; status: "pending" | "received"; receivedAt: string | null };
+    receipt: { version: number; status: "pending" | "received"; receivedAt: string | null; previousVersion?: number | null; previousReceivedAt?: string | null; requiresReceipt?: boolean; history?: Array<{ version: number; receivedAt: string }> };
   }>;
+};
+type ChangeReview = {
+  previewHash: string;
+  invitations: Array<{ invitationId: string; recipientId: string; recipientName: string; previousVersion: number; requiresReceipt: boolean; changes: Array<{ label: string; important: boolean }> }>;
 };
 type RecurrenceRule = { frequency: "daily" | "weekly" | "biweekly" } | { frequency: "selected_days"; weekdays: number[] };
 type RecurrenceConfig = { rule: RecurrenceRule; untilDate: string } | null;
@@ -147,6 +151,10 @@ function displayTime(instant: string, timeZone: string): string {
   return new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(instant));
 }
 
+function criticalField(path: string): boolean {
+  return path === "profile.health" || path === "profile.emergency" || path === "profile.contact" || path.startsWith("access.");
+}
+
 export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffId?: string; initialStep?: 1 | 2 | 3 }) {
   const router = useRouter();
   const [cards, setCards] = useState<Card[]>([]);
@@ -168,6 +176,8 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const [selectedRecipientId, setSelectedRecipientId] = useState("");
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [publication, setPublication] = useState<PublicationResult | null>(null);
+  const [changeReview, setChangeReview] = useState<ChangeReview | null>(null);
+  const [changeReviewConfirmed, setChangeReviewConfirmed] = useState(false);
   const [seriesInfo, setSeriesInfo] = useState<SeriesInfo | null>(null);
   const [applyFutureConfirmed, setApplyFutureConfirmed] = useState(false);
   const [extensionEnd, setExtensionEnd] = useState("");
@@ -447,14 +457,29 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     setSelections((current) => {
       const cardsForRecipient = [...(current[recipientId] ?? [])];
       const index = cardsForRecipient.findIndex((entry) => entry.cardId === cardId);
-      const selected = index >= 0 ? [...cardsForRecipient[index].fields] : [];
+      const selectedCard = index >= 0 ? cardsForRecipient[index] : { cardId, fields: [], importantFields: [] };
+      const selected = [...selectedCard.fields];
       const fields = selected.includes(field) ? selected.filter((value) => value !== field) : [...selected, field];
       if (fields.length) {
-        if (index >= 0) cardsForRecipient[index] = { cardId, fields };
-        else cardsForRecipient.push({ cardId, fields });
+        const importantFields = selectedCard.importantFields.filter((value) => fields.includes(value));
+        if (index >= 0) cardsForRecipient[index] = { cardId, fields, importantFields };
+        else cardsForRecipient.push({ cardId, fields, importantFields });
       } else if (index >= 0) cardsForRecipient.splice(index, 1);
       return { ...current, [recipientId]: cardsForRecipient };
     });
+  }
+
+  function toggleImportantField(recipientId: string, cardId: string, field: string) {
+    setPreview(null);
+    setSelections((current) => ({
+      ...current,
+      [recipientId]: (current[recipientId] ?? []).map((card) => card.cardId !== cardId ? card : {
+        ...card,
+        importantFields: card.importantFields.includes(field)
+          ? card.importantFields.filter((value) => value !== field)
+          : [...card.importantFields, field]
+      })
+    }));
   }
 
   async function generatePreview() {
@@ -695,6 +720,80 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     }
   }
 
+  async function reviewPublishedChanges() {
+    if (!id || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    setChangeReview(null);
+    setChangeReviewConfirmed(false);
+    try {
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/changes/preview`, {
+        method: "POST", credentials: "include", cache: "no-store"
+      });
+      const result = await response.json().catch(() => ({})) as ChangeReview & { message?: unknown };
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      if (!response.ok) throw new Error(messageFrom(result, "No se han podido comparar los cambios."));
+      setChangeReview(result);
+      setMessage(result.invitations.length ? "Revisa qué personas recibirán una nueva versión." : "No hay cambios en los campos compartidos.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se han podido comparar los cambios.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publishReviewedChanges() {
+    if (!id || !changeReview || !changeReviewConfirmed || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/changes/publish`, {
+        method: "POST", credentials: "include", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ previewHash: changeReview.previewHash })
+      });
+      const result = await response.json().catch(() => ({})) as PublicationResult & { message?: unknown; code?: unknown };
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      if (response.status === 409 && result.code === "CHANGE_PREVIEW_STALE") {
+        setChangeReview(null);
+        setChangeReviewConfirmed(false);
+        throw new Error("Una ficha cambió mientras revisabas. Vuelve a comparar antes de publicar.");
+      }
+      if (!response.ok) throw new Error(messageFrom(result, "No se han podido publicar los cambios."));
+      setPublication(result);
+      setChangeReview(null);
+      setChangeReviewConfirmed(false);
+      setMessage("Nueva versión publicada. Solo las personas afectadas han recibido el aviso.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se han podido publicar los cambios.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryPendingNotifications() {
+    if (!id || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/notifications/retry`, {
+        method: "POST", credentials: "include", cache: "no-store"
+      });
+      const result = await response.json().catch(() => ({})) as PublicationResult & { message?: unknown };
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      if (!response.ok) throw new Error(messageFrom(result, "No se han podido reintentar los avisos pendientes."));
+      setPublication(result);
+      setMessage("Se ha procesado el reintento de los avisos pendientes.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se han podido reintentar los avisos pendientes.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function extendPublishedHandoff(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!id || !extensionEnd || busy) return;
@@ -867,12 +966,26 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               <button className="secondary-action" disabled={busy || !extensionEnd} type="submit">{busy ? "Guardando…" : "Ampliar plazo"}</button>
             </form> : null}
           </section>
+          {publication.invitations.some((invitation) => invitation.access.status === "active") ? <section className="editor-section">
+            <h2>Publicar cambios importantes</h2>
+            <p className="field-help">Compara las fichas actuales con lo que recibió cada persona. Solo se actualizarán las invitaciones con campos compartidos que hayan cambiado. Los campos de salud, emergencia, acceso y los que marcaste como importantes pedirán una nueva recepción.</p>
+            {!changeReview ? <button className="secondary-action" disabled={busy} onClick={() => void reviewPublishedChanges()} type="button">{busy ? "Comparando…" : "Comparar con las fichas actuales"}</button> : <>
+              {!changeReview.invitations.length ? <p className="success-message">No hay cambios en los campos compartidos.</p> : <>
+                {changeReview.invitations.map((invitation) => <article className="invitation-result" key={invitation.invitationId}>
+                  <h3>{invitation.recipientName} · versión {invitation.previousVersion} → {invitation.previousVersion + 1}</h3>
+                  <ul>{invitation.changes.map((change) => <li key={change.label}>{change.label}{change.important ? " · requiere nueva recepción" : " · aviso informativo"}</li>)}</ul>
+                </article>)}
+                <label className="selection-option"><input checked={changeReviewConfirmed} onChange={(event) => setChangeReviewConfirmed(event.target.checked)} type="checkbox" /><span>He revisado los cambios y quiero publicar solo las diferencias compartidas de esta lista.</span></label>
+                <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => { setChangeReview(null); setChangeReviewConfirmed(false); }} type="button">Cancelar</button><button className="primary-action" disabled={busy || !changeReviewConfirmed} onClick={() => void publishReviewedChanges()} type="button">{busy ? "Publicando…" : "Publicar cambios revisados"}</button></div>
+              </>}
+            </>}
+          </section> : null}
           <section className="editor-section">
             <h2>Invitaciones individuales</h2>
             <p className="field-help">Cada enlace corresponde al correo guardado para esa persona. El mensaje no contiene datos de las fichas.</p>
             <button className="small-action" disabled={busy} onClick={() => void refreshPublication()} type="button">{busy ? "Actualizando…" : "Actualizar recepciones"}</button>
             {publication.invitations.map((invitation) => <article className="invitation-result" key={invitation.id}>
-              <div><h3>{invitation.recipientName}</h3><p className="field-help">{invitation.recipientEmail} · {invitation.delivery.status === "sent" ? "enviado" : invitation.delivery.status === "sending" ? "enviándose" : invitation.delivery.status === "failed" ? "no se pudo enviar" : "pendiente de envío"}</p><p className="field-help">Acceso: {invitation.access.status === "active" ? "vigente" : invitation.access.status === "revoked" ? "retirado" : "vencido"}. {invitation.receipt.status === "received" && invitation.receipt.receivedAt ? `Recepción de la versión ${invitation.receipt.version} confirmada el ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(invitation.receipt.receivedAt))}.` : `Recepción de la versión ${invitation.receipt.version} pendiente.`}</p></div>
+              <div><h3>{invitation.recipientName}</h3><p className="field-help">{invitation.recipientEmail} · {invitation.delivery.status === "sent" ? "enviado" : invitation.delivery.status === "sending" ? "enviándose" : invitation.delivery.status === "failed" ? "no se pudo enviar" : "pendiente de envío"}</p><p className="field-help">Acceso: {invitation.access.status === "active" ? "vigente" : invitation.access.status === "revoked" ? "retirado" : "vencido"}. {invitation.receipt.status === "received" && invitation.receipt.receivedAt ? `Recepción de la versión ${invitation.receipt.previousVersion ?? invitation.receipt.version} confirmada el ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(invitation.receipt.receivedAt))}.` : `Recepción de la versión ${invitation.receipt.version} pendiente.`}{invitation.receipt.history?.length ? ` Historial: ${invitation.receipt.history.filter((receipt) => receipt.version < invitation.receipt.version).map((receipt) => `v${receipt.version} · ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(receipt.receivedAt))}`).join("; ")}.` : ""}</p></div>
               <section className="shared-review" aria-label="Fichas y campos compartidos">
                 <strong>Fichas y campos incluidos</strong>
                 <ul>{invitation.shared.map((card, cardIndex) => <li key={`${card.cardName}-${cardIndex}`}><strong>{card.cardName}</strong>: {card.fields.join(" · ")}</li>)}</ul>
@@ -903,7 +1016,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               </section> : null}
             </article>)}
           </section>
-          {publication.invitations.some((invitation) => invitation.access.status === "active" && invitation.delivery.status !== "sent") ? <button className="primary-action" disabled={busy} type="button" onClick={() => void publishHandoff()}>{busy ? "Reintentando…" : "Reintentar envío pendiente"}</button> : null}
+          {publication.invitations.some((invitation) => invitation.access.status === "active" && invitation.delivery.status !== "sent") ? <button className="primary-action" disabled={busy} type="button" onClick={() => void retryPendingNotifications()}>{busy ? "Reintentando…" : "Reintentar avisos pendientes"}</button> : null}
           <div className="wizard-actions"><Link className="secondary-action" href="/relevos">Mis relevos</Link></div>
         </section>
       ) : (
@@ -917,13 +1030,19 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
           </section>
           {fieldsLoading ? <p className="field-help">Cargando campos…</p> : null}
           {fieldCards.map((card) => {
-            const selected = new Set(selections[selectedRecipientId]?.find((entry) => entry.cardId === card.id)?.fields ?? []);
+            const selection = selections[selectedRecipientId]?.find((entry) => entry.cardId === card.id);
+            const selected = new Set(selection?.fields ?? []);
+            const important = new Set(selection?.importantFields ?? []);
             return <section className="editor-section" key={card.id}>
               <h2>Ficha: {cards.find((item) => item.id === card.id)?.name ?? "Persona o mascota"}</h2>
-              <div className="field-choice-list">{card.fields.map((field) => <label className="field-choice" key={field.path}>
-                <input type="checkbox" checked={selected.has(field.path)} onChange={() => toggleField(selectedRecipientId, card.id, field.path)} />
-                <span><strong>{field.label}</strong>{field.protectedUntilStart ? <small>Se muestra al comenzar el relevo</small> : null}</span>
-              </label>)}</div>
+              <div className="field-choice-list">{card.fields.map((field) => <div className="field-choice" key={field.path}>
+                <label><input type="checkbox" checked={selected.has(field.path)} onChange={() => toggleField(selectedRecipientId, card.id, field.path)} />
+                  <span><strong>{field.label}</strong>{field.protectedUntilStart ? <small>Se muestra al comenzar el relevo</small> : null}</span></label>
+                {selected.has(field.path) ? <label className="selection-option">
+                  <input type="checkbox" checked={criticalField(field.path) || important.has(field.path)} disabled={criticalField(field.path)} onChange={() => toggleImportantField(selectedRecipientId, card.id, field.path)} />
+                  <span>{criticalField(field.path) ? "Cambio importante: aviso y nueva recepción" : "Avisar y pedir nueva recepción si este campo cambia"}</span>
+                </label> : null}
+              </div>)}</div>
             </section>;
           })}
           <section className="editor-section">

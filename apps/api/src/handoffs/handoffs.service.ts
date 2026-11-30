@@ -14,6 +14,8 @@ import { PhotoStorageService } from "../photos/photo-storage.service";
 import {
   availableFields,
   cardFields,
+  isImportantField,
+  projectPetCard,
   projectSnapshot,
   validateSelectedFields
 } from "./handoff-projection";
@@ -36,7 +38,17 @@ export type HandoffUpdate = HandoffInput & { revision: unknown };
 type Recipient = { name: string; email: string };
 type HandoffSelection = {
   recipientId: string;
-  cards: Array<{ cardId: string; fields: string[] }>;
+  cards: Array<{ cardId: string; fields: string[]; importantFields: string[] }>;
+};
+type ChangeProposal = {
+  invitationId: string;
+  recipientId: string;
+  recipientName: string;
+  recipientEmail: string;
+  previousVersion: number;
+  snapshot: string;
+  changes: Array<{ label: string; fieldLabel: string; important: boolean }>;
+  requiresReceipt: boolean;
 };
 type AssetDetails = Record<string,
   | { kind: "vehicle"; mode: "" | "custody" | "driving"; pickup: { place: string; time: string; instructions: string }; return: { place: string; time: string; instructions: string }; condition: { note: string; mileage: string }; accessories: Array<{ name: string; location: string }> }
@@ -271,6 +283,19 @@ function valueTuples(rowCount: number, columnCount: number, casts: string[] = []
   ).join(", ");
 }
 
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const source = value as Record<string, unknown>;
+    return `{${Object.keys(source).sort().map((key) => `${JSON.stringify(key)}:${stableJson(source[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function selectedFieldValue(payload: unknown, path: string, startsAt: string): unknown {
+  return projectPetCard(payload, [path], startsAt, "during").payload;
+}
+
 @Injectable()
 export class HandoffsService {
   private readonly encryption = FieldEncryption.fromEnvironment();
@@ -303,6 +328,119 @@ export class HandoffsService {
 
   async getPublication(token: string | null, id: string) {
     const account = await this.auth.getSession(token);
+    return this.readPublication(account.id, id);
+  }
+
+  async previewChanges(token: string | null, id: string) {
+    const account = await this.auth.getSession(token);
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+      const handoff = await client.query<{ status: string; ends_at: Date; active: boolean }>(
+        "SELECT status, ends_at, ends_at > clock_timestamp() AS active FROM handoffs WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+        [id, account.id]
+      );
+      const row = handoff.rows[0];
+      if (!row || row.status !== "published") throw new NotFoundException("No se ha encontrado esta publicación.");
+      if (!row.active) throw new ConflictException({ code: "HANDOFF_EXPIRED", message: "El relevo ha terminado y ya no admite actualizaciones." });
+      const proposals = await this.buildChangeProposals(client, id, account.id);
+      await client.query("COMMIT");
+      const previewHash = this.encryption.keyedDigest(stableJson(proposals), "handoff-change-preview");
+      return {
+        previewHash,
+        invitations: proposals.map((proposal) => ({
+          invitationId: proposal.invitationId,
+          recipientId: proposal.recipientId,
+          recipientName: proposal.recipientName,
+          previousVersion: proposal.previousVersion,
+          requiresReceipt: proposal.requiresReceipt,
+          changes: proposal.changes
+        }))
+      };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se han podido comparar los cambios.");
+    } finally {
+      client.release();
+    }
+  }
+
+  async publishChanges(token: string | null, id: string, previewHashInput: unknown) {
+    const account = await this.auth.getSession(token);
+    if (typeof previewHashInput !== "string" || !/^[a-f0-9]{64}$/.test(previewHashInput)) {
+      throw new BadRequestException("Revisa los cambios antes de publicarlos.");
+    }
+    const client = await this.database.pool.connect();
+    const invitationIds: string[] = [];
+    try {
+      await client.query("BEGIN");
+      const handoff = await client.query<{ status: string; ends_at: Date; active: boolean }>(
+        "SELECT status, ends_at, ends_at > clock_timestamp() AS active FROM handoffs WHERE id = $1 AND owner_id = $2 FOR UPDATE",
+        [id, account.id]
+      );
+      const row = handoff.rows[0];
+      if (!row || row.status !== "published") throw new NotFoundException("No se ha encontrado esta publicación.");
+      if (!row.active) throw new ConflictException({ code: "HANDOFF_EXPIRED", message: "El relevo ha terminado y ya no admite actualizaciones." });
+      const alreadyPublished = await client.query<{ id: string }>(
+        `SELECT v.invitation_id AS id FROM invitation_versions v
+         JOIN invitations i ON i.id = v.invitation_id
+         WHERE i.handoff_id = $1 AND v.change_fingerprint = $2` ,
+        [id, previewHashInput]
+      );
+      if (alreadyPublished.rowCount) {
+        invitationIds.push(...alreadyPublished.rows.map((entry) => entry.id));
+        await client.query("COMMIT");
+      } else {
+        const proposals = await this.buildChangeProposals(client, id, account.id);
+        const actualHash = this.encryption.keyedDigest(stableJson(proposals), "handoff-change-preview");
+        if (actualHash !== previewHashInput) {
+          throw new ConflictException({ code: "CHANGE_PREVIEW_STALE", message: "Una ficha cambió desde la revisión. Compara de nuevo antes de publicar." });
+        }
+        if (!proposals.length) throw new ConflictException({ code: "NO_PUBLISHED_CHANGES", message: "No hay campos compartidos distintos que publicar." });
+        for (const proposal of proposals) {
+          const version = proposal.previousVersion + 1;
+          await client.query(
+            `INSERT INTO invitation_versions (invitation_id, version, snapshot_ciphertext, requires_receipt, change_fingerprint)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [proposal.invitationId, version,
+              this.encryption.encrypt(proposal.snapshot, `invitations:${proposal.invitationId}:versions:${version}:snapshot`),
+              proposal.requiresReceipt, previewHashInput]
+          );
+          for (const change of proposal.changes) await client.query(
+            `INSERT INTO invitation_version_changes (invitation_id, version, field_label, important)
+             VALUES ($1, $2, $3, $4)`,
+            [proposal.invitationId, version, change.fieldLabel, change.important]
+          );
+          for (const photoId of photoIdsFromSnapshot(proposal.snapshot)) await client.query(
+            `INSERT INTO invitation_version_photos (invitation_id, version, photo_id) VALUES ($1, $2, $3)`,
+            [proposal.invitationId, version, photoId]
+          );
+          await client.query(
+            `INSERT INTO invitation_outbox (invitation_id, version, notification_kind)
+             VALUES ($1, $2, 'change')`,
+            [proposal.invitationId, version]
+          );
+          await client.query("UPDATE invitations SET version = $1 WHERE id = $2 AND version = $3", [version, proposal.invitationId, proposal.previousVersion]);
+          invitationIds.push(proposal.invitationId);
+        }
+        const stillActive = await client.query<{ active: boolean }>(
+          "SELECT ends_at > clock_timestamp() AS active FROM handoffs WHERE id = $1",
+          [id]
+        );
+        if (!stillActive.rows[0]?.active) {
+          throw new ConflictException({ code: "HANDOFF_EXPIRED", message: "El relevo ha terminado y no se han publicado los cambios." });
+        }
+        await client.query("COMMIT");
+      }
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se han podido publicar los cambios.");
+    } finally {
+      client.release();
+    }
+    await Promise.all([...new Set(invitationIds)].map((invitationId) => this.dispatchInvitation(invitationId)));
     return this.readPublication(account.id, id);
   }
 
@@ -403,8 +541,8 @@ export class HandoffsService {
         "UPDATE handoffs SET series_id = $1, occurrence_date = $2::date, occurrence_number = 1 WHERE id = $3",
         [seriesId, dates[0], id]
       );
-      const selections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[] }>(
-        `SELECT s.recipient_id, s.card_id, s.selected_fields
+      const selections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[]; important_fields: string[] }>(
+        `SELECT s.recipient_id, s.card_id, s.selected_fields, s.important_fields
          FROM handoff_recipient_selections s JOIN handoff_recipients r ON r.id = s.recipient_id
          WHERE r.handoff_id = $1 ORDER BY r.position, s.card_id`, [id]
       );
@@ -446,7 +584,7 @@ export class HandoffsService {
             this.encryption.encrypt(recipient.name, `handoffs:${occurrenceId}:recipients:${newRecipientId}:name`),
             this.encryption.encrypt(recipient.email, `handoffs:${occurrenceId}:recipients:${newRecipientId}:email`)]);
           for (const selection of selections.rows.filter((row) => row.recipient_id === recipient.id)) {
-            selectionValues.push([newRecipientId, selection.card_id, selection.selected_fields]);
+            selectionValues.push([newRecipientId, selection.card_id, selection.selected_fields, selection.important_fields]);
           }
           const preview = previewsByRecipient.get(recipient.id);
           if (!preview) throw new InternalServerErrorException("Falta una vista previa de destinatario.");
@@ -473,8 +611,8 @@ export class HandoffsService {
         recipientValues.flat()
       );
       if (selectionValues.length) await client.query(
-        `INSERT INTO handoff_recipient_selections (recipient_id, card_id, selected_fields)
-         VALUES ${valueTuples(selectionValues.length, 3, ["uuid", "uuid", "text[]"])}`,
+        `INSERT INTO handoff_recipient_selections (recipient_id, card_id, selected_fields, important_fields)
+          VALUES ${valueTuples(selectionValues.length, 4, ["uuid", "uuid", "text[]", "text[]"])}`,
         selectionValues.flat()
       );
       const previewRows = previewValues.map((_, row) => {
@@ -542,8 +680,8 @@ export class HandoffsService {
         throw new ConflictException({ code: "PREVIEW_REQUIRED", message: "Guarda y revisa la vista previa de esta ocurrencia antes de aplicar cambios." });
       }
       const cardIds = await client.query<{ card_id: string }>("SELECT card_id FROM handoff_cards WHERE handoff_id = $1 ORDER BY card_id", [id]);
-      const sourceSelections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[] }>(
-        `SELECT s.recipient_id, s.card_id, s.selected_fields FROM handoff_recipient_selections s
+      const sourceSelections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[]; important_fields: string[] }>(
+        `SELECT s.recipient_id, s.card_id, s.selected_fields, s.important_fields FROM handoff_recipient_selections s
          JOIN handoff_recipients r ON r.id = s.recipient_id WHERE r.handoff_id = $1 ORDER BY r.position, s.card_id`, [id]
       );
       const revisions = new Map<string, number>();
@@ -579,7 +717,7 @@ export class HandoffsService {
             this.encryption.encrypt(name, `handoffs:${target.id}:recipients:${recipientId}:name`),
             this.encryption.encrypt(email, `handoffs:${target.id}:recipients:${recipientId}:email`)]);
           for (const selection of sourceSelections.rows.filter((row) => row.recipient_id === sourceRecipient.id)) {
-            selectionValues.push([recipientId, selection.card_id, selection.selected_fields]);
+            selectionValues.push([recipientId, selection.card_id, selection.selected_fields, selection.important_fields]);
           }
           const snapshot = JSON.parse(this.encryption.decrypt(
             sourceRecipient.snapshot_ciphertext, `handoffs:${id}:recipients:${sourceRecipient.id}:preview`
@@ -609,8 +747,8 @@ export class HandoffsService {
            VALUES ${valueTuples(recipientValues.length, 5)}`, recipientValues.flat()
         );
         if (selectionValues.length) await client.query(
-          `INSERT INTO handoff_recipient_selections (recipient_id, card_id, selected_fields)
-           VALUES ${valueTuples(selectionValues.length, 3)}`, selectionValues.flat()
+          `INSERT INTO handoff_recipient_selections (recipient_id, card_id, selected_fields, important_fields)
+           VALUES ${valueTuples(selectionValues.length, 4)}`, selectionValues.flat()
         );
         await client.query(
           `INSERT INTO handoff_previews (recipient_id, handoff_id, handoff_revision,
@@ -819,20 +957,20 @@ export class HandoffsService {
       const subtypesByCardId = new Map(linkedCards.rows.map((row) => [row.card_id, row.subtype]));
       const assetDetails = this.decryptAssetDetails(id, handoff.rows[0].asset_details_ciphertext);
       const selections = this.normalizeSelections(input.selections, recipientIds, cardIds, subtypesByCardId, assetDetails);
-      const existingSelections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[] }>(
-        `SELECT recipient_id, card_id, selected_fields FROM handoff_recipient_selections
+      const existingSelections = await client.query<{ recipient_id: string; card_id: string; selected_fields: string[]; important_fields: string[] }>(
+        `SELECT recipient_id, card_id, selected_fields, important_fields FROM handoff_recipient_selections
          WHERE recipient_id = ANY($1::uuid[]) ORDER BY recipient_id, card_id`,
         [recipientIds]
       );
-      const canonicalize = (rows: Array<{ recipientId: string; cards: Array<{ cardId: string; fields: string[] }> }>) =>
+      const canonicalize = (rows: Array<{ recipientId: string; cards: Array<{ cardId: string; fields: string[]; importantFields: string[] }> }>) =>
         JSON.stringify(rows.map((selection) => ({
           recipientId: selection.recipientId,
-          cards: selection.cards.map((card) => ({ cardId: card.cardId, fields: [...card.fields].sort() })).sort((a, b) => a.cardId.localeCompare(b.cardId))
+          cards: selection.cards.map((card) => ({ cardId: card.cardId, fields: [...card.fields].sort(), importantFields: [...card.importantFields].sort() })).sort((a, b) => a.cardId.localeCompare(b.cardId))
         })).sort((a, b) => a.recipientId.localeCompare(b.recipientId)));
-      const existingByRecipient = new Map<string, Array<{ cardId: string; fields: string[] }>>();
+      const existingByRecipient = new Map<string, Array<{ cardId: string; fields: string[]; importantFields: string[] }>>();
       for (const row of existingSelections.rows) {
         const cards = existingByRecipient.get(row.recipient_id) ?? [];
-        cards.push({ cardId: row.card_id, fields: row.selected_fields });
+        cards.push({ cardId: row.card_id, fields: row.selected_fields, importantFields: row.important_fields ?? [] });
         existingByRecipient.set(row.recipient_id, cards);
       }
       const currentSelections = recipientIds.map((recipientId) => ({
@@ -850,9 +988,9 @@ export class HandoffsService {
       for (const selection of selections) {
         for (const card of selection.cards) {
           await client.query(
-            `INSERT INTO handoff_recipient_selections (recipient_id, card_id, selected_fields)
-             VALUES ($1, $2, $3)`,
-            [selection.recipientId, card.cardId, card.fields]
+            `INSERT INTO handoff_recipient_selections (recipient_id, card_id, selected_fields, important_fields)
+             VALUES ($1, $2, $3, $4)`,
+            [selection.recipientId, card.cardId, card.fields, card.importantFields]
           );
         }
       }
@@ -896,8 +1034,8 @@ export class HandoffsService {
         [input.recipientId, id]
       );
       if (!recipient.rowCount) throw new NotFoundException("No se ha encontrado este destinatario.");
-      const selections = await client.query<{ card_id: string; selected_fields: string[] }>(
-        `SELECT s.card_id, s.selected_fields
+      const selections = await client.query<{ card_id: string; selected_fields: string[]; important_fields: string[] }>(
+        `SELECT s.card_id, s.selected_fields, s.important_fields
          FROM handoff_recipient_selections s
          JOIN handoff_cards hc ON hc.handoff_id = $2 AND hc.card_id = s.card_id
          WHERE s.recipient_id = $1 ORDER BY s.card_id`,
@@ -905,7 +1043,7 @@ export class HandoffsService {
       );
       if (!selections.rowCount) throw new BadRequestException("Selecciona al menos un campo antes de generar la vista previa.");
 
-      const cards = [] as Array<{ id: string; revision: number; payload: unknown; selectedFields: string[] }>;
+      const cards = [] as Array<{ id: string; revision: number; payload: unknown; selectedFields: string[]; importantFields: string[] }>;
       const baseCardRevisions: Record<string, number> = {};
       for (const selection of selections.rows) {
         const cardRow = await client.query<{ id: string; subtype: string; revision: number; payload_ciphertext: string }>(
@@ -927,13 +1065,15 @@ export class HandoffsService {
           id: card.id,
           revision: card.revision,
           payload,
-          selectedFields: selection.selected_fields
+          selectedFields: selection.selected_fields,
+          importantFields: selection.important_fields ?? []
         });
         baseCardRevisions[card.id] = card.revision;
       }
       const canonicalSelection = selections.rows.map((selection) => ({
         cardId: selection.card_id,
-        fields: [...selection.selected_fields].sort()
+        fields: [...selection.selected_fields].sort(),
+        importantFields: [...(selection.important_fields ?? [])].sort()
       }));
       const selectionFingerprint = createHash("sha256").update(JSON.stringify(canonicalSelection), "utf8").digest("hex");
       const generatedAt = new Date();
@@ -1130,8 +1270,122 @@ export class HandoffsService {
       client.release();
     }
 
-    await Promise.all(invitationIds.map((invitationId) => this.dispatchInvitation(invitationId)));
+    await Promise.all([...new Set(invitationIds)].map((invitationId) => this.dispatchInvitation(invitationId)));
     return this.readPublication(account.id, id);
+  }
+
+  async retryPendingNotifications(token: string | null, id: string) {
+    const account = await this.auth.getSession(token);
+    const handoff = await this.database.pool.query<{ active: boolean }>(
+      `SELECT status = 'published' AND ends_at > clock_timestamp() AS active
+       FROM handoffs WHERE id = $1 AND owner_id = $2`,
+      [id, account.id]
+    );
+    if (!handoff.rowCount) throw new NotFoundException("No se ha encontrado esta publicación.");
+    if (!handoff.rows[0]?.active) throw new ConflictException({ code: "HANDOFF_EXPIRED", message: "El relevo ha terminado y no admite nuevos avisos." });
+    const pending = await this.database.pool.query<{ invitation_id: string }>(
+      `UPDATE invitation_outbox o SET available_at = clock_timestamp()
+       FROM invitations i JOIN handoffs h ON h.id = i.handoff_id
+       WHERE o.invitation_id = i.id AND o.version = i.version AND i.handoff_id = $1 AND h.owner_id = $2
+         AND h.status = 'published' AND h.ends_at > clock_timestamp() AND i.revoked_at IS NULL
+         AND o.status IN ('queued', 'failed') AND o.attempts < 5
+       RETURNING o.invitation_id`,
+      [id, account.id]
+    );
+    await Promise.all([...new Set(pending.rows.map((row) => row.invitation_id))].map((invitationId) => this.dispatchInvitation(invitationId)));
+    return this.readPublication(account.id, id);
+  }
+
+  private async buildChangeProposals(client: import("pg").PoolClient, handoffId: string, ownerId: string): Promise<ChangeProposal[]> {
+    const invitations = await client.query<{
+      id: string; recipient_id: string; version: number; name_ciphertext: string; email_ciphertext: string; snapshot_ciphertext: string;
+    }>(
+      `SELECT i.id, i.recipient_id, i.version, r.name_ciphertext, r.email_ciphertext, v.snapshot_ciphertext
+       FROM invitations i
+       JOIN handoffs h ON h.id = i.handoff_id AND h.owner_id = $2 AND h.status = 'published'
+       JOIN handoff_recipients r ON r.id = i.recipient_id
+       JOIN invitation_versions v ON v.invitation_id = i.id AND v.version = i.version
+       WHERE i.handoff_id = $1 AND i.revoked_at IS NULL AND h.ends_at > clock_timestamp()
+       ORDER BY r.position FOR UPDATE OF i, r`,
+      [handoffId, ownerId]
+    );
+    const proposals: ChangeProposal[] = [];
+    const labels = new Map(cardFields.map((field) => [field.path, field.label]));
+    for (const invitation of invitations.rows) {
+      let previous: {
+        startsAt: string; note: string;
+        cards: Array<{ id: string; revision: number; payload: Record<string, unknown>; selectedFields: string[]; importantFields?: string[] }>;
+        [key: string]: unknown;
+      };
+      try {
+        previous = JSON.parse(this.encryption.decrypt(
+          invitation.snapshot_ciphertext,
+          `invitations:${invitation.id}:versions:${invitation.version}:snapshot`
+        )) as typeof previous;
+      } catch {
+        throw new InternalServerErrorException("No se ha podido revisar la versión actual de una invitación.");
+      }
+      const selectedIds = [...new Set(previous.cards.map((card) => card.id))];
+      const currentCards = await client.query<{ id: string; subtype: string; revision: number; payload_ciphertext: string }>(
+        `SELECT id, subtype, revision, payload_ciphertext FROM cards
+         WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND archived_at IS NULL
+         ORDER BY id FOR SHARE`,
+        [selectedIds, ownerId]
+      );
+      const byId = new Map(currentCards.rows.map((card) => [card.id, card]));
+      if (byId.size !== selectedIds.length) {
+        throw new ConflictException({ code: "SHARED_CARD_UNAVAILABLE", message: "Una ficha compartida ya no está disponible. Revisa su acceso antes de publicar cambios." });
+      }
+      const selectionRows = await client.query<{ card_id: string; important_fields: string[] }>(
+        `SELECT s.card_id, s.important_fields FROM handoff_recipient_selections s
+         WHERE s.recipient_id = $1 ORDER BY s.card_id`,
+        [invitation.recipient_id]
+      );
+      const importantByCard = new Map(selectionRows.rows.map((selection) => [selection.card_id, selection.important_fields ?? []]));
+      const updatedCards: typeof previous.cards = [];
+      const changes: Array<{ label: string; fieldLabel: string; important: boolean }> = [];
+      for (const oldCard of previous.cards) {
+        const current = byId.get(oldCard.id);
+        if (!current) continue;
+        const payload = record(this.readCardPayload(current.id, current.payload_ciphertext)) ?? {};
+        payload.subtype = current.subtype;
+        payload.photo = await this.photos.currentForCard(current.id);
+        // Exchange and loan details belong to this handoff, not to the reusable card.
+        for (const occasionKey of ["exchange", "occasion"]) {
+          if (oldCard.payload[occasionKey] !== undefined) payload[occasionKey] = oldCard.payload[occasionKey];
+        }
+        const importantFields = importantByCard.get(oldCard.id) ?? oldCard.importantFields ?? [];
+        for (const path of oldCard.selectedFields) {
+          const oldValue = selectedFieldValue(oldCard.payload, path, previous.startsAt);
+          const newValue = selectedFieldValue(payload, path, previous.startsAt);
+          if (stableJson(oldValue) === stableJson(newValue)) continue;
+          const cardName = typeof payload.name === "string" ? payload.name : "Ficha compartida";
+          const fieldLabel = labels.get(path) ?? path;
+          changes.push({
+            label: `${cardName} · ${fieldLabel}`,
+            fieldLabel,
+            important: isImportantField(path, importantFields)
+          });
+        }
+        updatedCards.push({
+          ...oldCard, revision: current.revision, payload,
+          importantFields
+        });
+      }
+      if (!changes.length) continue;
+      const snapshot = JSON.stringify({ ...previous, cards: updatedCards });
+      proposals.push({
+        invitationId: invitation.id,
+        recipientId: invitation.recipient_id,
+        recipientName: this.encryption.decrypt(invitation.name_ciphertext, `handoffs:${handoffId}:recipients:${invitation.recipient_id}:name`),
+        recipientEmail: this.encryption.decrypt(invitation.email_ciphertext, `handoffs:${handoffId}:recipients:${invitation.recipient_id}:email`),
+        previousVersion: invitation.version,
+        snapshot,
+        changes,
+        requiresReceipt: changes.some((change) => change.important)
+      });
+    }
+    return proposals;
   }
 
   async replaceRecipient(token: string | null, handoffId: string, invitationId: string, input: unknown) {
@@ -1333,24 +1587,28 @@ export class HandoffsService {
 
   private async dispatchInvitation(invitationId: string): Promise<void> {
     const client = await this.database.pool.connect();
-    let job: { id: string; invitation_id: string } | undefined;
+    let job: { id: string; invitation_id: string; notification_kind: "invitation" | "change" } | undefined;
     try {
       await client.query("BEGIN");
-      const claimed = await client.query<{ id: string; invitation_id: string }>(
+      const claimed = await client.query<{ id: string; invitation_id: string; notification_kind: "invitation" | "change" }>(
         `WITH candidate AS (
            SELECT id FROM invitation_outbox
-           WHERE invitation_id = $1 AND attempts < 5 AND (
+           WHERE invitation_id = $1 AND attempts < 5
+             AND version = (SELECT max(latest.version) FROM invitation_outbox latest WHERE latest.invitation_id = $1)
+             AND (
              (status IN ('queued', 'failed') AND available_at <= now()) OR
              (status = 'sending' AND processing_started_at < now() - interval '2 minutes')
            ) AND EXISTS (
-             SELECT 1 FROM invitations i WHERE i.id = invitation_outbox.invitation_id AND i.revoked_at IS NULL
+             SELECT 1 FROM invitations i JOIN handoffs h ON h.id = i.handoff_id
+             WHERE i.id = invitation_outbox.invitation_id AND i.revoked_at IS NULL
+               AND h.status = 'published' AND h.ends_at > clock_timestamp()
            )
-           ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1
+           ORDER BY version DESC, created_at DESC FOR UPDATE SKIP LOCKED LIMIT 1
          )
          UPDATE invitation_outbox o
          SET status = 'sending', attempts = attempts + 1, processing_started_at = now(), error_code = NULL
          FROM candidate c WHERE o.id = c.id
-         RETURNING o.id, o.invitation_id`,
+         RETURNING o.id, o.invitation_id, o.notification_kind`,
         [invitationId]
       );
       job = claimed.rows[0];
@@ -1382,7 +1640,9 @@ export class HandoffsService {
       }
       const invitationToken = this.encryption.decrypt(row.token_ciphertext, `invitations:${invitationId}:token`);
       const email = this.encryption.decrypt(row.email_ciphertext, `handoffs:${row.handoff_id}:recipients:${row.recipient_id}:email`);
-      await this.invitationMailer.sendInvitation({ email, url: this.invitationMailer.invitationUrl(invitationToken) });
+      const emailMessage = { email, url: this.invitationMailer.invitationUrl(invitationToken) };
+      if (job.notification_kind === "change") await this.invitationMailer.sendChangeNotice(emailMessage);
+      else await this.invitationMailer.sendInvitation(emailMessage);
       await this.database.pool.query(
         `UPDATE invitation_outbox SET status = 'sent', sent_at = now(), processing_started_at = NULL, error_code = NULL
          WHERE id = $1`,
@@ -1403,10 +1663,11 @@ export class HandoffsService {
     const result = await this.database.pool.query<{
       invitation_id: string; token_ciphertext: string; recipient_id: string; name_ciphertext: string;
       email_ciphertext: string; handoff_id: string; status: string; attempts: number; sent_at: Date | null;
-      version: number; received_at: Date | null;
+      version: number; received_at: Date | null; received_version: number | null; requires_receipt: boolean;
+      receipt_history: Array<{ version: number; receivedAt: Date }> | null;
       snapshot_ciphertext: string; revoked_at: Date | null; starts_at: Date; ends_at: Date; time_zone: string; access_status: "active" | "revoked" | "expired";
     }>(
-      `SELECT i.id AS invitation_id, i.token_ciphertext, i.version, receipt.received_at,
+      `SELECT i.id AS invitation_id, i.token_ciphertext, i.version, receipt.received_at, receipt.version AS received_version, receipt.receipt_history, v.requires_receipt,
               i.revoked_at, h.starts_at, h.ends_at, h.time_zone,
               CASE WHEN i.revoked_at IS NOT NULL THEN 'revoked'
                    WHEN h.ends_at <= now() THEN 'expired' ELSE 'active' END AS access_status,
@@ -1417,7 +1678,14 @@ export class HandoffsService {
        JOIN handoff_recipients r ON r.id = i.recipient_id
        JOIN invitation_versions v ON v.invitation_id = i.id AND v.version = i.version
        JOIN invitation_outbox o ON o.invitation_id = i.id AND o.version = i.version
-       LEFT JOIN invitation_receipts receipt ON receipt.invitation_id = i.id AND receipt.version = i.version
+       LEFT JOIN LATERAL (
+         SELECT prior.version, prior.received_at,
+                (SELECT json_agg(json_build_object('version', history.version, 'receivedAt', history.received_at) ORDER BY history.version)
+                 FROM invitation_receipts history WHERE history.invitation_id = i.id) AS receipt_history
+         FROM invitation_receipts prior
+         WHERE prior.invitation_id = i.id AND prior.version <= i.version
+         ORDER BY prior.version DESC LIMIT 1
+       ) receipt ON true
        WHERE i.handoff_id = $1 ORDER BY r.position`,
       [handoffId, ownerId]
     );
@@ -1456,8 +1724,13 @@ export class HandoffsService {
           delivery: { status: row.status, attempts: row.attempts, sentAt: row.sent_at },
           receipt: {
             version: row.version,
-            status: row.received_at ? "received" : "pending",
-            receivedAt: row.received_at
+            status: row.requires_receipt && row.received_version !== row.version
+              ? "pending" : row.received_version !== null ? "received" : "pending",
+            receivedAt: row.requires_receipt && row.received_version !== row.version ? null : row.received_at,
+            requiresReceipt: row.requires_receipt,
+            previousVersion: row.received_version !== null && row.received_version !== row.version ? row.received_version : null,
+            previousReceivedAt: row.received_version !== null && row.received_version !== row.version ? row.received_at : null,
+            history: row.receipt_history ?? []
           }
         };
       })
@@ -1484,6 +1757,12 @@ export class HandoffsService {
         seenCards.add(selectedCard.cardId);
         const fields = validateSelectedFields(selectedCard.fields, subtypesByCardId.get(selectedCard.cardId));
         if (!fields.length) throw new BadRequestException("Cada ficha seleccionada necesita al menos un campo.");
+        const importantFields = selectedCard.importantFields === undefined
+          ? []
+          : validateSelectedFields(selectedCard.importantFields, subtypesByCardId.get(selectedCard.cardId));
+        if (importantFields.some((field) => !fields.includes(field))) {
+          throw new BadRequestException("Marca como importante solo campos que hayas seleccionado.");
+        }
         if (subtypesByCardId.get(selectedCard.cardId) === "vehicle") {
           const use = assetDetails[selectedCard.cardId];
           if (!use || use.kind !== "vehicle" || !use.mode) throw new BadRequestException("Indica si este relevo es para conducir o custodiar el vehículo.");
@@ -1491,7 +1770,7 @@ export class HandoffsService {
             throw new BadRequestException("La documentación y las indicaciones de conducción solo se comparten si la persona va a conducir.");
           }
         }
-        return { cardId: selectedCard.cardId, fields };
+        return { cardId: selectedCard.cardId, fields, importantFields };
       });
       return { recipientId: entry.recipientId as string, cards };
     });
@@ -1681,8 +1960,8 @@ export class HandoffsService {
       this.database.pool.query<{ id: string; name_ciphertext: string; email_ciphertext: string }>(
         "SELECT id, name_ciphertext, email_ciphertext FROM handoff_recipients WHERE handoff_id = $1 ORDER BY position", [id]
       ),
-      this.database.pool.query<{ recipient_id: string; card_id: string; selected_fields: string[] }>(
-        `SELECT s.recipient_id, s.card_id, s.selected_fields
+      this.database.pool.query<{ recipient_id: string; card_id: string; selected_fields: string[]; important_fields: string[] }>(
+        `SELECT s.recipient_id, s.card_id, s.selected_fields, s.important_fields
          FROM handoff_recipient_selections s JOIN handoff_recipients r ON r.id = s.recipient_id
          WHERE r.handoff_id = $1 ORDER BY r.position, s.card_id`, [id]
       )
@@ -1705,7 +1984,8 @@ export class HandoffsService {
         recipientId: recipient.id,
         cards: selectionRows.rows.filter((selection) => selection.recipient_id === recipient.id).map((selection) => ({
           cardId: selection.card_id,
-          fields: selection.selected_fields
+          fields: selection.selected_fields,
+          importantFields: selection.important_fields ?? []
         }))
       })),
       revision: row.revision,
