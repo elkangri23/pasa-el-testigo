@@ -1,6 +1,8 @@
 # Acta T27 · Cierre de cuenta y retención
 
-**Estado:** implementación verificada en `feat/t27-cierre-retencion`; pendiente PR, GitGuardian e integración en `main`.
+**Estado:** completada e integrada en `main`.
+
+**Entrega:** PR funcional [#49](https://github.com/elkangri23/pasa-el-testigo/pull/49), commit de implementación `ee300dc`, merge `2b80db9`. GitGuardian: correcto, sin secretos detectados.
 
 **ADR:** [ADR-019 · Cierre de cuenta, supresión y retención](../../adr/019-cierre-y-retencion.md).
 
