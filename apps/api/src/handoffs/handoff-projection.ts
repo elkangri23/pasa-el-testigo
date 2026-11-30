@@ -2,6 +2,20 @@ import { BadRequestException } from "@nestjs/common";
 
 export type PetFieldDefinition = { path: string; label: string; protectedUntilStart: boolean };
 
+export const importantFieldPaths = new Set([
+  "profile.health",
+  "profile.emergency",
+  "profile.contact",
+  "access.entryInstructions",
+  "access.code",
+  "access.alarmCode",
+  "access.keyLocation"
+]);
+
+export function isImportantField(path: string, marked: string[] = []): boolean {
+  return importantFieldPaths.has(path) || path.startsWith("access.") || marked.includes(path);
+}
+
 const commonFields: PetFieldDefinition[] = [
   { path: "name", label: "Nombre", protectedUntilStart: false },
   { path: "photo", label: "Identificación · foto", protectedUntilStart: false }

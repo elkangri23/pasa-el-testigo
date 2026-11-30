@@ -236,18 +236,22 @@ export class InvitationsService {
     let invitation: {
       invitation_id: string; version: number; snapshot_ciphertext: string;
       starts_at: Date; ends_at: Date; time_zone: string; server_now: Date; received_at: Date | null;
-      session_id: string;
+      received_version: number | null; requires_receipt: boolean; session_id: string;
     };
     try {
       await client.query("BEGIN");
       const result = await client.query<typeof invitation>(
-        `SELECT i.id AS invitation_id, i.version, v.snapshot_ciphertext,
-                h.starts_at, h.ends_at, h.time_zone, r.received_at, s.id AS session_id
+        `SELECT i.id AS invitation_id, i.version, v.snapshot_ciphertext, v.requires_receipt,
+                h.starts_at, h.ends_at, h.time_zone, r.received_at, r.version AS received_version, s.id AS session_id
          FROM invitation_sessions s
          JOIN invitations i ON i.id = s.invitation_id
          JOIN handoffs h ON h.id = i.handoff_id
          JOIN invitation_versions v ON v.invitation_id = i.id AND v.version = i.version
-         LEFT JOIN invitation_receipts r ON r.invitation_id = i.id AND r.version = i.version
+         LEFT JOIN LATERAL (
+           SELECT receipt.version, receipt.received_at FROM invitation_receipts receipt
+           WHERE receipt.invitation_id = i.id AND receipt.version <= i.version
+           ORDER BY receipt.version DESC LIMIT 1
+         ) r ON true
          WHERE s.token_hash = $1 AND s.revoked_at IS NULL
            AND s.expires_at > clock_timestamp() AND s.last_seen_at > clock_timestamp() - interval '7 days'
            AND i.revoked_at IS NULL AND h.status = 'published' AND h.ends_at > clock_timestamp()
@@ -289,6 +293,11 @@ export class InvitationsService {
 
     const moment = invitation.server_now < invitation.starts_at ? "before" : "during";
     const projection = projectSnapshot(snapshot, moment);
+    const changes = await this.database.pool.query<{ field_label: string; important: boolean }>(
+      `SELECT field_label, important FROM invitation_version_changes
+       WHERE invitation_id = $1 AND version = $2 ORDER BY important DESC, field_label`,
+      [invitation.invitation_id, invitation.version]
+    );
     return {
       invitationId: invitation.invitation_id,
       version: invitation.version,
@@ -298,9 +307,14 @@ export class InvitationsService {
       timeZone: invitation.time_zone,
       note: projection.note,
       cards: projection.cards,
+      changes: changes.rows.map((change) => ({ label: change.field_label, important: change.important })),
       receipt: {
-        status: invitation.received_at ? "received" : "pending",
-        receivedAt: invitation.received_at
+        status: invitation.requires_receipt && invitation.received_version !== invitation.version
+          ? "pending" : invitation.received_at ? "received" : "pending",
+        receivedAt: invitation.requires_receipt && invitation.received_version !== invitation.version ? null : invitation.received_at,
+        requiresConfirmation: invitation.requires_receipt,
+        previousVersion: invitation.received_version !== null && invitation.received_version !== invitation.version ? invitation.received_version : null,
+        previousReceivedAt: invitation.received_version !== null && invitation.received_version !== invitation.version ? invitation.received_at : null
       }
     };
   }

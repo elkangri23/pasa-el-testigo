@@ -534,6 +534,20 @@ h1 {
   cursor: pointer;
 }
 
+.field-choice > label:first-child {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.field-choice > .selection-option {
+  min-height: 0;
+  padding: 0.35rem 0.45rem;
+  border: 0;
+  background: transparent;
+}
+
 .field-choice input {
   width: 1.25rem;
   min-height: 1.25rem;

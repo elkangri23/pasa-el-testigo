@@ -891,8 +891,8 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
   assert.ok(availableFields.some((field) => field.path === "feeding.quantity" && !field.protectedUntilStart));
 
   const selections = [
-    { recipientId: draft.recipients[0].id, cards: [{ cardId, fields: ["name", "photo", "feeding.quantity", "feeding.unit", "feeding.time", "access.code", "access.keyLocation", "veterinarians.trusted.name", "veterinarians.trusted.phone"] }] },
-    { recipientId: draft.recipients[1].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.time"] }] }
+    { recipientId: draft.recipients[0].id, cards: [{ cardId, fields: ["name", "photo", "feeding.quantity", "feeding.unit", "feeding.time", "access.code", "access.keyLocation", "veterinarians.trusted.name", "veterinarians.trusted.phone"], importantFields: ["veterinarians.trusted.phone"] }] },
+    { recipientId: draft.recipients[1].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.time"], importantFields: [] }] }
   ];
   const saveSelections = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/selections", {
     method: "PUT",
@@ -1130,7 +1130,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
   assert.equal(retriedPublication.invitations[0].delivery.status, "sent");
   assert.ok((await getLatestMessage(inviteEmails[0])).Text.includes(publication.invitations[0].url));
 
-  await verifyInvitationAccess(publication.invitations, inviteEmails, cookie, draft.id, photoId);
+  await verifyInvitationAccess(publication.invitations, inviteEmails, cookie, draft.id, cardId, photoId);
 
   for (const method of ["PATCH", "PUT", "POST"]) {
     const preflight = await fetch(apiBase + "/handoffs", {
@@ -1148,7 +1148,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
   }
 }
 
-async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffId, photoId) {
+async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffId, cardId, photoId) {
   const [first, second] = invitations;
   const firstToken = first.url.split("/").at(-1);
   const secondToken = second.url.split("/").at(-1);
@@ -1377,6 +1377,119 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   assert.equal(replacementView.cards[0].payload.name, "Lilo actualizada");
   assert.equal((await invitationRequest("/invitation/view", "GET", secondCookie)).status, 200);
 
+  const cardBeforeImportantChange = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), { headers: { Cookie: ownerCookie } }).then((response) => response.json());
+  const importantCardUpdate = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: ownerCookie },
+    body: JSON.stringify({ revision: cardBeforeImportantChange.revision, payload: {
+      ...cardBeforeImportantChange.payload,
+      access: { ...cardBeforeImportantChange.payload.access, code: "CODIGO-SINTETICO-456" },
+      veterinarians: { ...cardBeforeImportantChange.payload.veterinarians, trusted: { ...cardBeforeImportantChange.payload.veterinarians.trusted, phone: "+34 600 000 099" } }
+    } })
+  });
+  assert.equal(importantCardUpdate.status, 200);
+  const changePreviewResponse = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/changes/preview`, "POST", ownerCookie);
+  assert.equal(changePreviewResponse.status, 201);
+  const changePreview = await changePreviewResponse.json();
+  assert.equal(changePreview.invitations.length, 1);
+  assert.equal(changePreview.invitations[0].invitationId, first.id);
+  assert.equal(changePreview.invitations[0].previousVersion, 2);
+  assert.equal(changePreview.invitations[0].requiresReceipt, true);
+  assert.ok(changePreview.invitations[0].changes.some((change) => change.label.includes("Acceso · código de entrada") && change.important));
+  assert.ok(changePreview.invitations[0].changes.some((change) => change.label.includes("Veterinario habitual · teléfono") && change.important));
+  const cardAfterReview = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), { headers: { Cookie: ownerCookie } }).then((response) => response.json());
+  const unselectedCardUpdate = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: ownerCookie },
+    body: JSON.stringify({ revision: cardAfterReview.revision, payload: {
+      ...cardAfterReview.payload,
+      walks: cardAfterReview.payload.walks.map((walk, index) => index === 0 ? { ...walk, notes: "Nota de prueba no seleccionada" } : walk)
+    } })
+  });
+  assert.equal(unselectedCardUpdate.status, 200);
+  const staleChangePublish = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/changes/publish`, "POST", ownerCookie, { previewHash: changePreview.previewHash });
+  assert.equal(staleChangePublish.status, 409);
+  assert.equal((await staleChangePublish.json()).code, "CHANGE_PREVIEW_STALE");
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM invitation_versions WHERE invitation_id = $1 AND version = 3", [first.id])).rows[0].count, 0);
+  const refreshedChangePreviewResponse = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/changes/preview`, "POST", ownerCookie);
+  assert.equal(refreshedChangePreviewResponse.status, 201);
+  const refreshedChangePreview = await refreshedChangePreviewResponse.json();
+  assert.equal(refreshedChangePreview.invitations.length, 1);
+  const changesPublished = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/changes/publish`, "POST", ownerCookie, { previewHash: refreshedChangePreview.previewHash });
+  assert.equal(changesPublished.status, 201);
+  const changesPublication = await changesPublished.json();
+  assert.equal(changesPublication.invitations.find((invite) => invite.id === first.id).receipt.version, 3);
+  assert.equal(changesPublication.invitations.find((invite) => invite.id === first.id).receipt.status, "pending");
+  assert.equal(changesPublication.invitations.find((invite) => invite.id === first.id).receipt.previousVersion, 1);
+  assert.equal(changesPublication.invitations.find((invite) => invite.id === second.id).receipt.version, 1);
+  assert.equal(changesPublication.invitations.find((invite) => invite.id === second.id).receipt.status, "pending");
+  const replayedChanges = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/changes/publish`, "POST", ownerCookie, { previewHash: refreshedChangePreview.previewHash });
+  assert.equal(replayedChanges.status, 201);
+  assert.equal((await replayedChanges.json()).invitations.find((invite) => invite.id === first.id).receipt.version, 3);
+  const currentChangeView = await (await invitationRequest("/invitation/view", "GET", replacementCookie)).json();
+  assert.equal(currentChangeView.version, 3);
+  assert.ok(currentChangeView.changes.some((change) => change.label === "Acceso · código de entrada" && change.important));
+  assert.equal(currentChangeView.receipt.status, "pending");
+  assert.equal(currentChangeView.receipt.previousVersion, 1);
+  assert.equal(currentChangeView.receipt.previousReceivedAt, firstReceipt.receivedAt);
+  assert.equal(currentChangeView.cards[0].payload.access.code, "CODIGO-SINTETICO-456");
+  const changeMail = await getLatestMessage(replacementEmail, "Hay cambios en una invitación de cuidado");
+  assert.ok(changeMail.Text.includes(replacedFirst.url));
+  assert.equal(changeMail.Text.includes("Lilo"), false);
+  assert.equal(changeMail.Text.includes("CODIGO-SINTETICO-456"), false);
+  await pool.query(
+    "UPDATE invitation_outbox SET status = 'failed', attempts = 1, available_at = now() + interval '1 day' WHERE invitation_id = $1 AND version = 3",
+    [first.id]
+  );
+  const retryChangeNotice = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/notifications/retry`, "POST", ownerCookie);
+  assert.equal(retryChangeNotice.status, 201);
+  const retryChangePublication = await retryChangeNotice.json();
+  assert.equal(retryChangePublication.invitations.find((invite) => invite.id === first.id).receipt.version, 3);
+  assert.equal(retryChangePublication.invitations.find((invite) => invite.id === first.id).delivery.status, "sent");
+  const changeRows = await pool.query(
+    `SELECT v.version, v.requires_receipt, v.change_fingerprint, o.notification_kind
+     FROM invitation_versions v JOIN invitation_outbox o ON o.invitation_id = v.invitation_id AND o.version = v.version
+     WHERE v.invitation_id = $1 ORDER BY v.version`, [first.id]
+  );
+  assert.deepEqual(changeRows.rows.map((row) => [row.version, row.notification_kind]), [[1, "invitation"], [2, "invitation"], [3, "change"]]);
+  assert.equal(changeRows.rows[2].requires_receipt, true);
+  assert.match(changeRows.rows[2].change_fingerprint, /^[a-f0-9]{64}$/);
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM invitation_receipts WHERE invitation_id = $1", [first.id])).rows[0].count, 1);
+  const confirmedChange = await invitationRequest("/invitation/receipts", "POST", replacementCookie, { version: 3 });
+  assert.equal(confirmedChange.status, 201);
+  const confirmedChangeView = await (await invitationRequest("/invitation/view", "GET", replacementCookie)).json();
+  assert.equal(confirmedChangeView.receipt.status, "received");
+  assert.equal(confirmedChangeView.cards[0].payload.access.code, "CODIGO-SINTETICO-456");
+  assert.equal(confirmedChangeView.cards[0].payload.veterinarians.trusted.phone, "+34 600 000 099");
+  const cardBeforeInformationalChange = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), { headers: { Cookie: ownerCookie } }).then((response) => response.json());
+  const informationalCardUpdate = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), {
+    method: "PATCH", headers: { "Content-Type": "application/json", Cookie: ownerCookie },
+    body: JSON.stringify({ revision: cardBeforeInformationalChange.revision, payload: {
+      ...cardBeforeInformationalChange.payload,
+      feeding: cardBeforeInformationalChange.payload.feeding.map((meal, index) => index === 0 ? { ...meal, quantity: 90 } : meal)
+    } })
+  });
+  assert.equal(informationalCardUpdate.status, 200);
+  const informationalPreview = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/changes/preview`, "POST", ownerCookie).then((response) => response.json());
+  assert.equal(informationalPreview.invitations.length, 2);
+  assert.ok(informationalPreview.invitations.every((invite) => invite.requiresReceipt === false));
+  const informationalPublishResponse = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/changes/publish`, "POST", ownerCookie, { previewHash: informationalPreview.previewHash });
+  assert.equal(informationalPublishResponse.status, 201);
+  const informationalPublication = await informationalPublishResponse.json();
+  assert.equal(informationalPublication.invitations.find((invite) => invite.id === first.id).receipt.version, 4);
+  assert.equal(informationalPublication.invitations.find((invite) => invite.id === first.id).receipt.status, "received");
+  assert.equal(informationalPublication.invitations.find((invite) => invite.id === first.id).receipt.requiresReceipt, false);
+  assert.equal(informationalPublication.invitations.find((invite) => invite.id === second.id).receipt.version, 2);
+  assert.equal(informationalPublication.invitations.find((invite) => invite.id === second.id).receipt.status, "pending");
+  const informationalView = await invitationRequest("/invitation/view", "GET", replacementCookie).then((response) => response.json());
+  assert.equal(informationalView.version, 4);
+  assert.equal(informationalView.receipt.status, "received");
+  assert.equal(informationalView.receipt.requiresConfirmation, false);
+  assert.equal(informationalView.cards[0].payload.feeding[0].quantity, 90);
+  const secondUpdatedView = await invitationRequest("/invitation/view", "GET", secondCookie).then((response) => response.json());
+  assert.equal(secondUpdatedView.version, 2);
+  assert.ok(secondUpdatedView.changes.some((change) => change.label === "Alimentación · cantidad" && !change.important));
+  const creatorHistory = await invitationRequest(`/handoffs/${encodeURIComponent(handoffId)}/publication`, "GET", ownerCookie).then((response) => response.json());
+  assert.deepEqual(creatorHistory.invitations.find((invite) => invite.id === first.id).receipt.history.map((receipt) => receipt.version), [1, 3]);
+
   const revokeResponse = await invitationRequest(
     `/handoffs/${encodeURIComponent(handoffId)}/invitations/${encodeURIComponent(second.id)}/revoke`,
     "POST", ownerCookie
@@ -1509,7 +1622,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, collaboration, reusable cards, independent recurring occurrences, future-change propagation, vehicle and object loans, encrypted previews, invitation verification, revocation, receipts, extension, and expiry verified.\n"
+    "Registration, collaboration, reusable cards, independent recurring occurrences, future-change propagation, vehicle and object loans, encrypted previews, important change publication, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");

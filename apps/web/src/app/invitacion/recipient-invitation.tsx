@@ -21,7 +21,8 @@ type InvitationView = {
   timeZone: string;
   note: string;
   cards: RecipientCard[];
-  receipt: { status: "pending" | "received"; receivedAt: string | null };
+  changes: Array<{ label: string; important: boolean }>;
+  receipt: { status: "pending" | "received"; receivedAt: string | null; requiresConfirmation?: boolean; previousVersion?: number | null; previousReceivedAt?: string | null };
 };
 
 const fieldLabels: Record<string, string> = {
@@ -226,6 +227,11 @@ export function RecipientInvitation() {
       {error ? <p className="form-error workspace-error" role="alert">{error}</p> : null}
       {message ? <p className="success-message" role="status">{message}</p> : null}
       {view.note ? <section className="editor-section"><h2>Nota para este relevo</h2><p className="preview-note">{view.note}</p></section> : null}
+      {view.changes.length ? <section className="editor-section" aria-live="polite">
+        <h2>Actualización · versión {view.version}</h2>
+        <p className="field-help">Estos son los campos compartidos que han cambiado:</p>
+        <ul>{view.changes.map((change) => <li key={change.label}>{change.label}{change.important ? " · confirma esta nueva versión" : ""}</li>)}</ul>
+      </section> : null}
       {view.cards.map((card, index) => (
         <article className="preview-card" key={`${index}-${card.payload.name ?? "ficha"}`}>
           <h2>{typeof card.payload.name === "string" ? card.payload.name : "Ficha compartida"}</h2>
@@ -259,8 +265,8 @@ export function RecipientInvitation() {
       <section className="editor-section" aria-live="polite">
         <h2>Recepción</h2>
         {view.receipt.status === "received" && view.receipt.receivedAt
-          ? <p className="success-message">Confirmada el {displayTime(view.receipt.receivedAt, view.timeZone)}.</p>
-          : <><p className="field-help">La recepción solo se registra cuando pulsas el botón. No significa que hayas completado las instrucciones.</p><button className="primary-action" disabled={busy} onClick={() => void confirmReceipt()} type="button">{busy ? "Guardando…" : "Confirmo que lo he recibido"}</button></>}
+          ? <p className="success-message">{view.receipt.requiresConfirmation === false ? "No hace falta confirmar esta actualización. " : ""}La versión {view.receipt.previousVersion ?? view.version} se recibió el {displayTime(view.receipt.receivedAt, view.timeZone)}.</p>
+          : <><p className="field-help">{view.receipt.previousVersion && view.receipt.previousReceivedAt ? `La versión ${view.receipt.previousVersion} se recibió el ${displayTime(view.receipt.previousReceivedAt, view.timeZone)}. Confirma ahora la versión ${view.version}. ` : "La recepción solo se registra cuando pulsas el botón. "}No significa que hayas completado las instrucciones.</p><button className="primary-action" disabled={busy} onClick={() => void confirmReceipt()} type="button">{busy ? "Guardando…" : "Confirmo que he recibido esta versión"}</button></>}
       </section>
       <button className="secondary-action" disabled={busy} onClick={() => void closeSession()} type="button">Cerrar esta sesión</button>
     </main>

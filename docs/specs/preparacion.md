@@ -38,6 +38,20 @@ El servidor cifra el snapshot con una clave y contexto ligados a relevo y destin
 
 Tras confirmar la transacción, la API procesa la cola SMTP. El estado de entrega es independiente de la publicación: `queued`, `sending`, `sent` o `failed`. El titular puede repetir exactamente la clave para recuperar los enlaces y reintentar; se conserva la invitación lógica y se aplica un máximo de cinco intentos con espera creciente. El correo no incluye datos de ficha ni del domicilio. El titular puede copiar el enlace individual o abrir el mecanismo nativo de compartir. La configuración pública `PUBLIC_APP_URL` debe ser HTTPS fuera del desarrollo local.
 
+### Publicar cambios de T20
+
+En la selección individual de campos, el titular puede marcar un campo como importante para esa persona. `profile.health`, `profile.contact`, `profile.emergency` y todos los campos `access.*` se consideran importantes automáticamente. El servidor valida que todo campo marcado también esté seleccionado. La marca viaja con la selección al guardar, previsualizar y materializar una recurrencia.
+
+Para una publicación ya activa, `POST /handoffs/{id}/changes/preview` compara el snapshot cifrado vigente de cada invitación con los valores actuales de las fichas, usando exclusivamente las rutas seleccionadas en esa invitación. El creador ve persona, versión, etiquetas de los campos diferentes e indicación de si requieren recepción. Los campos deseleccionados no aparecen. La comparación bloquea de forma coherente el relevo, las invitaciones y las fichas; no escribe cambios. Si no hay diferencias visibles, no se puede publicar una versión vacía.
+
+Después de revisar, `POST /handoffs/{id}/changes/publish` recibe el `previewHash` HMAC devuelto. En una transacción vuelve a comparar y, si el contenido cambió, responde `409 CHANGE_PREVIEW_STALE` sin modificar invitaciones. Para cada persona con diferencias guarda un snapshot cifrado nuevo, conserva versiones y recibos anteriores, crea detalles de diferencias depurados, actualiza la versión vigente y añade el correo genérico a la outbox. Una versión repetida con el mismo HMAC devuelve el resultado ya publicado, sin otra versión ni otro aviso lógico. Las invitaciones sin campos seleccionados modificados se mantienen intactas.
+
+`requires_receipt` es verdadero si alguna diferencia afecta un campo importante; en ese caso el destinatario ve la lista de etiquetas cambiadas y debe confirmar la versión actual. Si no es necesario confirmar de nuevo, una recepción anterior sigue contando como recibida; si nunca confirmó antes, sigue pendiente de su primera recepción. `GET /invitation/view` solo devuelve etiquetas de diferencia de la versión actual, la proyección autorizada y el historial de la recepción propia. No devuelve versiones anteriores ni valores no seleccionados. `GET /handoffs/{id}/publication` informa el estado actual y todas las fechas confirmadas.
+
+El correo usa asunto y texto de cambio genéricos con el enlace individual; nunca contiene nombre de ficha, etiquetas, valores, domicilio ni salud. Se procesa con el mismo límite/reintento de la outbox. Al publicar otra versión, el correo más reciente abre siempre el enlace a la versión vigente.
+
+`POST /handoffs/{id}/notifications/retry` vuelve a poner en cola únicamente los avisos de la versión vigente que estén `queued` o `failed`, no hayan agotado cinco intentos, sigan activos y no correspondan a un acceso retirado. El reintento no cambia la versión ni crea un segundo aviso lógico; SMTP aún puede entregar dos correos si se pierde una respuesta del proveedor.
+
 1. Elegir fichas, periodo y zona. Proponer la zona del dispositivo y permitir corregirla. Para vehículo preguntar si habrá conducción o custodia.
 2. Añadir nombre y correo por persona. Elegir fichas, secciones, campos sensibles y fotos de forma explícita e independiente. Añadir notas del periodo.
 3. Generar vista previa individual con dos momentos, «Antes del inicio» y «Durante el relevo». El servidor usa la misma selección, revisión y filtro que al consultar.
@@ -48,6 +62,10 @@ Tras confirmar la transacción, la API procesa la cola SMTP. El estado de entreg
 |---|---|
 | Una nota de la ocasión cambia | Solo afecta a esa ocasión o al alcance de edición seleccionado. |
 | Campo sensible desmarcado | Se excluye por completo de la nueva proyección, de los resúmenes y del detalle de cambios del destinatario. |
+| Ficha reusable cambia durante el acceso | El titular compara snapshots por persona; se publica solo a destinatarios con diferencia en campos seleccionados. Los snapshots anteriores siguen inmutables. |
+| Campo marcado importante cambia | Aviso genérico y estado pendiente de recepción en la nueva versión; conservar las fechas de recepción previas. |
+| Campo informativo cambia | Aviso genérico y snapshot nuevo; no invalidar una recepción anterior. |
+| Ficha cambia después de comparar | `409 CHANGE_PREVIEW_STALE`; ninguna versión ni aviso se crea y se debe volver a comparar. |
 | El creador descubre un correo equivocado | Revisa selección, invalida invitación y sesiones anteriores y envía otra invitación. Mantiene accesos de los demás. |
 | Repetición | Diario, días seleccionados (lunes a domingo), semanal o cada dos semanas, con fecha final local inclusiva. La zona IANA corresponde al lugar. Mostrar hora del lugar y del receptor si difieren. No superar dos años ni 400 ocurrencias. |
 | Hora repetida | Construir cada fecha como fecha civil local y resolverla individualmente. No sumar 24/168/336 horas a un instante UTC. Si cualquier hora de la serie es ambigua o inexistente, rechazar la serie completa para que no quede publicada a medias. |

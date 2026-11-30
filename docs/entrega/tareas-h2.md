@@ -92,11 +92,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [ADR-002](../adr/002-versiones.md) · [ADR-008](../adr/008-avisos.md).
 
-**Entrega.** Comparar versiones por destinatario, publicar cambios expresos, avisar y solicitar nueva recepción si corresponde.
+**Entrega.** Permitir marcar campos como importantes en la selección individual; comparar cada snapshot vigente con los campos actuales permitidos; mostrar diferencias por destinatario; publicar expresamente una versión cifrada solo para invitaciones afectadas; enviar un correo genérico y solicitar nueva recepción para cambios de salud, emergencia, acceso o campos marcados.
 
-**Aceptación.** Queda la fecha de recepción anterior. Solo el afectado ve el cambio autorizado y confirma la versión nueva.
+**Aceptación.** Un campo seleccionado por A pero no por B cambia: solo A obtiene versión y aviso. La publicación de un cambio importante exige que A confirme la versión nueva; la fecha de la versión y recepción anterior permanece consultable. Un cambio informativo avisa y actualiza la vista, sin invalidar una recepción previa. Un campo deseleccionado no aparece en el resumen, el correo, el historial de diferencias ni la proyección. Si la ficha cambia después de revisar, la publicación responde conflicto y no escribe versiones.
 
-**Evidencia.** Dos versiones, dos invitaciones y un aviso depurado.
+**Evidencia.** [Acta T20](../evidencia/t20/acta.md): dos destinatarios con selecciones distintas, un cambio de acceso y uno marcado manualmente, versiones y avisos solo para los afectados, correo sin datos privados, confirmación nueva, recibos históricos, cambio informativo sin nueva confirmación e idempotencia del publish.
 
 <a id="t21"></a>
 ## T21 · Archivar, recuperar y eliminar fichas

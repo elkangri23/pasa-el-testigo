@@ -176,11 +176,11 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Quién y cuándo.** Creador con relevo activo.
 
-**Recorrido.** Publica una nueva instrucción importante. El destinatario afectado ve el cambio y confirma la nueva versión.
+**Recorrido.** Tras actualizar una ficha, el creador compara el snapshot publicado con la ficha actual. La app muestra por destinatario solo los campos seleccionados que cambian. El creador revisa y publica expresamente; cada destinatario afectado obtiene una versión cifrada propia y un correo genérico. El destinatario ve los campos cambiados y, si algún cambio es importante, confirma la nueva versión.
 
-**Variantes.** Un cambio base sin publicar no genera aviso. Una publicación de un campo invisible tampoco informa al otro receptor.
+**Variantes.** Un cambio base sin publicar no genera aviso. Una publicación de un campo invisible tampoco informa al otro receptor. Medicación/alergias, contactos o instrucciones de emergencia, instrucciones de acceso y campos que el creador marcó como importantes requieren una recepción nueva. Los demás cambios conservan la recepción anterior como suficiente. Si la ficha cambia después de la comparación, se pide revisar otra vez y no se publica contenido obsoleto.
 
-**Resultado observable.** Cada recepción conserva fecha y versión.
+**Resultado observable.** Cada versión mantiene su fecha de publicación y cada recepción conserva su propia fecha. Solo las personas afectadas ven los campos autorizados que cambiaron.
 
 [T20](../entrega/tareas-h2.md#t20)
 
