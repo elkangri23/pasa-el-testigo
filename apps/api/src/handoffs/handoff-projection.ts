@@ -45,11 +45,19 @@ const personFields: PetFieldDefinition[] = [
   { path: "profile.functioning.hearing", label: "Audición · nivel, significado y nota", protectedUntilStart: false }
 ];
 
-export const cardFields = [...commonFields, ...petFields, ...personFields];
+const childFields: PetFieldDefinition[] = [
+  { path: "profile.school", label: "Colegio y actividades", protectedUntilStart: false },
+  { path: "profile.authorizedContacts", label: "Contactos autorizados", protectedUntilStart: false },
+  { path: "exchange.belongings", label: "Intercambio · pertenencias", protectedUntilStart: false },
+  { path: "exchange.note", label: "Intercambio · nota", protectedUntilStart: false }
+];
+
+export const cardFields = [...commonFields, ...petFields, ...personFields, ...childFields];
 const fieldsByPath = new Map(cardFields.map((field) => [field.path, field]));
 const petPathSet = new Set([...commonFields, ...petFields].map((field) => field.path));
 const adultPathSet = new Set([...commonFields, ...personFields.filter((field) => !field.path.startsWith("profile.functioning."))].map((field) => field.path));
 const olderAdultPathSet = new Set([...commonFields, ...personFields].map((field) => field.path));
+const childPathSet = new Set([...commonFields, ...personFields.filter((field) => !field.path.startsWith("profile.functioning.")), ...childFields].map((field) => field.path));
 
 function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -79,12 +87,12 @@ function fieldValues(payload: unknown, path: string): unknown[] {
 }
 
 export function availableFields(payload: unknown, subtype: string): PetFieldDefinition[] {
-  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : petPathSet;
+  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : petPathSet;
   return cardFields.filter((field) => permitted.has(field.path) && fieldValues(payload, field.path).length > 0);
 }
 
 export function validateSelectedFields(value: unknown, subtype?: string): string[] {
-  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype ? petPathSet : new Set(fieldsByPath.keys());
+  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : subtype ? petPathSet : new Set(fieldsByPath.keys());
   if (!Array.isArray(value) || value.length > permitted.size) {
     throw new BadRequestException("La selección de campos no es válida.");
   }

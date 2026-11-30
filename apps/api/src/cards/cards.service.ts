@@ -159,6 +159,8 @@ type PersonCardPayload = {
     contact: { name: string; relationship: string; phone: string; email: string; notes: string };
     emergency: { situation: string; action: string; contact: string };
     functioning?: Record<PersonScaleDimension, { level: PersonScaleLevel; meaning: string; note: string }>;
+    school: { name: string; location: string; schedule: string; handoffInstructions: string };
+    authorizedContacts: Array<{ name: string; relationship: string; purpose: string; phone: string; email: string }>;
   };
 };
 type CardCategory = "pet" | "person";
@@ -221,7 +223,9 @@ function normalizePersonPayload(value: unknown, subtype: string): PersonCardPayl
       situation: text(emergency.situation, "La situación de urgencia", 300),
       action: text(emergency.action, "La acción de urgencia", 700),
       contact: text(emergency.contact, "El contacto ante una urgencia", 200)
-    }
+    },
+    school: { name: "", location: "", schedule: "", handoffInstructions: "" },
+    authorizedContacts: []
   };
   if (subtype === "older_adult") {
     const functioning = object(profile.functioning) ?? {};
@@ -242,11 +246,27 @@ function normalizePersonPayload(value: unknown, subtype: string): PersonCardPayl
       hearing: normalizeScale("hearing")
     };
   }
+  if (subtype === "child") {
+    const school = object(profile.school) ?? {};
+    normalizedProfile.school = {
+      name: text(school.name, "El centro o actividad", 160),
+      location: text(school.location, "La ubicación del centro", 240),
+      schedule: text(school.schedule, "El horario del centro", 240),
+      handoffInstructions: text(school.handoffInstructions, "Las indicaciones de entrega o recogida", 600)
+    };
+    normalizedProfile.authorizedContacts = normalizeRows(profile.authorizedContacts, "Los contactos autorizados", (item, index) => ({
+      name: text(item.name, `El nombre del contacto ${index + 1}`, 120),
+      relationship: text(item.relationship, `La relación del contacto ${index + 1}`, 100),
+      purpose: text(item.purpose, `El motivo de contacto ${index + 1}`, 240),
+      phone: text(item.phone, `El teléfono del contacto ${index + 1}`, 40),
+      email: text(item.email, `El correo del contacto ${index + 1}`, 254)
+    }));
+  }
   return { name, preferredName: text(source.preferredName, "El nombre preferido", 120), profile: normalizedProfile };
 }
 
 function cardCategory(subtype: string): CardCategory {
-  return subtype === "adult" || subtype === "older_adult" ? "person" : "pet";
+  return subtype === "adult" || subtype === "older_adult" || subtype === "child" ? "person" : "pet";
 }
 
 function normalizeCardPayload(value: unknown, subtype: string): CardPayload {
@@ -317,7 +337,7 @@ export class CardsService {
 
   async create(token: string | null, input: PetCardInput) {
     const account = await this.requireAccount(token);
-    const supportedSubtypes = new Set(["dog", "cat", "other", "adult", "older_adult"]);
+    const supportedSubtypes = new Set(["dog", "cat", "other", "adult", "older_adult", "child"]);
     if (typeof input.subtype !== "string" || !supportedSubtypes.has(input.subtype)) {
       throw new BadRequestException("Elige un tipo de ficha válido.");
     }

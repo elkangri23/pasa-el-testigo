@@ -83,3 +83,11 @@ Ejemplo sintético de ficha mayor:
 ```
 
 `POST /cards` acepta `category` y `subtype`; una creación antigua que envía solo un subtipo de mascota sigue siendo válida. `GET /cards` incluye categoría y subtipo. `PATCH` valida el payload según el subtipo inmutable. `GET /handoffs/{id}/fields` devuelve etiquetas disponibles, nunca valores. La API comprueba que cada selección corresponde a la plantilla y proyecta solo lo elegido. La salud que no se selecciona no aparece en la vista previa ni en la invitación. [CU09](../producto/casos-de-uso.md#cu09) · [Acta T15](../evidencia/t15/acta.md)
+
+### Alcance implementado para T16 · Niño o niña
+
+La plantilla `person/child` reutiliza los bloques de rutinas, comunicación, salud, contacto y urgencia; añade colegio/actividades (`name`, `location`, `schedule`, `handoffInstructions`) y hasta 12 contactos autorizados con nombre, relación, motivo y datos de contacto. El formulario de ficha no contiene las pertenencias de una entrega: centro, contactos y rutinas se pueden reutilizar entre relevos.
+
+Cada borrador guarda por separado `exchange`, un mapa de ID de ficha a `{note, belongings}`. Cada pertenencia contiene `item`, `status` (`carry`, `return`, `stays`, `forgotten`) y `location`; se admiten hasta 30 filas, con textos validados por servidor. El contenido se cifra en `handoffs.exchange_ciphertext` con AES-256-GCM y contexto `handoffs:{id}:exchange`, se incluye dentro del snapshot cifrado de cada destinatario y se añade a la selección únicamente cuando se marca `exchange.belongings` o `exchange.note`. Retirar la ficha del borrador elimina su intercambio de ese borrador. Un nuevo relevo comienza sin copiar la lista anterior.
+
+La API admite `child` como subtipo de categoría `person`. `POST /handoffs` y `PATCH /handoffs/{id}` aceptan el mapa `exchange`; `GET /handoffs/{id}` lo devuelve al titular autenticado. `GET /handoffs/{id}/fields` ofrece colegio, contactos e intercambio solo si contienen información. La lista y la nota del intercambio solo se proyectan al destinatario que las haya elegido para esa ficha. La rotación de claves vuelve a cifrar también `exchange_ciphertext`. [CU10](../producto/casos-de-uso.md#cu10) · [Acta T16](../evidencia/t16/acta.md) · [ADR-012](../adr/012-intercambios-por-ocasion.md)

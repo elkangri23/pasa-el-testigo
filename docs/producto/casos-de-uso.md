@@ -124,9 +124,9 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Quién y cuándo.** Creador con ficha de niño.
 
-**Recorrido.** Añade rutina habitual y anota mochila, abrigo y cuaderno para el viernes.
+**Recorrido.** Conserva colegio, contactos autorizados y rutina habitual en la ficha. En el borrador del viernes anota mochila, abrigo y cuaderno, y si cada elemento va con el niño, debe volver, se queda en una casa o se ha olvidado. Puede indicar dónde queda.
 
-**Variantes.** El siguiente intercambio tiene otra lista. El destinatario lee las pertenencias como instrucciones.
+**Variantes.** El siguiente intercambio tiene otra lista independiente. Cada destinatario solo recibe la pertenencia y nota elegidas para él; la lista no se convierte en tareas que marcar.
 
 **Resultado observable.** Se conserva la rutina y cada entrega muestra sus propias pertenencias.
 

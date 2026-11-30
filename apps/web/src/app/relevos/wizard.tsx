@@ -6,6 +6,8 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
 type Card = { id: string; category: "pet" | "person"; name: string; subtype: string };
+type ExchangeRow = { item: string; status: "carry" | "return" | "stays" | "forgotten"; location: string };
+type Exchange = Record<string, { note: string; belongings: ExchangeRow[] }>;
 type Recipient = { id?: string; name: string; email: string };
 type SelectionCard = { cardId: string; fields: string[] };
 type FieldOption = { path: string; label: string; protectedUntilStart: boolean };
@@ -26,6 +28,7 @@ type PublicationResult = {
 };
 type Draft = {
   id: string; startsAt: string; endsAt: string; timeZone: string; note: string;
+  exchange: Exchange;
   cardIds: string[]; recipients: Recipient[]; revision: number;
   selections: Array<{ recipientId: string; cards: SelectionCard[] }>;
 };
@@ -77,7 +80,8 @@ const structuredLabels: Record<string, string> = {
   medications: "Pautas", name: "Nombre", dose: "Cantidad indicada", when: "Cuándo",
   consult: "A quién consultar", relationship: "Relación", phone: "Teléfono", email: "Correo",
   notes: "Notas", situation: "Situación", action: "Qué hacer", level: "Nivel", meaning: "Significado",
-  note: "Nota"
+  note: "Nota", purpose: "Motivo de contacto", handoffInstructions: "Entrega o recogida",
+  status: "Situación", item: "Pertenencia"
 };
 
 function formatStructuredValue(value: unknown): string {
@@ -91,6 +95,7 @@ function formatStructuredValue(value: unknown): string {
     const duplicateMeaning = level === "unknown" && meaning === "No lo sé / no evaluado" || level === "not_applicable" && meaning === "No aplica";
     return entries
     .map(([key, item]) => {
+      if (key === "status" && typeof item === "string") item = ({ carry: "Va con el niño", return: "Debe volver", stays: "Se queda aquí", forgotten: "Se ha olvidado" } as Record<string, string>)[item] ?? item;
       if (key === "meaning" && duplicateMeaning) return "";
       if (key === "level" && item === "unknown") item = "No lo sé / no evaluado";
       if (key === "level" && item === "not_applicable") item = "No aplica";
@@ -114,6 +119,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const [startLocal, setStartLocal] = useState("");
   const [endLocal, setEndLocal] = useState("");
   const [note, setNote] = useState("");
+  const [exchange, setExchange] = useState<Exchange>({});
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [step, setStep] = useState<1 | 2 | 3>(initialStep);
   const [fieldCards, setFieldCards] = useState<FieldCard[]>([]);
@@ -136,9 +142,9 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const revisionRef = useRef(0);
   const savedSnapshot = useRef("");
   const inFlight = useRef<Promise<boolean> | null>(null);
-  const draftPayload = useRef({ cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients });
+  const draftPayload = useRef({ cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange });
   const saveLatest = useRef<() => Promise<boolean>>(async () => false);
-  draftPayload.current = { cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients };
+  draftPayload.current = { cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange };
 
   useEffect(() => {
     const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid";
@@ -174,6 +180,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             setStartLocal(inputForZone(draft.startsAt, draft.timeZone));
             setEndLocal(inputForZone(draft.endsAt, draft.timeZone));
             setNote(draft.note);
+            setExchange(draft.exchange ?? {});
             setRecipients(draft.recipients);
             setSelectedRecipientId(draft.recipients[0]?.id ?? "");
             setSelections(Object.fromEntries(draft.selections.map((selection) => [selection.recipientId, selection.cards])));
@@ -183,6 +190,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
               endLocal: inputForZone(draft.endsAt, draft.timeZone),
               timeZone: draft.timeZone,
               note: draft.note,
+              exchange: draft.exchange ?? {},
               recipients: draft.recipients
             });
           }
@@ -288,7 +296,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     if (hasIncompleteRecipient || JSON.stringify(draftPayload.current) === savedSnapshot.current) return;
     const timer = window.setTimeout(() => void saveLatest.current(), 700);
     return () => window.clearTimeout(timer);
-  }, [loading, selectedCards, startLocal, endLocal, timeZone, note, recipients]);
+  }, [loading, selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange]);
 
   async function continueToRecipients(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -329,6 +337,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       endLocal: inputForZone(saved.endsAt, saved.timeZone),
       timeZone: saved.timeZone,
       note: saved.note,
+      exchange: saved.exchange ?? {},
       recipients: saved.recipients
     });
     setRecipients(saved.recipients);
@@ -549,6 +558,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
 
   function toggleCard(cardId: string) {
     setSelectedCards((current) => current.includes(cardId) ? current.filter((id) => id !== cardId) : [...current, cardId]);
+    if (selectedCards.includes(cardId)) setExchange((current) => { const next = { ...current }; delete next[cardId]; return next; });
   }
 
   return (
@@ -570,7 +580,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             <p className="field-help">Solo se incluirán las fichas que marques.</p>
             <div className="selection-list">{cards.map((card) => <label className="selection-option" key={card.id}>
               <input type="checkbox" checked={selectedCards.includes(card.id)} onChange={() => toggleCard(card.id)} />
-              <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "older_adult" ? "Persona mayor" : "Persona adulta" : "Mascota"}</small></span>
+              <span><strong>{card.name}</strong><small>{card.category === "person" ? card.subtype === "child" ? "Niño o niña" : card.subtype === "older_adult" ? "Persona mayor" : "Persona adulta" : "Mascota"}</small></span>
             </label>)}</div>
           </section>
           <section className="editor-section">
@@ -586,6 +596,26 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             <textarea id="period-note" maxLength={2000} rows={4} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Por ejemplo, la comida está ya medida en recipientes." />
             <p className="field-help">Esta nota pertenece al relevo y no cambia las fichas.</p>
           </section>
+          {cards.filter((card) => card.subtype === "child" && selectedCards.includes(card.id)).map((card) => {
+            const details = exchange[card.id] ?? { note: "", belongings: [] };
+            const updateExchange = (next: typeof details) => setExchange((current) => ({ ...current, [card.id]: next }));
+            return <section className="editor-section" key={`exchange-${card.id}`}>
+              <h2>Intercambio de {card.name}</h2>
+              <p className="field-help">Estas pertenencias solo corresponden a esta entrega. Las rutinas y los datos del colegio permanecen en su ficha.</p>
+              <div className="section-heading"><h3>Pertenencias</h3><button className="small-action" disabled={details.belongings.length >= 30} type="button" onClick={() => updateExchange({ ...details, belongings: [...details.belongings, { item: "", status: "carry", location: "" }] })}>Añadir pertenencia</button></div>
+              {details.belongings.map((row, index) => <fieldset className="repeat-card" key={`exchange-row-${index}`}>
+                <legend>Pertenencia {index + 1}</legend><div className="field-grid">
+                  <label>Objeto<input maxLength={160} value={row.item} onChange={(event) => updateExchange({ ...details, belongings: details.belongings.map((item, i) => i === index ? { ...item, item: event.target.value } : item) })} /></label>
+                  <label>Qué ocurre<select value={row.status} onChange={(event) => updateExchange({ ...details, belongings: details.belongings.map((item, i) => i === index ? { ...item, status: event.target.value as ExchangeRow["status"] } : item) })}>
+                    <option value="carry">Va con el niño</option><option value="return">Debe volver</option><option value="stays">Se queda aquí</option><option value="forgotten">Se ha olvidado</option>
+                  </select></label>
+                  <label className="field-wide">Dónde se queda, si aplica<input maxLength={200} value={row.location} onChange={(event) => updateExchange({ ...details, belongings: details.belongings.map((item, i) => i === index ? { ...item, location: event.target.value } : item) })} /></label>
+                </div><button className="text-action danger-action" type="button" onClick={() => updateExchange({ ...details, belongings: details.belongings.filter((_, i) => i !== index) })}>Quitar pertenencia</button>
+              </fieldset>)}
+              {details.belongings.length === 0 ? <p className="empty-inline">No has añadido pertenencias para esta ocasión.</p> : null}
+              <label>Nota del intercambio<textarea maxLength={1000} rows={3} value={details.note} onChange={(event) => updateExchange({ ...details, note: event.target.value })} placeholder="Por ejemplo, el cuaderno se devuelve el lunes." /></label>
+            </section>;
+          })}
           <div className="wizard-actions"><Link className="secondary-action" href="/fichas">Cancelar</Link><button className="primary-action" disabled={busy || selectedCards.length === 0} type="submit">{busy ? "Guardando…" : "Guardar y continuar"}</button></div>
         </form>
       ) : step === 2 ? (
