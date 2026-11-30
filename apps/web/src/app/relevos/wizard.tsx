@@ -19,6 +19,7 @@ type PublicationResult = {
   invitations: Array<{
     id: string; recipientId: string; recipientName: string; recipientEmail: string; url: string;
     delivery: { status: "queued" | "sending" | "sent" | "failed"; attempts: number; sentAt: string | null };
+    receipt: { version: number; status: "pending" | "received"; receivedAt: string | null };
   }>;
 };
 type Draft = {
@@ -421,6 +422,25 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     }
   }
 
+  async function refreshPublication() {
+    if (!id || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/publication`, {
+        credentials: "include", cache: "no-store"
+      });
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      if (!response.ok) throw new Error("No se ha podido actualizar el estado de las recepciones.");
+      setPublication(await response.json() as PublicationResult);
+      setMessage("Estado de recepción actualizado.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se ha podido actualizar el estado.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function toggleCard(cardId: string) {
     setSelectedCards((current) => current.includes(cardId) ? current.filter((id) => id !== cardId) : [...current, cardId]);
   }
@@ -485,8 +505,9 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
           <section className="editor-section">
             <h2>Invitaciones individuales</h2>
             <p className="field-help">Cada enlace corresponde al correo guardado para esa persona. El mensaje no contiene datos de las fichas.</p>
+            <button className="small-action" disabled={busy} onClick={() => void refreshPublication()} type="button">{busy ? "Actualizando…" : "Actualizar recepciones"}</button>
             {publication.invitations.map((invitation) => <article className="invitation-result" key={invitation.id}>
-              <div><h3>{invitation.recipientName}</h3><p className="field-help">{invitation.recipientEmail} · {invitation.delivery.status === "sent" ? "enviado" : invitation.delivery.status === "sending" ? "enviándose" : invitation.delivery.status === "failed" ? "no se pudo enviar" : "pendiente de envío"}</p></div>
+              <div><h3>{invitation.recipientName}</h3><p className="field-help">{invitation.recipientEmail} · {invitation.delivery.status === "sent" ? "enviado" : invitation.delivery.status === "sending" ? "enviándose" : invitation.delivery.status === "failed" ? "no se pudo enviar" : "pendiente de envío"}</p><p className="field-help">{invitation.receipt.status === "received" && invitation.receipt.receivedAt ? `Recepción de la versión ${invitation.receipt.version} confirmada el ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(invitation.receipt.receivedAt))}.` : `Recepción de la versión ${invitation.receipt.version} pendiente.`}</p></div>
               <label className="invitation-link-label">Enlace privado<input readOnly value={invitation.url} onFocus={(event) => event.currentTarget.select()} /></label>
               <div className="wizard-actions">
                 <button className="secondary-action" type="button" onClick={() => void copyInvitation(invitation.url)}>Copiar enlace</button>

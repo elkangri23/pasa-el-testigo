@@ -87,7 +87,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Leer mantiene pendiente. Dos pulsaciones para la misma versión devuelven la misma recepción. La otra persona sigue pendiente.
 
-**Evidencia.** Resumen móvil, confirmación única y estado del creador.
+**Evidencia.** Verificado el 30 de noviembre de 2026 con `pnpm build`, `pnpm crypto:verify`, `pnpm auth:verify`, `pnpm db:migrate` y `git diff --check`. La integración recorre el snapshot individual de cada destinatario, comprueba que una lectura deja la recepción pendiente, que los campos de acceso permanecen ocultos hasta el inicio y que solo se incluye el contacto telefónico seleccionado. La pantalla ofrece ese teléfono como enlace de llamada. Repite la confirmación y obtiene la misma fecha; el creador ve a una persona recibida y a la otra pendiente. También rechaza confirmar una versión obsoleta y una sesión ausente.
 
 <a id="t11"></a>
 ## T11 · Corregir destinatario y terminar acceso

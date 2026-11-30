@@ -55,6 +55,25 @@ export class InvitationsController {
     return this.invitations.getSession(readInvitationSessionCookie(cookieHeader));
   }
 
+  @Get("invitation/view")
+  @Header("Cache-Control", "no-store")
+  getInvitationView(@Headers("cookie") cookieHeader?: string) {
+    return this.invitations.getInvitationView(readInvitationSessionCookie(cookieHeader));
+  }
+
+  @Post("invitation/receipts")
+  @HttpCode(HttpStatus.CREATED)
+  @Header("Cache-Control", "no-store")
+  async confirmReceipt(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Body() body: { version: unknown },
+    @Res({ passthrough: true }) response: Response
+  ) {
+    const receipt = await this.invitations.confirmReceipt(readInvitationSessionCookie(cookieHeader), body?.version);
+    response.status(receipt.created ? HttpStatus.CREATED : HttpStatus.OK);
+    return { version: receipt.version, receivedAt: receipt.receivedAt };
+  }
+
   @Delete("invitation/session")
   @HttpCode(HttpStatus.NO_CONTENT)
   @Header("Cache-Control", "no-store")
