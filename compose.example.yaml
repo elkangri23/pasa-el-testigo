@@ -39,6 +39,12 @@ services:
       APP_ACTIVE_ENCRYPTION_KEY_ID: ${APP_ACTIVE_ENCRYPTION_KEY_ID:?Genera la clave local con pnpm keys:generate}
       APP_ENCRYPTION_KEYS_JSON: ${APP_ENCRYPTION_KEYS_JSON:?Genera la clave local con pnpm keys:generate}
       PHOTO_STORAGE_PATH: /var/lib/pasa-el-testigo/photos
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://127.0.0.1:3001/api/v1/accounts/google/callback}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-127.0.0.1}
+      WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-Pasa el Testigo}
+      WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-http://127.0.0.1:3000}
     ports:
       - "127.0.0.1:${API_PORT:-3001}:3001"
     volumes:

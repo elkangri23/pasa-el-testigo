@@ -113,6 +113,75 @@ async function invitationRequest(path, method, cookie, body) {
   });
 }
 
+async function verifyAccountAuthenticators(cookie) {
+  const methodsResponse = await fetch(apiBase + "/accounts/auth-methods", { headers: { Cookie: cookie } });
+  assert.equal(methodsResponse.status, 200);
+  const methods = await methodsResponse.json();
+  assert.equal(methods.password, true);
+  assert.deepEqual(methods.passkeys, []);
+  assert.equal(methods.reauthenticationRequired, false);
+
+  assert.equal((await fetch(apiBase + "/accounts/reauth/password", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ password: syntheticCandidate + "incorrecto" })
+  })).status, 401);
+  assert.equal((await fetch(apiBase + "/accounts/reauth/password", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ password: syntheticCandidate })
+  })).status, 204);
+
+  const registrationOptions = await fetch(apiBase + "/accounts/passkeys/register/options", { method: "POST", headers: { Cookie: cookie } });
+  assert.equal(registrationOptions.status, 201);
+  const registrationFlow = await registrationOptions.json();
+  assert.equal(registrationFlow.options.authenticatorSelection.residentKey, "required");
+  assert.equal(registrationFlow.options.authenticatorSelection.userVerification, "required");
+  const invalidAssertion = await fetch(apiBase + "/accounts/passkeys/register/verify", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ flowId: registrationFlow.flowId, response: {} })
+  });
+  assert.equal(invalidAssertion.status, 400);
+  const replayedAssertion = await fetch(apiBase + "/accounts/passkeys/register/verify", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ flowId: registrationFlow.flowId, response: {} })
+  });
+  assert.equal(replayedAssertion.status, 401);
+  assert.equal((await fetch(apiBase + "/accounts/passkeys/reauth/options", { method: "POST", headers: { Cookie: cookie } })).status, 409);
+  const googleAvailability = await fetch(apiBase + "/accounts/google/availability").then((response) => response.json());
+  assert.equal(typeof googleAvailability.available, "boolean");
+
+  const passwordlessEmail = "google-only-" + randomUUID() + "@example.invalid";
+  syntheticEmails.push(passwordlessEmail);
+  const account = await pool.query(
+    "INSERT INTO accounts (email, password_hash, verified_at) VALUES ($1, NULL, now()) RETURNING id", [passwordlessEmail]
+  );
+  const accountId = account.rows[0].id;
+  await pool.query("INSERT INTO account_google_identities (account_id, subject, email_at_link) VALUES ($1, $2, $3)", [accountId, "google-test-" + randomUUID(), passwordlessEmail]);
+  const accountSessionToken = randomBytes(32).toString("base64url");
+  await pool.query(
+    "INSERT INTO account_sessions (account_id, token_hash, expires_at, reauthenticated_at) VALUES ($1, $2, now() + interval '1 hour', now())",
+    [accountId, createHash("sha256").update(accountSessionToken, "utf8").digest("hex")]
+  );
+  const passwordlessCookie = "pasa_sesion=" + encodeURIComponent(accountSessionToken);
+  const passwordlessMethods = await fetch(apiBase + "/accounts/auth-methods", { headers: { Cookie: passwordlessCookie } }).then((response) => response.json());
+  assert.equal(passwordlessMethods.password, false);
+  assert.equal(passwordlessMethods.google, true);
+  assert.equal((await fetch(apiBase + "/accounts/google", { method: "DELETE", headers: { Cookie: passwordlessCookie } })).status, 409);
+
+  const fakePasskey = await pool.query(
+    `INSERT INTO account_passkeys (account_id, credential_id, public_key, sign_count, device_type, name)
+     VALUES ($1, $2, $3, 0, 'multiDevice', 'Passkey sintética') RETURNING id`,
+    [accountId, randomBytes(24).toString("base64url"), Buffer.from("public key sintética de prueba")]
+  );
+  const concurrentRemovalResponses = await Promise.all([
+    fetch(apiBase + "/accounts/google", { method: "DELETE", headers: { Cookie: passwordlessCookie } }),
+    fetch(apiBase + "/accounts/passkeys/" + encodeURIComponent(fakePasskey.rows[0].id), { method: "DELETE", headers: { Cookie: passwordlessCookie } })
+  ]);
+  assert.deepEqual(concurrentRemovalResponses.map((response) => response.status).sort(), [200, 409]);
+  const methodsAfterConcurrentRemoval = await fetch(apiBase + "/accounts/auth-methods", { headers: { Cookie: passwordlessCookie } }).then((response) => response.json());
+  const remainingMethodPath = methodsAfterConcurrentRemoval.google ? "/accounts/google" : "/accounts/passkeys/" + encodeURIComponent(fakePasskey.rows[0].id);
+  const lastMethodRemoval = await fetch(apiBase + remainingMethodPath, { method: "DELETE", headers: { Cookie: passwordlessCookie } });
+  assert.equal(lastMethodRemoval.status, 409);
+  assert.equal((await lastMethodRemoval.json()).code, "LAST_AUTH_METHOD");
+}
+
 async function verifyCards(cookie) {
   const created = await fetch(apiBase + "/cards", {
     method: "POST",
@@ -1738,6 +1807,7 @@ try {
   const current = await sessionRequest("/sessions/current", "GET", initialCookie);
   assert.equal(current.status, 200);
   assert.equal((await current.json()).email, email);
+  await verifyAccountAuthenticators(initialCookie);
   const cardFixture = await verifyCards(initialCookie);
   const personFixture = await verifyPersonCards(initialCookie);
   await verifyChildExchanges(initialCookie, personFixture.childCardId);
@@ -1816,7 +1886,7 @@ try {
   ]);
   assert.equal(accountRows.rows[0].count, 2);
   process.stdout.write(
-    "Registration, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
+    "Registration, password reauthentication, passkey challenge replay rejection, Google method availability, passwordless accounts, concurrent last-method protection, collaboration, reusable cards, archive and restore, impact-reviewed deletion, preserved multi-card invitations, access revocation after final-card deletion, encrypted photo purge, independent recurring occurrences, future-change propagation, asset loans, important changes, notification retry and receipts, invitation verification, revocation, extension, and expiry verified.\n"
   );
 } catch (error) {
   process.stderr.write("Authentication and handoff verification failed. Check the API, database and local mailbox.\n");
@@ -1824,7 +1894,7 @@ try {
   process.exitCode = 1;
 } finally {
   await pool
-    .query("DELETE FROM accounts WHERE email = ANY($1)", [addresses])
+    .query("DELETE FROM accounts WHERE email = ANY($1)", [syntheticEmails])
     .catch(() => {});
   await Promise.all([...photoIdsForCleanup].map((id) => rm(resolve(photoDirectory, id + ".enc"), { force: true }).catch(() => {})));
   await pool
