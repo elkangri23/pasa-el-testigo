@@ -1,6 +1,8 @@
 # Acta T28 · Denuncia, bloqueo y límites de abuso
 
-**Estado:** implementación verificada en `feat/t28-abuso-denuncias`; pendiente PR, GitGuardian e integración en `main`.
+**Estado:** completada e integrada en `main`.
+
+**Entrega:** PR funcional [#51](https://github.com/elkangri23/pasa-el-testigo/pull/51), commit de implementación `7557fb6`, merge `e5f737f`. GitGuardian: correcto, sin secretos detectados.
 
 **Decisión:** [ADR-020 · Denuncias, bloqueo y límites de abuso](../../adr/020-denuncias-bloqueo-y-limites.md). El bloqueo dura 90 días por cuenta remitente y buzón verificado; retira todas las invitaciones activas de ese par. La denuncia retira la invitación actual y conserva la explicación cifrada 180 días. No se usa un límite por IP hasta configurar y verificar el proxy de producción en T30.
 
