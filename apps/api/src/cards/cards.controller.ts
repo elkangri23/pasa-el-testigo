@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Headers,
@@ -49,5 +50,42 @@ export class CardsController {
     @Body() body: PetCardUpdate
   ) {
     return this.cards.update(readSessionCookie(cookieHeader), cardId(id), body ?? {} as PetCardUpdate);
+  }
+
+  @Get(":id/collaborators")
+  @Header("Cache-Control", "no-store")
+  collaborators(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.cards.listCollaborators(readSessionCookie(cookieHeader), cardId(id));
+  }
+
+  @Post(":id/collaborators")
+  @Header("Cache-Control", "no-store")
+  addCollaborator(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Body() body: { email?: unknown; permission?: unknown }
+  ) {
+    return this.cards.addCollaborator(readSessionCookie(cookieHeader), cardId(id), body ?? {});
+  }
+
+  @Patch(":id/collaborators/:accountId")
+  @Header("Cache-Control", "no-store")
+  updateCollaborator(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Param("accountId") accountId: string,
+    @Body() body: { permission?: unknown }
+  ) {
+    return this.cards.updateCollaborator(readSessionCookie(cookieHeader), cardId(id), cardId(accountId), body ?? {});
+  }
+
+  @Delete(":id/collaborators/:accountId")
+  @Header("Cache-Control", "no-store")
+  removeCollaborator(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Param("accountId") accountId: string
+  ) {
+    return this.cards.removeCollaborator(readSessionCookie(cookieHeader), cardId(id), cardId(accountId));
   }
 }

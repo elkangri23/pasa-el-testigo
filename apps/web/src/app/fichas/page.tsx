@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
-type CardSummary = { id: string; name: string; subtype: string; revision: number; updatedAt: string };
+type CardSummary = { id: string; name: string; subtype: string; revision: number; updatedAt: string; permission: "owner" | "read" | "edit" };
 
 export default function CardsPage() {
   const [cards, setCards] = useState<CardSummary[]>([]);
@@ -49,14 +49,14 @@ export default function CardsPage() {
               <li key={card.id}>
                 <Link className="card-link" href={`/fichas/${card.id}`}>
                   <span className="card-icon" aria-hidden="true">🐾</span>
-                  <span><strong>{card.name}</strong><small>Mascota · {card.subtype === "dog" ? "perro" : card.subtype === "cat" ? "gato" : "otra mascota"}</small></span>
+                  <span><strong>{card.name}</strong><small>Mascota · {card.subtype === "dog" ? "perro" : card.subtype === "cat" ? "gato" : "otra mascota"} · {card.permission === "owner" ? "Titular" : card.permission === "edit" ? "Puede editar" : "Solo consulta"}</small></span>
                   <span className="card-arrow" aria-hidden="true">›</span>
                 </Link>
               </li>
             ))}
           </ul>
         ) : null}
-        {cards.length > 0 ? <div className="actions"><Link className="primary-action" href="/relevos/nuevo">Preparar un relevo</Link><Link className="secondary-action" href="/fichas/nueva">Crear otra ficha</Link></div> : null}
+        {cards.length > 0 ? <div className="actions">{cards.some((card) => card.permission === "owner") ? <Link className="primary-action" href="/relevos/nuevo">Preparar un relevo</Link> : null}<Link className="secondary-action" href="/fichas/nueva">Crear otra ficha</Link></div> : null}
       </section>
     </main>
   );

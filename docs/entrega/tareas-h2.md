@@ -9,11 +9,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [Dominio y permisos](../tecnica/dominio.md).
 
-**Entrega.** Permitir al creador asignar consulta o edición por ficha. Hacer cumplir ambos permisos en el servidor.
+**Entrega.** Permitir al creador asignar, cambiar y retirar permiso de consulta o edición por ficha. La persona colaboradora debe tener una cuenta verificada. Hacer cumplir los permisos en el servidor y dejar la creación/publicación de relevos bajo el titular.
 
-**Aceptación.** Un editor actualiza la base y un lector solo consulta. Ninguno puede enviar esa actualización ni invitar.
+**Aceptación.** En una matriz de titular, editor y lector con dos fichas, el editor puede leer y actualizar solo la ficha asignada; el lector puede leerla y su escritura responde `403`; quien no está asignado recibe `404`. Solo el titular puede asignar/cambiar/retirar colaboradores o seleccionar una ficha de su propiedad para un relevo. El servidor rechaza que editor o lector creen invitaciones con la ficha compartida aunque omitan la interfaz.
 
-**Evidencia.** Matriz de tres cuentas y dos fichas.
+**Evidencia.** [Acta T13](../evidencia/t13/acta.md): matriz sintética de tres roles y dos fichas en `pnpm auth:verify`, más comprobación de la interfaz del titular, editor y lector. Se registran consulta, edición, denegaciones de lectura/escritura, administración, invitación y retirada.
 
 <a id="t14"></a>
 ## T14 · Adjuntar y servir fotos autorizadas

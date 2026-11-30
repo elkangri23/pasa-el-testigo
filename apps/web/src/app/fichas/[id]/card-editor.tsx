@@ -8,7 +8,8 @@ type Meal = { food: string; quantity: number | null; unit: string; time: string;
 type Walk = { time: string; durationMinutes: number | null; notes: string };
 type Vet = { name: string; phone: string; address: string; hours: string };
 type PetPayload = { name: string; feeding: Meal[]; walks: Walk[]; leashLocation: string; veterinarians: { trusted: Vet; nearby: Vet }; access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string } };
-type CardResult = { payload: PetPayload; revision: number; subtype: string };
+type CardResult = { payload: PetPayload; revision: number; subtype: string; permission?: "owner" | "read" | "edit" };
+type Collaborator = { accountId: string; email: string; permission: "read" | "edit"; createdAt: string };
 
 const emptyMeal = (): Meal => ({ food: "", quantity: null, unit: "g", time: "", preparation: "", storageLocation: "" });
 const emptyWalk = (): Walk => ({ time: "", durationMinutes: null, notes: "" });
@@ -34,6 +35,12 @@ export default function CardEditor({ cardId }: { cardId: string }) {
   const [loaded, setLoaded] = useState(false);
   const [saveState, setSaveState] = useState<"loading" | "saved" | "saving" | "error">("loading");
   const [error, setError] = useState("");
+  const [permission, setPermission] = useState<"owner" | "read" | "edit" | null>(null);
+  const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
+  const [collaboratorEmail, setCollaboratorEmail] = useState("");
+  const [collaboratorPermission, setCollaboratorPermission] = useState<"read" | "edit">("read");
+  const [collaboratorError, setCollaboratorError] = useState("");
+  const [collaboratorStatus, setCollaboratorStatus] = useState("");
   const latestPayload = useRef(payload);
   const revisionRef = useRef(0);
   const savedSnapshot = useRef("");
@@ -43,6 +50,13 @@ export default function CardEditor({ cardId }: { cardId: string }) {
 
   useEffect(() => {
     let active = true;
+    setPermission(null);
+    setLoaded(false);
+    setSaveState("loading");
+    setError("");
+    setCollaborators([]);
+    setCollaboratorError("");
+    setCollaboratorStatus("");
     fetch(`${apiBase}/cards/${encodeURIComponent(cardId)}`, { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         if (response.status === 401) {
@@ -61,6 +75,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
         setSubtype(card.subtype);
         setRevision(card.revision);
         revisionRef.current = card.revision;
+        setPermission(card.permission ?? "owner");
         savedSnapshot.current = JSON.stringify(nextPayload);
         setSaveState("saved");
         setLoaded(true);
@@ -72,6 +87,21 @@ export default function CardEditor({ cardId }: { cardId: string }) {
       });
     return () => { active = false; };
   }, [cardId]);
+
+  useEffect(() => {
+    if (permission !== "owner") return;
+    let active = true;
+    fetch(`${apiBase}/cards/${encodeURIComponent(cardId)}/collaborators`, { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("No se han podido cargar los colaboradores.");
+        const result = await response.json() as Collaborator[];
+        if (active) setCollaborators(result);
+      })
+      .catch((caught) => {
+        if (active) setCollaboratorError(caught instanceof Error ? caught.message : "No se han podido cargar los colaboradores.");
+      });
+    return () => { active = false; };
+  }, [cardId, permission]);
 
   saveLatest.current = async () => {
     if (saving.current || !loaded) return;
@@ -118,6 +148,58 @@ export default function CardEditor({ cardId }: { cardId: string }) {
     setPayload((current) => ({ ...current, [key]: value }));
   }, []);
 
+  async function addCollaborator(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCollaboratorError("");
+    setCollaboratorStatus("");
+    try {
+      const response = await fetch(`${apiBase}/cards/${encodeURIComponent(cardId)}/collaborators`, {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: collaboratorEmail, permission: collaboratorPermission })
+      });
+      const body = await response.json().catch(() => ({})) as Collaborator & { message?: unknown };
+      if (!response.ok) throw new Error(readableError(body, "No se ha podido asignar el permiso."));
+      setCollaborators((current) => [...current.filter((item) => item.accountId !== body.accountId), body]);
+      setCollaboratorEmail("");
+      setCollaboratorStatus("Permiso guardado. La persona puede acceder con su cuenta verificada.");
+    } catch (caught) {
+      setCollaboratorError(caught instanceof Error ? caught.message : "No se ha podido asignar el permiso.");
+    }
+  }
+
+  async function changeCollaborator(accountId: string, nextPermission: "read" | "edit") {
+    setCollaboratorError("");
+    setCollaboratorStatus("");
+    try {
+      const response = await fetch(`${apiBase}/cards/${encodeURIComponent(cardId)}/collaborators/${encodeURIComponent(accountId)}`, {
+        method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ permission: nextPermission })
+      });
+      const body = await response.json().catch(() => ({})) as { message?: unknown };
+      if (!response.ok) throw new Error(readableError(body, "No se ha podido cambiar el permiso."));
+      setCollaborators((current) => current.map((item) => item.accountId === accountId ? { ...item, permission: nextPermission } : item));
+      setCollaboratorStatus("Permiso actualizado.");
+    } catch (caught) {
+      setCollaboratorError(caught instanceof Error ? caught.message : "No se ha podido cambiar el permiso.");
+    }
+  }
+
+  async function removeCollaborator(accountId: string) {
+    setCollaboratorError("");
+    setCollaboratorStatus("");
+    try {
+      const response = await fetch(`${apiBase}/cards/${encodeURIComponent(cardId)}/collaborators/${encodeURIComponent(accountId)}`, {
+        method: "DELETE", credentials: "include"
+      });
+      const body = await response.json().catch(() => ({})) as { message?: unknown };
+      if (!response.ok) throw new Error(readableError(body, "No se ha podido retirar el acceso."));
+      setCollaborators((current) => current.filter((item) => item.accountId !== accountId));
+      setCollaboratorStatus("Acceso retirado.");
+    } catch (caught) {
+      setCollaboratorError(caught instanceof Error ? caught.message : "No se ha podido retirar el acceso.");
+    }
+  }
+
   function updateMeal(index: number, key: keyof Meal, value: string) {
     setPayload((current) => ({ ...current, feeding: current.feeding.map((meal, row) => row === index ? {
       ...meal,
@@ -140,6 +222,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
   }
 
   const statusText = saveState === "loading" ? "Cargando ficha…" : saveState === "saving" ? "Guardando…" : saveState === "saved" ? "Todos los cambios están guardados" : "No se pudo guardar";
+  const canEdit = permission === "owner" || permission === "edit";
 
   return (
     <main className="workspace-page">
@@ -147,11 +230,37 @@ export default function CardEditor({ cardId }: { cardId: string }) {
         <Link className="back-link" href="/fichas">← Tus fichas</Link>
         <p className="eyebrow">Ficha de mascota</p>
         <h1>{payload.name || "Ficha"}</h1>
+        {permission === "read" ? <p className="field-help">Tienes permiso de consulta. No puedes editar ni compartir esta ficha.</p> : null}
+        {permission === "edit" ? <p className="field-help">Puedes editar esta ficha. Solo su titular puede incluirla en un relevo o invitar a otras personas.</p> : null}
         <p className={`save-indicator ${saveState}`} role="status" aria-live="polite">{statusText}{revision > 0 ? ` · revisión ${revision}` : ""}</p>
       </header>
       {error ? <p className="form-error workspace-error" role="alert">{error}</p> : null}
+      {permission === "owner" ? <section className="editor-section collaborator-panel" aria-labelledby="collaborators-title">
+        <h2 id="collaborators-title">Colaboradores de esta ficha</h2>
+        <p className="field-help">Asigna una cuenta ya verificada. El permiso se aplica solo a esta ficha.</p>
+        <form className="collaborator-form" onSubmit={(event) => void addCollaborator(event)}>
+          <label htmlFor="collaborator-email">Correo de la cuenta</label>
+          <input id="collaborator-email" type="email" autoComplete="off" required maxLength={254} value={collaboratorEmail} onChange={(event) => setCollaboratorEmail(event.target.value)} />
+          <label htmlFor="collaborator-permission">Permiso</label>
+          <select id="collaborator-permission" value={collaboratorPermission} onChange={(event) => setCollaboratorPermission(event.target.value as "read" | "edit")}>
+            <option value="read">Puede consultar</option>
+            <option value="edit">Puede editar</option>
+          </select>
+          <button className="small-action" type="submit">Asignar permiso</button>
+        </form>
+        {collaborators.length ? <ul className="collaborator-list">{collaborators.map((collaborator) => <li key={collaborator.accountId}>
+          <span>{collaborator.email}</span>
+          <label>Permiso<select aria-label={`Permiso para ${collaborator.email}`} value={collaborator.permission} onChange={(event) => void changeCollaborator(collaborator.accountId, event.target.value as "read" | "edit")}>
+            <option value="read">Puede consultar</option><option value="edit">Puede editar</option>
+          </select></label>
+          <button className="text-action danger-action" type="button" onClick={() => void removeCollaborator(collaborator.accountId)}>Retirar acceso</button>
+        </li>)}</ul> : <p className="empty-inline">Aún no has asignado colaboradores.</p>}
+        {collaboratorError ? <p className="form-error" role="alert">{collaboratorError}</p> : null}
+        {collaboratorStatus ? <p className="success-message" role="status">{collaboratorStatus}</p> : null}
+      </section> : null}
       {loaded ? (
         <form className="card-editor" onSubmit={(event) => event.preventDefault()}>
+          <fieldset className="card-editor-fields" disabled={!canEdit}>
           <section className="editor-section" aria-labelledby="identity-title">
             <h2 id="identity-title">Lo básico</h2>
             <label htmlFor="pet-name">Nombre</label>
@@ -226,6 +335,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
             <label htmlFor="key-location">Dónde están las llaves</label>
             <input id="key-location" maxLength={160} value={payload.access.keyLocation} onChange={(event) => setPayload((current) => ({ ...current, access: { ...current.access, keyLocation: event.target.value } }))} />
           </section>
+          </fieldset>
         </form>
       ) : error ? <p className="field-help workspace-content">Vuelve a tus fichas o inténtalo de nuevo.</p> : <p className="field-help workspace-content">Cargando ficha…</p>}
     </main>
