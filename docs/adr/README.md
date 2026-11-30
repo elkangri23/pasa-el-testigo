@@ -5,7 +5,7 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | ADR | Estado | Materia |
 |---|---|---|
 | [ADR-001](001-arquitectura.md) | Recogida en v1.2 §12 | Arquitectura para el autoalojamiento |
-| [ADR-002](002-versiones.md) | Recogida en v1.2 §§3, 5 y 18 | Versiones compartidas por destinatario |
+| [ADR-002](002-versiones.md) | Aceptada en T07; emisión T08–T11 | Proyección y versión inmutable por destinatario |
 | [ADR-003](003-sin-copias.md) | Recogida en v1.2 §§9, 14, 17 con revisión pendiente para publicar | Operar la instancia oficial sin copias |
 | [ADR-004](004-claves.md) | Aceptada en T03 | Custodia y rotación de claves |
 | [ADR-005](005-fotos.md) | Propuesta para T14 | Almacenamiento privado de fotos |

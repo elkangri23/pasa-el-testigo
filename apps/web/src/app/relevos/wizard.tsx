@@ -6,10 +6,17 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
 type Card = { id: string; name: string; subtype: string };
-type Recipient = { name: string; email: string };
+type Recipient = { id?: string; name: string; email: string };
+type SelectionCard = { cardId: string; fields: string[] };
+type FieldOption = { path: string; label: string; protectedUntilStart: boolean };
+type FieldCard = { id: string; subtype: string; fields: FieldOption[] };
+type PreviewCard = { id: string; payload: Record<string, unknown>; withheld: Array<{ path: string; label: string; availableAt: string }> };
+type PreviewProjection = { moment: "before_start" | "during_handoff"; startsAt: string; note: string; cards: PreviewCard[] };
+type PreviewResult = { recipientId: string; generatedAt: string; baseCardRevisions: Record<string, number>; stale: boolean; before: PreviewProjection; during: PreviewProjection };
 type Draft = {
   id: string; startsAt: string; endsAt: string; timeZone: string; note: string;
   cardIds: string[]; recipients: Recipient[]; revision: number;
+  selections: Array<{ recipientId: string; cards: SelectionCard[] }>;
 };
 
 function defaultLocalDate(dayOffset: number, hour: number): string {
@@ -36,7 +43,27 @@ function messageFrom(body: unknown, fallback: string): string {
   return fallback;
 }
 
-export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffId?: string; initialStep?: 1 | 2 }) {
+function previewValue(payload: Record<string, unknown>, path: string): string {
+  const parts = path.split(".");
+  let value: unknown = payload;
+  if (parts[0] === "feeding" || parts[0] === "walks") {
+    const [section, key] = parts;
+    const rows = Array.isArray(payload[section]) ? payload[section] as Array<Record<string, unknown>> : [];
+    const values = rows.map((row) => row[key]).filter((item) => item !== undefined && item !== null && item !== "");
+    return values.map((item) => String(item)).join(" · ");
+  }
+  for (const part of parts) {
+    if (!value || typeof value !== "object") return "";
+    value = (value as Record<string, unknown>)[part];
+  }
+  return value === undefined || value === null ? "" : String(value);
+}
+
+function displayTime(instant: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(instant));
+}
+
+export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffId?: string; initialStep?: 1 | 2 | 3 }) {
   const router = useRouter();
   const [cards, setCards] = useState<Card[]>([]);
   const [id, setId] = useState(handoffId ?? "");
@@ -46,7 +73,13 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const [endLocal, setEndLocal] = useState("");
   const [note, setNote] = useState("");
   const [recipients, setRecipients] = useState<Recipient[]>([]);
-  const [step, setStep] = useState<1 | 2>(initialStep);
+  const [step, setStep] = useState<1 | 2 | 3>(initialStep);
+  const [fieldCards, setFieldCards] = useState<FieldCard[]>([]);
+  const [selections, setSelections] = useState<Record<string, SelectionCard[]>>({});
+  const [selectedRecipientId, setSelectedRecipientId] = useState("");
+  const [preview, setPreview] = useState<PreviewResult | null>(null);
+  const [previewMoment, setPreviewMoment] = useState<"before" | "during">("before");
+  const [fieldsLoading, setFieldsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -86,6 +119,8 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
           setEndLocal(inputForZone(draft.endsAt, draft.timeZone));
           setNote(draft.note);
           setRecipients(draft.recipients);
+          setSelectedRecipientId(draft.recipients[0]?.id ?? "");
+          setSelections(Object.fromEntries(draft.selections.map((selection) => [selection.recipientId, selection.cards])));
           savedSnapshot.current = JSON.stringify({
             cardIds: draft.cardIds,
             startLocal: inputForZone(draft.startsAt, draft.timeZone),
@@ -103,6 +138,38 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     };
     void load();
   }, [handoffId]);
+
+  useEffect(() => {
+    if (step !== 3 || !id || loading) return;
+    let active = true;
+    setFieldsLoading(true);
+    fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/fields`, { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        if (response.status === 401) { window.location.replace("/acceso"); return []; }
+        if (!response.ok) throw new Error("No se han podido cargar los campos para compartir.");
+        return await response.json() as FieldCard[];
+      })
+      .then((result) => { if (active) setFieldCards(result); })
+      .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : "No se han podido cargar los campos."); })
+      .finally(() => { if (active) setFieldsLoading(false); });
+    return () => { active = false; };
+  }, [step, id, loading]);
+
+  useEffect(() => {
+    if (step !== 3 || !id || !selectedRecipientId) return;
+    let active = true;
+    setPreview(null);
+    fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/previews/${encodeURIComponent(selectedRecipientId)}`, { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        if (response.status === 401) { window.location.replace("/acceso"); return null; }
+        if (response.status === 404) return null;
+        if (!response.ok) throw new Error("No se ha podido cargar la vista previa guardada.");
+        return await response.json() as PreviewResult;
+      })
+      .then((result) => { if (active) setPreview(result); })
+      .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : "No se ha podido cargar la vista previa."); });
+    return () => { active = false; };
+  }, [step, id, selectedRecipientId]);
 
   async function saveDraft(): Promise<boolean> {
     if (inFlight.current) {
@@ -135,6 +202,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
         idRef.current = result.id;
         revisionRef.current = result.revision;
         setId(result.id);
+        if (Array.isArray(result.recipients)) setRecipients(result.recipients);
         savedSnapshot.current = snapshot;
         setMessage("Borrador guardado. Puedes volver y continuar más tarde.");
         if (!currentId) router.replace(`/relevos/${result.id}?paso=${step === 1 ? 1 : 2}`);
@@ -182,9 +250,94 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     }
   }
 
-  function saveRecipients(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void saveDraft();
+  async function continueToSelection() {
+    if (!recipients.length || recipients.some((recipient) => !recipient.name.trim() || !recipient.email.trim())) {
+      setError("Añade al menos una persona y completa su nombre y correo antes de elegir los campos.");
+      return;
+    }
+    const succeeded = await saveDraft();
+    if (!succeeded) return;
+    const savedId = idRef.current;
+    const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(savedId)}`, { credentials: "include", cache: "no-store" });
+    if (response.status === 401) { window.location.replace("/acceso"); return; }
+    if (!response.ok) {
+      setError("No se han podido recuperar los destinatarios guardados.");
+      return;
+    }
+    const saved = await response.json() as Draft;
+    setRecipients(saved.recipients);
+    setSelectedRecipientId(saved.recipients[0]?.id ?? "");
+    setSelections(Object.fromEntries(saved.selections.map((selection) => [selection.recipientId, selection.cards])));
+    setStep(3);
+    router.replace(`/relevos/${savedId}?paso=3`);
+  }
+
+  async function returnToRecipients() {
+    const succeeded = await saveDraft();
+    if (succeeded) {
+      setStep(2);
+      setPreview(null);
+      if (id) router.replace(`/relevos/${id}?paso=2`);
+    }
+  }
+
+  function toggleField(recipientId: string, cardId: string, field: string) {
+    setPreview(null);
+    setSelections((current) => {
+      const cardsForRecipient = [...(current[recipientId] ?? [])];
+      const index = cardsForRecipient.findIndex((entry) => entry.cardId === cardId);
+      const selected = index >= 0 ? [...cardsForRecipient[index].fields] : [];
+      const fields = selected.includes(field) ? selected.filter((value) => value !== field) : [...selected, field];
+      if (fields.length) {
+        if (index >= 0) cardsForRecipient[index] = { cardId, fields };
+        else cardsForRecipient.push({ cardId, fields });
+      } else if (index >= 0) cardsForRecipient.splice(index, 1);
+      return { ...current, [recipientId]: cardsForRecipient };
+    });
+  }
+
+  async function generatePreview() {
+    if (!id || !selectedRecipientId) return;
+    if (recipients.some((recipient) => !(selections[recipient.id ?? ""]?.length))) {
+      setError("Elige al menos un campo para cada destinatario.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const selectionsBody = recipients.map((recipient) => ({
+        recipientId: recipient.id,
+        cards: selections[recipient.id ?? ""] ?? []
+      }));
+      const saveResponse = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/selections`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: revisionRef.current, selections: selectionsBody })
+      });
+      if (saveResponse.status === 401) { window.location.replace("/acceso"); return; }
+      const saved = await saveResponse.json().catch(() => ({})) as Partial<Draft> & { message?: unknown };
+      if (!saveResponse.ok) throw new Error(messageFrom(saved, "No se ha podido guardar la selección."));
+      if (typeof saved.revision !== "number") throw new Error("La selección no se ha confirmado.");
+      revisionRef.current = saved.revision;
+      const previewResponse = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/preview`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ revision: revisionRef.current, recipientId: selectedRecipientId })
+      });
+      if (previewResponse.status === 401) { window.location.replace("/acceso"); return; }
+      const result = await previewResponse.json().catch(() => ({})) as PreviewResult & { message?: unknown };
+      if (!previewResponse.ok) throw new Error(messageFrom(result, "No se ha podido generar la vista previa."));
+      setPreview(result);
+      setPreviewMoment("before");
+      setMessage("Vista previa generada con los campos seleccionados.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se ha podido generar la vista previa.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function toggleCard(cardId: string) {
@@ -195,9 +348,9 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     <main className="workspace-page">
       <header className="workspace-header">
         <Link className="back-link" href={id ? "/relevos" : "/fichas"}>← {id ? "Mis borradores" : "Mis fichas"}</Link>
-        <p className="eyebrow">Relevo puntual · Paso {step} de 2</p>
-        <h1>{step === 1 ? "¿Qué hay que cuidar y cuándo?" : "¿Quién recibirá el relevo?"}</h1>
-        <p className="description">{step === 1 ? "Elige fichas, horario del lugar y una nota para esta ocasión." : "Cada destinatario tendrá su propia invitación en las siguientes etapas."}</p>
+        <p className="eyebrow">Relevo puntual · Paso {step} de 3</p>
+        <h1>{step === 1 ? "¿Qué hay que cuidar y cuándo?" : step === 2 ? "¿Quién recibirá el relevo?" : "¿Qué verá cada persona?"}</h1>
+        <p className="description">{step === 1 ? "Elige fichas, horario del lugar y una nota para esta ocasión." : step === 2 ? "Cada persona tendrá selección e invitación independientes." : "Elige los campos para cada destinatario y comprueba sus dos vistas."}</p>
       </header>
       {error ? <p className="form-error workspace-error" role="alert">{error}</p> : null}
       {message ? <p className="success-message" role="status">{message}</p> : null}
@@ -228,8 +381,8 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
           </section>
           <div className="wizard-actions"><Link className="secondary-action" href="/fichas">Cancelar</Link><button className="primary-action" disabled={busy || selectedCards.length === 0} type="submit">{busy ? "Guardando…" : "Guardar y continuar"}</button></div>
         </form>
-      ) : (
-        <form className="card-editor" onSubmit={saveRecipients}>
+      ) : step === 2 ? (
+        <div className="card-editor">
           <section className="editor-section">
             <h2>Destinatarios independientes</h2>
             <p className="field-help">Cada persona se guardará por separado. El acceso y las selecciones se configurarán en un paso posterior.</p>
@@ -244,8 +397,55 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             {recipients.length < 2 ? <button className="small-action" type="button" onClick={() => setRecipients((current) => [...current, { name: "", email: "" }])}>Añadir otra persona</button> : null}
             {recipients.length === 0 ? <p className="empty-inline">Aún no has añadido destinatarios.</p> : null}
           </section>
-          <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => void returnToPeriod()} type="button">← Volver al periodo</button><button className="primary-action" disabled={busy} type="submit">{busy ? "Guardando…" : "Guardar borrador"}</button></div>
-        </form>
+          <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => void returnToPeriod()} type="button">← Volver al periodo</button><button className="secondary-action" disabled={busy} onClick={() => void saveDraft()} type="button">Guardar borrador</button><button className="primary-action" disabled={busy || recipients.length === 0} onClick={() => void continueToSelection()} type="button">Elegir campos</button></div>
+        </div>
+      ) : (
+        <section className="card-editor" aria-busy={fieldsLoading}>
+          <section className="editor-section">
+            <h2>Destinatario</h2>
+            <div className="recipient-tabs" role="tablist" aria-label="Destinatarios">
+              {recipients.map((recipient) => <button aria-selected={selectedRecipientId === recipient.id} className={selectedRecipientId === recipient.id ? "recipient-tab selected" : "recipient-tab"} key={recipient.id} onClick={() => { setSelectedRecipientId(recipient.id ?? ""); setPreview(null); }} role="tab" type="button">{recipient.name}</button>)}
+            </div>
+            <p className="field-help">Las casillas marcadas para una persona no se aplican a la otra.</p>
+          </section>
+          {fieldsLoading ? <p className="field-help">Cargando campos…</p> : null}
+          {fieldCards.map((card) => {
+            const selected = new Set(selections[selectedRecipientId]?.find((entry) => entry.cardId === card.id)?.fields ?? []);
+            return <section className="editor-section" key={card.id}>
+              <h2>Ficha: {cards.find((item) => item.id === card.id)?.name ?? "Mascota"}</h2>
+              <div className="field-choice-list">{card.fields.map((field) => <label className="field-choice" key={field.path}>
+                <input type="checkbox" checked={selected.has(field.path)} onChange={() => toggleField(selectedRecipientId, card.id, field.path)} />
+                <span><strong>{field.label}</strong>{field.protectedUntilStart ? <small>Se muestra al comenzar el relevo</small> : null}</span>
+              </label>)}</div>
+            </section>;
+          })}
+          <section className="editor-section">
+            <div className="section-heading"><div><h2>Vista previa</h2><p className="field-help">La vista usa una copia cifrada de las fichas en este momento.</p></div><button className="small-action" disabled={busy || fieldsLoading} onClick={() => void generatePreview()} type="button">{busy ? "Generando…" : "Guardar y generar vista"}</button></div>
+            {preview ? <>
+              <div className="preview-toggle" role="group" aria-label="Momento de la vista previa">
+                <button aria-pressed={previewMoment === "before"} className={previewMoment === "before" ? "selected" : ""} onClick={() => setPreviewMoment("before")} type="button">Antes del inicio</button>
+                <button aria-pressed={previewMoment === "during"} className={previewMoment === "during" ? "selected" : ""} onClick={() => setPreviewMoment("during")} type="button">Durante el relevo</button>
+              </div>
+              <p className="field-help">Generada {displayTime(preview.generatedAt, timeZone)}. Inicio: {displayTime(preview.before.startsAt, timeZone)}.</p>
+              {preview.stale ? <p className="form-error" role="alert">La ficha base cambió después de generar esta vista. Regénérala antes de compartir el relevo.</p> : null}
+              {previewMoment === "before" ? <p className="preview-note">{preview.before.note}</p> : <p className="preview-note">{preview.during.note}</p>}
+              {(previewMoment === "before" ? preview.before : preview.during).cards.map((card) => {
+                const fields = fieldCards.find((item) => item.id === card.id)?.fields ?? [];
+                const selectedPaths = selections[selectedRecipientId]?.find((item) => item.cardId === card.id)?.fields ?? [];
+                return <article className="preview-card" key={card.id}>
+                  <h3>{typeof card.payload.name === "string" ? card.payload.name : "Ficha compartida"}</h3>
+                  <dl>{selectedPaths.filter((path) => path !== "name").map((path) => {
+                    const field = fields.find((item) => item.path === path);
+                    const value = previewValue(card.payload, path);
+                    return value ? <div key={path}><dt>{field?.label ?? path}</dt><dd>{value}</dd></div> : null;
+                  })}</dl>
+                  {card.withheld.length ? <ul className="withheld-fields">{card.withheld.map((item) => <li key={item.path}>{item.label}: disponible {displayTime(item.availableAt, timeZone)}</li>)}</ul> : null}
+                </article>;
+              })}
+            </> : <p className="empty-inline">Genera la vista de esta persona para revisarla antes de continuar.</p>}
+          </section>
+          <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => void returnToRecipients()} type="button">← Volver a destinatarios</button><Link className="secondary-action" href="/relevos">Mis borradores</Link></div>
+        </section>
       )}
     </main>
   );

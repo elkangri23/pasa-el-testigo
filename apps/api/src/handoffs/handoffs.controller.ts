@@ -7,7 +7,8 @@ import {
   Headers,
   Param,
   Patch,
-  Post
+  Post,
+  Put
 } from "@nestjs/common";
 import { readSessionCookie } from "../auth/session-cookie";
 import { HandoffInput, HandoffUpdate, HandoffsService } from "./handoffs.service";
@@ -41,6 +42,12 @@ export class HandoffsController {
     return this.handoffs.get(readSessionCookie(cookieHeader), handoffId(id));
   }
 
+  @Get(":id/fields")
+  @Header("Cache-Control", "no-store")
+  getFields(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.handoffs.getFields(readSessionCookie(cookieHeader), handoffId(id));
+  }
+
   @Patch(":id")
   @Header("Cache-Control", "no-store")
   update(
@@ -49,5 +56,35 @@ export class HandoffsController {
     @Body() body: HandoffUpdate
   ) {
     return this.handoffs.update(readSessionCookie(cookieHeader), handoffId(id), body ?? {} as HandoffUpdate);
+  }
+
+  @Put(":id/selections")
+  @Header("Cache-Control", "no-store")
+  updateSelections(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Body() body: { revision: unknown; selections: unknown }
+  ) {
+    return this.handoffs.updateSelections(readSessionCookie(cookieHeader), handoffId(id), body ?? {} as { revision: unknown; selections: unknown });
+  }
+
+  @Post(":id/preview")
+  @Header("Cache-Control", "no-store")
+  preview(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Body() body: { revision: unknown; recipientId: unknown }
+  ) {
+    return this.handoffs.preview(readSessionCookie(cookieHeader), handoffId(id), body ?? {} as { revision: unknown; recipientId: unknown });
+  }
+
+  @Get(":id/previews/:recipientId")
+  @Header("Cache-Control", "no-store")
+  getPreview(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Param("recipientId") recipientId: string
+  ) {
+    return this.handoffs.getPreview(readSessionCookie(cookieHeader), handoffId(id), handoffId(recipientId));
   }
 }

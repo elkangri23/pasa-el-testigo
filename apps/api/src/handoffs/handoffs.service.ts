@@ -6,10 +6,15 @@ import {
   InternalServerErrorException,
   NotFoundException
 } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { AuthService } from "../auth/auth.service";
 import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
+import {
+  availablePetFields,
+  projectSnapshot,
+  validateSelectedFields
+} from "./handoff-projection";
 
 export type HandoffInput = {
   cardIds: unknown;
@@ -22,6 +27,10 @@ export type HandoffInput = {
 export type HandoffUpdate = HandoffInput & { revision: unknown };
 
 type Recipient = { name: string; email: string };
+type HandoffSelection = {
+  recipientId: string;
+  cards: Array<{ cardId: string; fields: string[] }>;
+};
 type Handoff = {
   id: string;
   startsAt: Date;
@@ -29,7 +38,8 @@ type Handoff = {
   timeZone: string;
   note: string;
   cardIds: string[];
-  recipients: Recipient[];
+  recipients: Array<Recipient & { id: string }>;
+  selections: HandoffSelection[];
   revision: number;
   updatedAt: Date;
 };
@@ -222,6 +232,7 @@ export class HandoffsService {
       }
       await this.replaceCards(client, id, data.cardIds);
       await this.replaceRecipients(client, id, data.recipients);
+      await client.query("DELETE FROM handoff_previews WHERE handoff_id = $1", [id]);
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
@@ -231,6 +242,260 @@ export class HandoffsService {
       client.release();
     }
     return this.readDraft(account.id, id);
+  }
+
+  async getFields(token: string | null, id: string) {
+    const account = await this.auth.getSession(token);
+    const draft = await this.readDraft(account.id, id);
+    const result = await this.database.pool.query<{
+      id: string; subtype: string; payload_ciphertext: string; revision: number;
+    }>(
+      `SELECT c.id, c.subtype, c.payload_ciphertext, c.revision
+       FROM handoff_cards hc JOIN cards c ON c.id = hc.card_id
+       WHERE hc.handoff_id = $1 AND c.owner_id = $2 AND c.archived_at IS NULL
+       ORDER BY c.id`,
+      [id, account.id]
+    );
+    return result.rows.map((card) => {
+      const payload = this.readCardPayload(card.id, card.payload_ciphertext);
+      return {
+        id: card.id,
+        subtype: card.subtype,
+        fields: availablePetFields(payload)
+      };
+    }).map((card) => ({ ...card, selectedByRecipient: draft.selections.map((selection) => ({
+      recipientId: selection.recipientId,
+      fields: selection.cards.find((selected) => selected.cardId === card.id)?.fields ?? []
+    })) }));
+  }
+
+  async updateSelections(token: string | null, id: string, input: { revision: unknown; selections: unknown }): Promise<Handoff> {
+    const account = await this.auth.getSession(token);
+    if (!Number.isSafeInteger(input.revision) || Number(input.revision) < 1) {
+      throw new BadRequestException("La revisión del borrador no es válida.");
+    }
+    if (!Array.isArray(input.selections) || input.selections.length > 2) {
+      throw new BadRequestException("La selección de destinatarios no es válida.");
+    }
+    const client = await this.database.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const handoff = await client.query<{ revision: number }>(
+        "SELECT revision FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft' FOR UPDATE",
+        [id, account.id]
+      );
+      if (!handoff.rowCount) throw new NotFoundException("No se ha encontrado este borrador.");
+      if (handoff.rows[0].revision !== input.revision) {
+        throw new ConflictException({ code: "REVISION_CHANGED", message: "El borrador cambió en otra sesión. Recarga para continuar." });
+      }
+      const recipientRows = await client.query<{ id: string }>(
+        "SELECT id FROM handoff_recipients WHERE handoff_id = $1 ORDER BY position FOR UPDATE",
+        [id]
+      );
+      const recipientIds = recipientRows.rows.map((row) => row.id);
+      const linkedCards = await client.query<{ card_id: string }>(
+        "SELECT card_id FROM handoff_cards WHERE handoff_id = $1 ORDER BY card_id",
+        [id]
+      );
+      const cardIds = new Set(linkedCards.rows.map((row) => row.card_id));
+      const selections = this.normalizeSelections(input.selections, recipientIds, cardIds);
+      await client.query(
+        "DELETE FROM handoff_recipient_selections WHERE recipient_id = ANY($1::uuid[])",
+        [recipientIds]
+      );
+      for (const selection of selections) {
+        for (const card of selection.cards) {
+          await client.query(
+            `INSERT INTO handoff_recipient_selections (recipient_id, card_id, selected_fields)
+             VALUES ($1, $2, $3)`,
+            [selection.recipientId, card.cardId, card.fields]
+          );
+        }
+      }
+      await client.query("DELETE FROM handoff_previews WHERE handoff_id = $1", [id]);
+      await client.query("UPDATE handoffs SET revision = revision + 1, updated_at = now() WHERE id = $1", [id]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido guardar la selección.");
+    } finally {
+      client.release();
+    }
+    return this.readDraft(account.id, id);
+  }
+
+  async preview(token: string | null, id: string, input: { revision: unknown; recipientId: unknown }) {
+    const account = await this.auth.getSession(token);
+    if (
+      !Number.isSafeInteger(input.revision) || Number(input.revision) < 1 ||
+      typeof input.recipientId !== "string" || !idPattern.test(input.recipientId)
+    ) throw new BadRequestException("La solicitud de vista previa no es válida.");
+
+    const client = await this.database.pool.connect();
+    let preview: { recipientId: string; snapshot: string; generatedAt: Date; baseCardRevisions: Record<string, number> };
+    try {
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+      const handoff = await client.query<{ revision: number; starts_at: Date; note_ciphertext: string }>(
+        "SELECT revision, starts_at, note_ciphertext FROM handoffs WHERE id = $1 AND owner_id = $2 AND status = 'draft' FOR UPDATE",
+        [id, account.id]
+      );
+      const row = handoff.rows[0];
+      if (!row) throw new NotFoundException("No se ha encontrado este borrador.");
+      if (row.revision !== input.revision) {
+        throw new ConflictException({ code: "REVISION_CHANGED", message: "El borrador cambió en otra sesión. Recarga antes de previsualizar." });
+      }
+      const recipient = await client.query<{ id: string }>(
+        "SELECT id FROM handoff_recipients WHERE id = $1 AND handoff_id = $2 FOR UPDATE",
+        [input.recipientId, id]
+      );
+      if (!recipient.rowCount) throw new NotFoundException("No se ha encontrado este destinatario.");
+      const selections = await client.query<{ card_id: string; selected_fields: string[] }>(
+        `SELECT s.card_id, s.selected_fields
+         FROM handoff_recipient_selections s
+         JOIN handoff_cards hc ON hc.handoff_id = $2 AND hc.card_id = s.card_id
+         WHERE s.recipient_id = $1 ORDER BY s.card_id`,
+        [input.recipientId, id]
+      );
+      if (!selections.rowCount) throw new BadRequestException("Selecciona al menos un campo antes de generar la vista previa.");
+
+      const cards = [] as Array<{ id: string; revision: number; payload: unknown; selectedFields: string[] }>;
+      const baseCardRevisions: Record<string, number> = {};
+      for (const selection of selections.rows) {
+        const cardRow = await client.query<{ id: string; revision: number; payload_ciphertext: string }>(
+          `SELECT c.id, c.revision, c.payload_ciphertext
+           FROM cards c JOIN handoff_cards hc ON hc.card_id = c.id AND hc.handoff_id = $2
+           WHERE c.id = $1 AND c.owner_id = $3 AND c.archived_at IS NULL FOR SHARE OF c`,
+          [selection.card_id, id, account.id]
+        );
+        const card = cardRow.rows[0];
+        if (!card) throw new NotFoundException("Una ficha seleccionada no está disponible.");
+        cards.push({
+          id: card.id,
+          revision: card.revision,
+          payload: this.readCardPayload(card.id, card.payload_ciphertext),
+          selectedFields: selection.selected_fields
+        });
+        baseCardRevisions[card.id] = card.revision;
+      }
+      const canonicalSelection = selections.rows.map((selection) => ({
+        cardId: selection.card_id,
+        fields: [...selection.selected_fields].sort()
+      }));
+      const selectionFingerprint = createHash("sha256").update(JSON.stringify(canonicalSelection), "utf8").digest("hex");
+      const generatedAt = new Date();
+      const snapshot = JSON.stringify({
+        startsAt: row.starts_at.toISOString(),
+        note: this.encryption.decrypt(row.note_ciphertext, `handoffs:${id}:note`),
+        cards
+      });
+      const encrypted = this.encryption.encrypt(snapshot, `handoffs:${id}:recipients:${input.recipientId}:preview`);
+      await client.query(
+        `INSERT INTO handoff_previews
+          (recipient_id, handoff_id, handoff_revision, base_card_revisions, selection_fingerprint, snapshot_ciphertext, generated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (recipient_id) DO UPDATE SET
+          handoff_id = EXCLUDED.handoff_id, handoff_revision = EXCLUDED.handoff_revision,
+          base_card_revisions = EXCLUDED.base_card_revisions, selection_fingerprint = EXCLUDED.selection_fingerprint,
+          snapshot_ciphertext = EXCLUDED.snapshot_ciphertext, generated_at = EXCLUDED.generated_at`,
+        [input.recipientId, id, row.revision, JSON.stringify(baseCardRevisions), selectionFingerprint, encrypted, generatedAt]
+      );
+      await client.query("COMMIT");
+      preview = { recipientId: input.recipientId, snapshot, generatedAt, baseCardRevisions };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      if (error instanceof HttpException) throw error;
+      throw new InternalServerErrorException("No se ha podido generar la vista previa.");
+    } finally {
+      client.release();
+    }
+    return this.renderPreview(preview, false);
+  }
+
+  async getPreview(token: string | null, id: string, recipientId: string) {
+    const account = await this.auth.getSession(token);
+    const result = await this.database.pool.query<{
+      snapshot_ciphertext: string; generated_at: Date; base_card_revisions: Record<string, number>;
+    }>(
+      `SELECT p.snapshot_ciphertext, p.generated_at, p.base_card_revisions
+       FROM handoff_previews p
+       JOIN handoff_recipients r ON r.id = p.recipient_id AND r.handoff_id = p.handoff_id
+       JOIN handoffs h ON h.id = p.handoff_id
+       WHERE p.handoff_id = $1 AND p.recipient_id = $2 AND h.owner_id = $3 AND h.status = 'draft'`,
+      [id, recipientId, account.id]
+    );
+    const row = result.rows[0];
+    if (!row) throw new NotFoundException("Todavía no hay una vista previa para este destinatario.");
+    const snapshot = this.encryption.decrypt(
+      row.snapshot_ciphertext,
+      `handoffs:${id}:recipients:${recipientId}:preview`
+    );
+    const baseIds = Object.keys(row.base_card_revisions);
+    const current = await this.database.pool.query<{ id: string; revision: number }>(
+      "SELECT id, revision FROM cards WHERE id = ANY($1::uuid[]) AND owner_id = $2 AND archived_at IS NULL",
+      [baseIds, account.id]
+    );
+    const currentRevisions = Object.fromEntries(current.rows.map((card) => [card.id, card.revision]));
+    const stale = baseIds.some((cardId) => currentRevisions[cardId] !== row.base_card_revisions[cardId]);
+    return this.renderPreview({ recipientId, snapshot, generatedAt: row.generated_at, baseCardRevisions: row.base_card_revisions }, stale);
+  }
+
+  private normalizeSelections(value: unknown, recipientIds: string[], cardIds: Set<string>): HandoffSelection[] {
+    const source = value as Array<Record<string, unknown>>;
+    const seenRecipients = new Set<string>();
+    const selections = source.map((entry) => {
+      if (!record(entry) || typeof entry.recipientId !== "string" || !recipientIds.includes(entry.recipientId) || seenRecipients.has(entry.recipientId)) {
+        throw new BadRequestException("La selección contiene un destinatario no válido.");
+      }
+      seenRecipients.add(entry.recipientId);
+      if (!Array.isArray(entry.cards) || entry.cards.length > cardIds.size) {
+        throw new BadRequestException("La selección de fichas no es válida.");
+      }
+      const seenCards = new Set<string>();
+      const cards = entry.cards.map((item) => {
+        const selectedCard = record(item);
+        if (!selectedCard || typeof selectedCard.cardId !== "string" || !cardIds.has(selectedCard.cardId) || seenCards.has(selectedCard.cardId)) {
+          throw new BadRequestException("La selección incluye una ficha no disponible.");
+        }
+        seenCards.add(selectedCard.cardId);
+        const fields = validateSelectedFields(selectedCard.fields);
+        if (!fields.length) throw new BadRequestException("Cada ficha seleccionada necesita al menos un campo.");
+        return { cardId: selectedCard.cardId, fields };
+      });
+      return { recipientId: entry.recipientId as string, cards };
+    });
+    if (seenRecipients.size !== recipientIds.length) {
+      throw new BadRequestException("Guarda una selección independiente para cada destinatario.");
+    }
+    return selections;
+  }
+
+  private renderPreview(
+    preview: { recipientId: string; snapshot: string; generatedAt: Date; baseCardRevisions: Record<string, number> },
+    stale: boolean
+  ) {
+    let parsed: { startsAt: string; note: string; cards: Array<{ id: string; revision: number; payload: unknown; selectedFields: string[] }> };
+    try {
+      parsed = JSON.parse(preview.snapshot) as typeof parsed;
+    } catch {
+      throw new InternalServerErrorException("La vista previa guardada no tiene un formato válido.");
+    }
+    return {
+      recipientId: preview.recipientId,
+      generatedAt: preview.generatedAt,
+      baseCardRevisions: preview.baseCardRevisions,
+      stale,
+      before: projectSnapshot(parsed, "before"),
+      during: projectSnapshot(parsed, "during")
+    };
+  }
+
+  private readCardPayload(id: string, ciphertext: string): unknown {
+    try {
+      return JSON.parse(this.encryption.decrypt(ciphertext, `cards:${id}:payload`));
+    } catch {
+      throw new InternalServerErrorException("No se ha podido leer la ficha seleccionada.");
+    }
   }
 
   private normalize(input: HandoffInput) {
@@ -268,16 +533,41 @@ export class HandoffsService {
   }
 
   private async replaceRecipients(client: import("pg").PoolClient, handoffId: string, recipients: Recipient[]) {
-    await client.query("DELETE FROM handoff_recipients WHERE handoff_id = $1", [handoffId]);
+    const existing = await client.query<{ id: string; position: number; email_ciphertext: string }>(
+      "SELECT id, position, email_ciphertext FROM handoff_recipients WHERE handoff_id = $1 ORDER BY position FOR UPDATE",
+      [handoffId]
+    );
+    const byPosition = new Map(existing.rows.map((row) => [row.position, row]));
+    const retained = new Set<string>();
     for (const [index, recipient] of recipients.entries()) {
-      const recipientId = randomUUID();
+      const position = index + 1;
+      const old = byPosition.get(position);
+      const samePerson = old && this.encryption.decrypt(
+        old.email_ciphertext,
+        `handoffs:${handoffId}:recipients:${old.id}:email`
+      ) === recipient.email;
+      const recipientId = samePerson ? old.id : randomUUID();
+      if (samePerson) retained.add(old.id);
+      else if (old) await client.query("DELETE FROM handoff_recipients WHERE id = $1", [old.id]);
       await client.query(
         `INSERT INTO handoff_recipients (id, handoff_id, position, name_ciphertext, email_ciphertext)
-         VALUES ($1, $2, $3, $4, $5)`,
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (handoff_id, position) DO UPDATE SET
+          id = EXCLUDED.id, name_ciphertext = EXCLUDED.name_ciphertext, email_ciphertext = EXCLUDED.email_ciphertext`,
         [recipientId, handoffId, index + 1,
           this.encryption.encrypt(recipient.name, `handoffs:${handoffId}:recipients:${recipientId}:name`),
           this.encryption.encrypt(recipient.email, `handoffs:${handoffId}:recipients:${recipientId}:email`)]
       );
+    }
+    const keepIds = new Set(recipients.map((_, index) => {
+      const old = byPosition.get(index + 1);
+      if (old && retained.has(old.id)) return old.id;
+      return undefined;
+    }).filter((value): value is string => Boolean(value)));
+    for (const old of existing.rows) {
+      if (!keepIds.has(old.id) && old.position > recipients.length) {
+        await client.query("DELETE FROM handoff_recipients WHERE id = $1", [old.id]);
+      }
     }
   }
 
@@ -291,10 +581,15 @@ export class HandoffsService {
     );
     const row = result.rows[0];
     if (!row) throw new NotFoundException("No se ha encontrado este borrador.");
-    const [cards, recipientRows] = await Promise.all([
+    const [cards, recipientRows, selectionRows] = await Promise.all([
       this.database.pool.query<{ card_id: string }>("SELECT card_id FROM handoff_cards WHERE handoff_id = $1 ORDER BY card_id", [id]),
       this.database.pool.query<{ id: string; name_ciphertext: string; email_ciphertext: string }>(
         "SELECT id, name_ciphertext, email_ciphertext FROM handoff_recipients WHERE handoff_id = $1 ORDER BY position", [id]
+      ),
+      this.database.pool.query<{ recipient_id: string; card_id: string; selected_fields: string[] }>(
+        `SELECT s.recipient_id, s.card_id, s.selected_fields
+         FROM handoff_recipient_selections s JOIN handoff_recipients r ON r.id = s.recipient_id
+         WHERE r.handoff_id = $1 ORDER BY r.position, s.card_id`, [id]
       )
     ]);
     return {
@@ -305,8 +600,16 @@ export class HandoffsService {
       note: this.encryption.decrypt(row.note_ciphertext, `handoffs:${id}:note`),
       cardIds: cards.rows.map((card) => card.card_id),
       recipients: recipientRows.rows.map((recipient) => ({
+        id: recipient.id,
         name: this.encryption.decrypt(recipient.name_ciphertext, `handoffs:${id}:recipients:${recipient.id}:name`),
         email: this.encryption.decrypt(recipient.email_ciphertext, `handoffs:${id}:recipients:${recipient.id}:email`)
+      })),
+      selections: recipientRows.rows.map((recipient) => ({
+        recipientId: recipient.id,
+        cards: selectionRows.rows.filter((selection) => selection.recipient_id === recipient.id).map((selection) => ({
+          cardId: selection.card_id,
+          fields: selection.selected_fields
+        }))
       })),
       revision: row.revision,
       updatedAt: row.updated_at

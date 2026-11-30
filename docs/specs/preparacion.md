@@ -10,6 +10,14 @@ La segunda pantalla permite cero, uno o dos destinatarios en filas separadas. Ca
 
 `POST /handoffs` crea el borrador con `cardIds`, `startLocal`, `endLocal`, `timeZone`, `note` y `recipients`. `GET /handoffs` lista los borradores propios; `GET /handoffs/{id}` recupera uno y sus selecciones; `PATCH /handoffs/{id}` guarda esos mismos campos junto a `revision`. El servidor deriva `owner_id` de la sesión, exige fichas propias no archivadas, cifra nota/nombres/correos y aplica actualización condicional por revisión. Un conflicto devuelve `409 REVISION_CHANGED`; un borrador ajeno o inexistente devuelve `404`.
 
+### Selección y previsualización implementadas para T07
+
+Las rutas del catálogo proceden del servidor y solo incluyen campos con valor. Cada destinatario puede elegir campos distintos de cada ficha. El servidor valida las rutas contra una lista permitida, vuelve a comprobar que la ficha pertenece al borrador/titular y nunca acepta una lista de campos que amplíe el acceso. El identificador de destinatario permanece estable al guardar el borrador si no cambia su correo; sustituir el correo crea una identidad nueva y elimina su selección.
+
+`GET /handoffs/{id}/fields` devuelve los campos disponibles sin sus valores. `PUT /handoffs/{id}/selections` guarda, con revisión esperada, un conjunto completo de selecciones separado por destinatario. `POST /handoffs/{id}/preview` genera una copia del servidor para el destinatario indicado. `GET /handoffs/{id}/previews/{recipientId}` devuelve la última copia del titular, e indica `stale` si una ficha base cambió desde entonces.
+
+El servidor cifra el snapshot con una clave y contexto ligados a relevo y destinatario. Guarda revisión de borrador, revisiones base y huella de selección. Ambas vistas, «Antes del inicio» y «Durante el relevo», se calculan a partir del mismo snapshot. Antes del inicio, el valor de `access.code`, `access.alarmCode` y `access.keyLocation` nunca se incluye: la respuesta solo da campo y hora de disponibilidad calculada en el servidor. Durante, se incluyen únicamente si la selección los contiene. Cambiar una selección o un dato del borrador invalida la previsualización; cambiar la ficha base deja el snapshot intacto y marca `stale`, de modo que se regenere antes de publicar. T08 publicará exactamente el snapshot revisado y T10 reutilizará esta proyección para consultar la versión.
+
 1. Elegir fichas, periodo y zona. Proponer la zona del dispositivo y permitir corregirla. Para vehículo preguntar si habrá conducción o custodia.
 2. Añadir nombre y correo por persona. Elegir fichas, secciones, campos sensibles y fotos de forma explícita e independiente. Añadir notas del periodo.
 3. Generar vista previa individual con dos momentos, «Antes del inicio» y «Durante el relevo». El servidor usa la misma selección, revisión y filtro que al consultar.
