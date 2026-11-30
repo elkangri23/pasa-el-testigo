@@ -15,6 +15,8 @@
 
 La lista de exclusión está en [`.gitignore`](../../.gitignore). El Compose de ejemplo usa la plantilla local `.env`. Las plantillas muestran el formato de variables y ayudan a construir un despliegue autoalojado. Sus contraseñas, claves, tokens, IDs de cliente y dominios son deliberadamente inválidos. `pnpm keys:generate` crea la primera clave local directamente en `.env`; `pnpm keys:add` añade otra sin activarla ni imprimirla. No se debe sustituir el marcador de la plantilla por una clave real.
 
+Compose inicia Mailpit solo para desarrollo y enlaza su SMTP y su bandeja web a `127.0.0.1`. La configuración de SMTP real y el envío externo se concretarán fuera del Compose de ejemplo antes del despliegue.
+
 ## Reglas para desarrollo y pruebas
 
 - No escribir valores reales en fuentes, scripts, pruebas, comentarios, ejemplos, documentación o mensajes de commit.

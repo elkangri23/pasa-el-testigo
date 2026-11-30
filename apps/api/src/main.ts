@@ -1,42 +1,17 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { Controller, Get, Injectable, Module, OnApplicationShutdown, Res } from "@nestjs/common";
+import { Controller, Get, Module, Res } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { Pool } from "pg";
 import type { Response } from "express";
 import type { HealthResponse, LivenessResponse, ReadinessResponse } from "@relevame/contracts";
+import { AuthModule } from "./auth/auth.module";
+import { DatabaseModule } from "./database.module";
+import { DatabaseService } from "./database.service";
 
 const localEnvironment = resolve(__dirname, "../../../.env");
 
 if (existsSync(localEnvironment)) {
   process.loadEnvFile(localEnvironment);
-}
-
-@Injectable()
-class DatabaseService implements OnApplicationShutdown {
-  private readonly pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    connectionTimeoutMillis: 2000
-  });
-
-  constructor() {
-    this.pool.on("error", () => {
-      process.stderr.write("A PostgreSQL connection was lost.\n");
-    });
-  }
-
-  async isAvailable(): Promise<boolean> {
-    try {
-      await this.pool.query("SELECT 1");
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  async onApplicationShutdown(): Promise<void> {
-    await this.pool.end();
-  }
 }
 
 @Controller()
@@ -72,15 +47,18 @@ class AppController {
   }
 }
 
-@Module({
-  controllers: [AppController],
-  providers: [DatabaseService]
-})
+@Module({ imports: [DatabaseModule, AuthModule], controllers: [AppController] })
 class AppModule {}
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api/v1");
+  app.enableCors({
+    origin: process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000",
+    credentials: true,
+    methods: ["GET", "POST", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type"]
+  });
   const port = Number(process.env.API_PORT ?? 3001);
   const host = process.env.API_HOST ?? "127.0.0.1";
   await app.listen(port, host);

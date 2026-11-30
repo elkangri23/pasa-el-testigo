@@ -4,8 +4,10 @@ Borrador de diseño para las rutas bajo `/api/v1`. Implementar y publicar OpenAP
 
 | Método y ruta relativa | Autoridad y entrada mínima | Respuesta y efecto |
 |---|---|---|
-| POST /accounts y /accounts/verification | Pública, correo/contraseña o referencia de desafío y PIN | 202 al solicitar, 204 al verificar. Respuestas de solicitud genéricas. |
-| POST /sessions y DELETE /sessions/current | Credencial válida y factor cuando proceda, o sesión actual | Cookie de cuenta protegida o 204 al cerrar. |
+| POST /accounts | Pública, correo | 202 genérico con referencia de desafío; código de 8 dígitos al correo, vence en 10 minutos. |
+| POST /accounts/verification | Referencia de desafío, correo, PIN y contraseña | 204 y cookie de sesión tras verificar; hasta 5 intentos. El reenvío sustituye el desafío previo. |
+| POST /sessions y DELETE /sessions/current | Credencial válida y factor cuando proceda, o sesión actual | Cookie de cuenta protegida de 30 días o 204 al cerrar. |
+| GET /sessions/current | Cookie de sesión vigente | Correo e identificador de la cuenta; 401 si caducó o se revocó. |
 | POST /cards y PATCH /cards/{id} | Cuenta titular al crear. Titular/editor asignado al modificar. Tipo, nombre o cambios y revisión. | 201 con id y revisión inicial, 200 con revisión nueva, 409 si la revisión cambió. |
 | POST /handoffs | Titular, fichas, inicio, fin, zona y selecciones iniciales | 201 con borrador propio y revisión. Validar que las fichas son gestionables por ese creador. |
 | POST /handoffs/{id}/preview | Titular, destinatario, revisión y momento simulado | 200 con la proyección individual. La simulación de hora está limitada a vista previa del titular. |

@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 interface EncryptedEnvelope {
   version: 1;
@@ -19,6 +19,10 @@ export class FieldEncryption {
     if (!keyring.keys[keyring.activeKeyId]) {
       throw new Error("The active encryption key is not available.");
     }
+  }
+
+  get activeKeyId(): string {
+    return this.keyring.activeKeyId;
   }
 
   static fromEnvironment(environment: NodeJS.ProcessEnv = process.env): FieldEncryption {
@@ -107,6 +111,20 @@ export class FieldEncryption {
 
   keyId(encryptedValue: string): string {
     return this.parseEnvelope(encryptedValue).keyId;
+  }
+
+  keyedDigest(value: string, purpose: string, keyId = this.keyring.activeKeyId): string {
+    const key = this.keyring.keys[keyId];
+
+    if (!key) {
+      throw new Error("The encryption key for this value is unavailable.");
+    }
+
+    const purposeKey = createHmac("sha256", key)
+      .update("pasa-el-testigo:key-derivation:v1:" + purpose, "utf8")
+      .digest();
+
+    return createHmac("sha256", purposeKey).update(value, "utf8").digest("hex");
   }
 
   private parseEnvelope(encryptedValue: string): EncryptedEnvelope {
