@@ -7,8 +7,9 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | [ADR-001](001-arquitectura.md) | Recogida en v1.2 §12 | Arquitectura para el autoalojamiento |
 | [ADR-002](002-versiones.md) | Recogida en v1.2 §§3, 5 y 18 | Versiones compartidas por destinatario |
 | [ADR-003](003-sin-copias.md) | Recogida en v1.2 §§9, 14, 17 con revisión pendiente para publicar | Operar la instancia oficial sin copias |
-| [ADR-004](004-claves.md) | Propuesta para T03 | Custodia y rotación de claves |
+| [ADR-004](004-claves.md) | Aceptada en T03 | Custodia y rotación de claves |
 | [ADR-005](005-fotos.md) | Propuesta para T14 | Almacenamiento privado de fotos |
 | [ADR-006](006-calendario.md) | Propuesta para T06 y T19 | Ocurrencias, zona y límites temporales |
 | [ADR-007](007-verificacion.md) | Propuesta para T09 y T28 | Desafíos y límites del destinatario |
 | [ADR-008](008-avisos.md) | Propuesta para T08 y T20 | Publicación y reintento de correo |
+| [ADR-009](009-registro-y-sesion.md) | Aceptada en T04 | Registro del creador y sesión |

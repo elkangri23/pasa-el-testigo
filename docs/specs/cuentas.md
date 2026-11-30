@@ -11,4 +11,6 @@
 | Recuperación | Enlace de un solo uso. Restablecer contraseña mantiene MFA, cierra otras sesiones y envía aviso. | Un enlace ya consumido o caducado ofrece solicitar uno nuevo. Un código de recuperación tampoco puede reutilizarse. |
 | Sesiones y cierre | Reautenticar para cambiar correo/contraseña, retirar factor, cerrar otras sesiones o solicitar cierre. | La siguiente operación de una sesión invalidada exige autenticarse. |
 
+**Implementación T04.** El alta solicita el PIN antes de transmitir la contraseña. El formulario la conserva en memoria y la envía al confirmar un PIN válido. El PIN se guarda como HMAC con clave derivada y propósito separado. La sesión inicial y la sesión iniciada con contraseña comparten cookie revocable de 30 días. En desarrollo, el correo SMTP se captura en Mailpit, accesible solo desde la máquina local. [ADR-009](../adr/009-registro-y-sesion.md)
+
 **Aceptación crítica.** Probar registro al quinto fallo y en el instante de caducidad, dos consumos simultáneos, reenvío, recuperación con MFA y retirada del último método. La política de desafíos de invitación tiene su propio ADR. [ADR-007](../adr/007-verificacion.md)

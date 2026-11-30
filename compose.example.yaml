@@ -1,5 +1,10 @@
 # EJEMPLO FICTICIO para desarrollo local. No usar en producción.
 services:
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
   db:
     image: postgres:17-alpine
     environment:
@@ -23,6 +28,10 @@ services:
     environment:
       API_PORT: 3001
       API_HOST: 0.0.0.0
+      WEB_ORIGIN: http://127.0.0.1:3000
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      MAIL_FROM: Pasa el Testigo <no-responder@example.invalid>
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       APP_ACTIVE_ENCRYPTION_KEY_ID: ${APP_ACTIVE_ENCRYPTION_KEY_ID:?Genera la clave local con pnpm keys:generate}
       APP_ENCRYPTION_KEYS_JSON: ${APP_ENCRYPTION_KEYS_JSON:?Genera la clave local con pnpm keys:generate}
@@ -31,6 +40,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     command: ["sh", "-c", "pnpm --filter @relevame/api migrate && pnpm --filter @relevame/api dev"]
 volumes:
   postgres-data:

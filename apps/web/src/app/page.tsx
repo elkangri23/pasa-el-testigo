@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function HomePage() {
   return (
     <main className="page">
@@ -8,14 +10,14 @@ export default function HomePage() {
           Prepara un relevo sencillo y comparte solo la información que cada persona necesita.
         </p>
         <div className="actions">
-          <a className="primary-action" href="#proximo-paso">Preparar mi primer relevo</a>
-          <a className="secondary-action" href="#proximo-paso">Abrir un enlace recibido</a>
+          <Link className="primary-action" href="/crear-cuenta">Crear una cuenta</Link>
+          <Link className="secondary-action" href="/acceso">Iniciar sesión</Link>
         </div>
       </section>
 
       <p className="setup-note" id="proximo-paso">
-        La estructura del proyecto está lista. La siguiente entrega incorpora el acceso a la API
-        y la persistencia local.
+        Recibirás un código por correo para verificar tu cuenta. Los destinatarios podrán consultar
+        sus instrucciones sin crear una cuenta.
       </p>
     </main>
   );
