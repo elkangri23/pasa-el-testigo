@@ -365,6 +365,7 @@ export default function CardEditor({ cardId }: { cardId: string }) {
         <Link className="back-link" href="/fichas">← Tus fichas</Link>
         <p className="eyebrow">Ficha de {category === "person" ? subtype === "child" ? "niño o niña" : subtype === "older_adult" ? "persona mayor" : "persona adulta" : category === "space" ? subtype === "plant" ? "plantas y jardín" : subtype === "home" ? "vivienda" : "local" : category === "item" ? subtype === "vehicle" ? "vehículo" : subtype === "object" ? "objeto o equipo" : "otro encargo" : "mascota"}</p>
         <h1>{payload.name || "Ficha"}</h1>
+        {loaded ? <a className="secondary-action" href={`${apiBase}/exports/cards/${encodeURIComponent(cardId)}.pdf`} rel="noreferrer" target="_blank">Descargar ficha (PDF)</a> : null}
         {permission === "read" ? <p className="field-help">Tienes permiso de consulta. No puedes editar ni compartir esta ficha.</p> : null}
         {permission === "edit" ? <p className="field-help">Puedes editar esta ficha. Solo su titular puede incluirla en un relevo o invitar a otras personas.</p> : null}
         <p className={`save-indicator ${saveState}`} role="status" aria-live="polite">{statusText}{revision > 0 ? ` · revisión ${revision}` : ""}</p>

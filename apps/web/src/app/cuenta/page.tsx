@@ -239,6 +239,7 @@ export default function AccountPage() {
         {!loading ? <p className="description">Sesión iniciada como <strong>{email}</strong>.</p> : null}
         {!loading ? <p className="setup-note">Empieza por una ficha y completa cada indicación cuando la necesites.</p> : null}
         {!loading ? <Link className="primary-action account-action" href="/inicio">Ir a Inicio</Link> : null}
+        {!loading ? <a className="secondary-action account-action" href={`${apiBase}/exports/account.json`}>Descargar mis datos (JSON)</a> : null}
 
         {!loading && methods ? <section className="account-security" aria-labelledby="security-title">
           <h2 id="security-title">Métodos de acceso</h2>
