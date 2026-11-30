@@ -321,6 +321,40 @@ export class HandoffsService {
     return drafts;
   }
 
+  async listSummary(token: string | null) {
+    const account = await this.auth.getSession(token);
+    const result = await this.database.pool.query<{
+      id: string; starts_at: Date; ends_at: Date; time_zone: string; status: "draft" | "published" | "cancelled";
+      card_count: number; recipient_count: number; pending_receipts: number;
+    }>(
+      `SELECT h.id, h.starts_at, h.ends_at, h.time_zone, h.status,
+         (SELECT count(*)::int FROM handoff_cards hc WHERE hc.handoff_id = h.id) AS card_count,
+         (SELECT count(*)::int FROM invitations i WHERE i.handoff_id = h.id AND i.revoked_at IS NULL) AS recipient_count,
+         (SELECT count(*)::int FROM invitations i
+           JOIN invitation_versions v ON v.invitation_id = i.id AND v.version = i.version
+           WHERE i.handoff_id = h.id AND i.revoked_at IS NULL
+             AND (NOT EXISTS (SELECT 1 FROM invitation_receipts any_receipt WHERE any_receipt.invitation_id = i.id)
+               OR (v.requires_receipt AND NOT EXISTS (
+                 SELECT 1 FROM invitation_receipts current_receipt WHERE current_receipt.invitation_id = i.id AND current_receipt.version = i.version
+               )))) AS pending_receipts
+       FROM handoffs h WHERE h.owner_id = $1
+       ORDER BY CASE WHEN h.status = 'draft' THEN 0 WHEN h.ends_at <= clock_timestamp() OR h.status = 'cancelled' THEN 3 ELSE 1 END,
+         h.starts_at, h.updated_at DESC, h.id`, [account.id]
+    );
+    const now = Date.now();
+    return result.rows.map((row) => ({
+      id: row.id,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      timeZone: row.time_zone,
+      status: row.status,
+      state: row.status === "draft" ? "draft" : row.status === "cancelled" || row.ends_at.getTime() <= now ? "completed" : row.starts_at.getTime() > now ? "upcoming" : "active",
+      cardCount: row.card_count,
+      recipientCount: row.recipient_count,
+      pendingReceipts: row.pending_receipts
+    }));
+  }
+
   async get(token: string | null, id: string): Promise<Handoff> {
     const account = await this.auth.getSession(token);
     return this.readDraft(account.id, id);

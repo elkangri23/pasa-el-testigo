@@ -21,7 +21,25 @@ El formulario comienza con categoría/subtipo y nombre visible. Guardar la ficha
 
 La primera entrega habilitó la categoría `pet` y los subtipos `dog`, `cat` y `other`. T15 amplía el selector con fichas de persona y conserva el contrato de mascota. El primer formulario solicita nombre visible (1–100 caracteres) y plantilla. Al confirmar crea la ficha vacía; la edición posterior no necesita un botón Guardar.
 
-La carga útil de mascota implementada es:
+La carga útil de mascota incluye nombre, especie, raza y foto opcional; comportamiento (hábitos, situaciones que conviene evitar y cómo actuar); objetos y su ubicación; alimentación; paseos; cuidados, alergias, pautas facilitadas y urgencias; veterinarios; y datos de acceso. Cada bloque es opcional salvo el nombre. Salud y urgencia se seleccionan expresamente y exigen una recepción nueva si se publican.
+
+Ejemplo de los campos añadidos para completar §4.4:
+
+```json
+{
+  "species": "Perro",
+  "breed": "Raza opcional",
+  "behavior": { "habits": "", "avoid": "", "response": "" },
+  "things": [{ "name": "Correa", "location": "Cajón de la entrada" }],
+  "care": {
+    "allergies": "", "instructions": "",
+    "medications": [{ "name": "", "dose": "", "when": "", "notes": "" }],
+    "emergency": { "situation": "", "action": "", "contact": "" }
+  }
+}
+```
+
+La carga útil completa de mascota es:
 
 ```json
 {
@@ -38,7 +56,7 @@ La carga útil de mascota implementada es:
 }
 ```
 
-Una toma incluye alimento, cantidad opcional, unidad, hora local, preparación y ubicación de guardado. Se admiten hasta 12 tomas y 12 paseos. Cada paseo tiene hora, duración opcional de 1 a 1440 minutos e indicaciones. La ubicación de la correa, los dos contactos veterinarios y las instrucciones de acceso son opcionales. Los códigos de entrada, alarma y la ubicación de llaves son rutas protegidas hasta el inicio del relevo. Se aceptan unidades `g`, `kg`, `ml`, `l`, `porción`, `unidad`, `cucharadita` y `cucharada`. Nombre y textos se limitan y validan en el servidor, aunque el navegador también ofrezca límites.
+Una toma incluye alimento, cantidad opcional, unidad, hora local, preparación y ubicación de guardado. Se admiten hasta 12 tomas y 12 paseos. Cada paseo tiene hora, duración opcional de 1 a 1440 minutos e indicaciones. La ficha también conserva especie, raza, comportamiento, objetos y cuidados. En el selector por destinatario, alergias, indicaciones, medicación y urgencias son campos separados y se consideran importantes; el servidor exige una recepción nueva tras compartirlos. La ubicación de la correa, los dos contactos veterinarios y las instrucciones de acceso son opcionales. Los códigos de entrada, alarma y la ubicación de llaves son rutas protegidas hasta el inicio del relevo. Se aceptan unidades `g`, `kg`, `ml`, `l`, `porción`, `unidad`, `cucharadita` y `cucharada`. Nombre y textos se limitan y validan en el servidor, aunque el navegador también ofrezca límites.
 
 Las rutas `POST /cards`, `GET /cards`, `GET /cards/{id}` y `PATCH /cards/{id}` requieren cookie de cuenta. El POST recibe `{ "subtype": "dog", "payload": { ... } }`. GET por id devuelve `payload` y `revision`. PATCH recibe `{ "revision": 1, "payload": { ... } }`; la respuesta entrega revisión incrementada. El propietario se deriva de la sesión, no del cuerpo. Una ficha ajena o ausente devuelve la misma respuesta `404`; una sesión ausente o revocada devuelve `401`. Una revisión anterior devuelve `409 REVISION_CHANGED`.
 

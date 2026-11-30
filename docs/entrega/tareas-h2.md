@@ -116,6 +116,6 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrega.** Añadir Inicio, Fichas, Relevos y Cuenta, filtros, estados y recordatorios optativos. Completar campos de mascota de §4.4.
 
-**Aceptación.** Recordatorios empiezan desactivados. La persona puede activar y dejar de recibirlos. Avisos omiten contenido privado y se detienen al retirar acceso.
+**Aceptación.** Navegación principal disponible en Inicio, Fichas, Relevos y Cuenta; barra inferior móvil y lateral de escritorio. Fichas filtra por persona, mascota, espacio y encargo. Relevos filtra por borrador, próximo, activo y completado. Inicio muestra próximos relevos y confirmaciones pendientes, y oculta paneles vacíos. La ficha de mascota permite guardar, seleccionar y proyectar especie, raza, comportamiento, objetos, alimentación, paseos, cuidados, urgencias y contactos. Los recordatorios están desactivados por defecto; el destinatario puede activarlos o desactivarlos, recibe un correo genérico a la hora de inicio, sin datos privados, y no se envía si se revoca o vence el acceso.
 
-**Evidencia.** Vistas vacía y poblada y recorrido de preferencias.
+**Evidencia.** [Acta T22](../evidencia/t22/acta.md): Inicio vacío y poblado, filtros de fichas/relevos, preferencia por defecto desactivada, activación/desactivación, correo de inicio sin contenido privado y campos de mascota seleccionados solo para el destinatario autorizado.

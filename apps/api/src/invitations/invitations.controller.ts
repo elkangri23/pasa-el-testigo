@@ -10,6 +10,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Res
 } from "@nestjs/common";
 import type { Response } from "express";
@@ -62,6 +63,12 @@ export class InvitationsController {
   @Header("Cache-Control", "no-store")
   getInvitationView(@Headers("cookie") cookieHeader?: string) {
     return this.invitations.getInvitationView(readInvitationSessionCookie(cookieHeader));
+  }
+
+  @Put("invitation/reminder")
+  @Header("Cache-Control", "no-store")
+  setReminderPreference(@Headers("cookie") cookieHeader: string | undefined, @Body() body: { enabled?: unknown }) {
+    return this.invitations.setReminderPreference(readInvitationSessionCookie(cookieHeader), body?.enabled);
   }
 
   @Get("invitation/photos/:photoId")

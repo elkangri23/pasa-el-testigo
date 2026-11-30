@@ -23,6 +23,15 @@ export class InvitationMailer {
     });
   }
 
+  async sendStartReminder(message: InvitationMessage): Promise<void> {
+    await this.transport.sendMail({
+      from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>",
+      to: message.email,
+      subject: "Tu relevo empieza ahora",
+      text: `El relevo que te han compartido ya está disponible. Abre este enlace para consultar las instrucciones vigentes:\n\n${message.url}\n\nSi ya no tienes que atenderlo, puedes ignorar este mensaje.`
+    });
+  }
+
   async sendVerificationCode(email: string, code: string): Promise<void> {
     await this.transport.sendMail({
       from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>",

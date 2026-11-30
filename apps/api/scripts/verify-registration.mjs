@@ -43,8 +43,8 @@ async function getLatestCode(email, subject = "") {
   return code;
 }
 
-async function getLatestMessage(email, subject = "") {
-  const deadline = Date.now() + 10000;
+async function getLatestMessage(email, subject = "", timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const response = await fetch(mailpitBase + "/messages?start=0&limit=50");
     assert.equal(response.status, 200);
@@ -138,11 +138,20 @@ async function verifyCards(cookie) {
 
   const detailedPayload = {
     ...initial.payload,
+    species: "Perro",
+    breed: "Raza sintética",
     feeding: [
       { food: "Pienso ficticio", quantity: 80, unit: "g", time: "08:00", preparation: "", storageLocation: "Armario" },
       { food: "Comida húmeda ficticia", quantity: 120, unit: "g", time: "19:30", preparation: "Añadir agua", storageLocation: "Nevera" }
     ],
     walks: [{ time: "09:00", durationMinutes: 25, notes: "Ruta tranquila" }],
+    behavior: { habits: "Descansa después del paseo", avoid: "Ruidos fuertes", response: "Dejarle un espacio tranquilo" },
+    things: [{ name: "Transportín sintético", location: "Armario del pasillo" }],
+    care: {
+      allergies: "Polen sintético", instructions: "Mantener agua disponible",
+      medications: [{ name: "Pauta ficticia", dose: "Una medida", when: "Con la cena", notes: "Solo según indicación" }],
+      emergency: { situation: "Si respira con dificultad", action: "Llamar al veterinario", contact: "+34 600 000 009" }
+    },
     leashLocation: "Cajón de la entrada",
     veterinarians: { trusted: { name: "Clínica ficticia", phone: "+34 600 000 001", address: "Calle de ejemplo", hours: "Lunes a viernes" }, nearby: {} },
     access: {
@@ -163,6 +172,12 @@ async function verifyCards(cookie) {
   assert.deepEqual(current.payload.feeding.map((meal) => [meal.quantity, meal.unit, meal.time]), [
     [80, "g", "08:00"], [120, "g", "19:30"]
   ]);
+  assert.equal(current.payload.species, "Perro");
+  assert.equal(current.payload.breed, "Raza sintética");
+  assert.equal(current.payload.behavior.habits, "Descansa después del paseo");
+  assert.equal(current.payload.things[0].location, "Armario del pasillo");
+  assert.equal(current.payload.care.allergies, "Polen sintético");
+  assert.equal(current.payload.care.emergency.action, "Llamar al veterinario");
 
   const photoFormats = [
     { format: "jpeg", mimeType: "image/jpeg", extension: "jpg" },
@@ -822,33 +837,49 @@ async function verifyCardArchiveAndDeletion(cookie) {
   await readFile(encryptedPhotoPath);
 
   const recipientEmail = "borrado-" + randomUUID() + "@example.invalid";
-  syntheticEmails.push(recipientEmail);
+  const optOutEmail = "sin-recordatorio-" + randomUUID() + "@example.invalid";
+  syntheticEmails.push(recipientEmail, optOutEmail);
   const draftResponse = await fetch(apiBase + "/handoffs", {
     method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
     body: JSON.stringify({
       cardIds: [erased.id, retained.id], startLocal: "2026-12-05T10:00", endLocal: "2026-12-06T10:00", timeZone: "Europe/Madrid",
-      note: "Relevo sintético para comprobar el borrado", recipients: [{ name: "Persona de prueba", email: recipientEmail }]
+      note: "Relevo sintético para comprobar el borrado", recipients: [
+        { name: "Persona de prueba", email: recipientEmail }, { name: "Persona sin recordatorio", email: optOutEmail }
+      ]
     })
   });
   assert.equal(draftResponse.status, 201, await draftResponse.clone().text());
   const draft = await draftResponse.json();
+  const draftSummary = await fetch(apiBase + "/handoffs/summary", { headers: { Cookie: cookie } });
+  assert.equal(draftSummary.status, 200);
+  assert.ok((await draftSummary.json()).some((item) => item.id === draft.id && item.state === "draft"));
   const saveSelections = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/selections`, {
     method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie },
-    body: JSON.stringify({ revision: draft.revision, selections: [{ recipientId: draft.recipients[0].id, cards: [erased, retained].map((card) => ({ cardId: card.id, fields: ["name"] })) }] })
+    body: JSON.stringify({ revision: draft.revision, selections: draft.recipients.map((recipient) => ({ recipientId: recipient.id, cards: [erased, retained].map((card) => ({ cardId: card.id, fields: ["name"] })) })) })
   });
   assert.equal(saveSelections.status, 200, await saveSelections.clone().text());
   const selected = await saveSelections.json();
-  const preview = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/preview`, {
-    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
-    body: JSON.stringify({ revision: selected.revision, recipientId: draft.recipients[0].id })
-  });
-  assert.equal(preview.status, 201, await preview.clone().text());
+  for (const recipient of draft.recipients) {
+    const preview = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/preview`, {
+      method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ revision: selected.revision, recipientId: recipient.id })
+    });
+    assert.equal(preview.status, 201, await preview.clone().text());
+  }
   const publish = await fetch(apiBase + `/handoffs/${encodeURIComponent(draft.id)}/publish`, {
     method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie, "Idempotency-Key": randomUUID() },
     body: JSON.stringify({ revision: selected.revision })
   });
   assert.equal(publish.status, 201, await publish.clone().text());
-  const invitation = (await publish.json()).invitations[0];
+  const publishedInvitations = (await publish.json()).invitations;
+  const invitation = publishedInvitations[0];
+  const optOutInvitation = publishedInvitations[1];
+  const upcomingSummary = await fetch(apiBase + "/handoffs/summary", { headers: { Cookie: cookie } }).then((response) => response.json());
+  const upcoming = upcomingSummary.find((item) => item.id === draft.id);
+  assert.equal(upcoming.state, "upcoming");
+  assert.equal(upcoming.cardCount, 2);
+  assert.equal(upcoming.recipientCount, 2);
+  assert.equal(upcoming.pendingReceipts, 2);
   const token = invitation.url.split("/").at(-1);
   const challengeResponse = await requestInvitationChallenge(token);
   assert.equal(challengeResponse.status, 202);
@@ -858,9 +889,35 @@ async function verifyCardArchiveAndDeletion(cookie) {
   assert.equal(verified.status, 204);
   const recipientCookie = verified.headers.get("set-cookie")?.split(";")[0];
   assert.match(recipientCookie ?? "", /^pasa_invitacion=/);
-  const firstView = await invitationRequest("/invitation/view", "GET", recipientCookie);
-  assert.equal(firstView.status, 200);
-  assert.equal((await firstView.json()).cards.length, 2);
+  const firstViewResponse = await invitationRequest("/invitation/view", "GET", recipientCookie);
+  assert.equal(firstViewResponse.status, 200);
+  const firstView = await firstViewResponse.json();
+  assert.equal(firstView.cards.length, 2);
+  assert.deepEqual(firstView.reminder, { enabled: false, sentAt: null });
+  const optInReminder = await invitationRequest("/invitation/reminder", "PUT", recipientCookie, { enabled: true });
+  assert.equal(optInReminder.status, 200, await optInReminder.clone().text());
+  assert.equal((await optInReminder.json()).enabled, true);
+  const optOutToken = optOutInvitation.url.split("/").at(-1);
+  const optOutChallenge = await requestInvitationChallenge(optOutToken);
+  assert.equal(optOutChallenge.status, 202);
+  const optOutChallengeBody = await optOutChallenge.json();
+  const optOutCode = await getLatestCode(optOutEmail, "Código para verificar una invitación");
+  const optOutVerification = await verifyInvitationCode(optOutToken, optOutChallengeBody.challengeId, optOutCode);
+  assert.equal(optOutVerification.status, 204);
+  const optOutCookie = optOutVerification.headers.get("set-cookie")?.split(";")[0];
+  assert.equal((await invitationRequest("/invitation/reminder", "PUT", optOutCookie, { enabled: true })).status, 200);
+  assert.equal((await invitationRequest("/invitation/reminder", "PUT", optOutCookie, { enabled: false })).status, 200);
+  const optedOutRow = await pool.query("SELECT enabled FROM invitation_reminders WHERE invitation_id = $1", [optOutInvitation.id]);
+  assert.equal(optedOutRow.rows[0].enabled, false);
+  await pool.query("UPDATE handoffs SET starts_at = clock_timestamp() - interval '1 second' WHERE id = $1", [draft.id]);
+  const activeSummary = await fetch(apiBase + "/handoffs/summary", { headers: { Cookie: cookie } }).then((response) => response.json());
+  assert.equal(activeSummary.find((item) => item.id === draft.id).state, "active");
+  const reminderMessage = await getLatestMessage(recipientEmail, "Tu relevo empieza ahora", 30000);
+  assert.ok(reminderMessage.Text.includes(invitation.url));
+  assert.equal(reminderMessage.Text.includes("Ficha que debe continuar disponible"), false);
+  assert.equal(reminderMessage.Text.includes("Ficha que se eliminará"), false);
+  const reminderRow = await pool.query("SELECT sent_at FROM invitation_reminders WHERE invitation_id = $1", [invitation.id]);
+  assert.equal(reminderRow.rows[0].sent_at instanceof Date, true);
 
   assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}/archive`, { method: "POST", headers: { Cookie: cookie } })).status, 201);
   assert.equal((await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, { headers: { Cookie: cookie } })).status, 404);
@@ -875,7 +932,7 @@ async function verifyCardArchiveAndDeletion(cookie) {
   assert.equal(impactResponse.status, 200, await impactResponse.clone().text());
   const impact = await impactResponse.json();
   assert.equal(impact.handoffs, 1);
-  assert.equal(impact.activeInvitations, 1);
+  assert.equal(impact.activeInvitations, 2);
   assert.equal(impact.hasPhoto, true);
   const changed = await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, { headers: { Cookie: cookie } }).then((response) => response.json());
   const revisionUpdate = await fetch(apiBase + `/cards/${encodeURIComponent(erased.id)}`, {
@@ -1003,13 +1060,22 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
 
   const fieldsResponse = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/fields", { headers: { Cookie: cookie } });
   assert.equal(fieldsResponse.status, 200);
+  const cardBeforeFields = await fetch(apiBase + "/cards/" + encodeURIComponent(cardId), { headers: { Cookie: cookie } }).then((response) => response.json());
+  assert.equal(cardBeforeFields.payload.care.allergies, "Polen sintético");
   const fieldCards = await fieldsResponse.json();
   const availableFields = fieldCards[0].fields;
+  assert.ok(availableFields.some((field) => field.path === "species"));
+  assert.ok(availableFields.some((field) => field.path === "behavior.habits"));
+  assert.ok(availableFields.some((field) => field.path === "things"));
+  assert.ok(availableFields.some((field) => field.path === "care.allergies"), JSON.stringify({ subtype: fieldCards[0].subtype, fields: availableFields.map((field) => field.path) }));
+  assert.ok(availableFields.some((field) => field.path === "care.instructions"));
+  assert.ok(availableFields.some((field) => field.path === "care.medications"));
+  assert.ok(availableFields.some((field) => field.path === "care.emergency"));
   assert.ok(availableFields.some((field) => field.path === "access.code" && field.protectedUntilStart));
   assert.ok(availableFields.some((field) => field.path === "feeding.quantity" && !field.protectedUntilStart));
 
   const selections = [
-    { recipientId: draft.recipients[0].id, cards: [{ cardId, fields: ["name", "photo", "feeding.quantity", "feeding.unit", "feeding.time", "access.code", "access.keyLocation", "veterinarians.trusted.name", "veterinarians.trusted.phone"], importantFields: ["veterinarians.trusted.phone"] }] },
+    { recipientId: draft.recipients[0].id, cards: [{ cardId, fields: ["name", "photo", "species", "breed", "behavior.habits", "things", "care.allergies", "care.instructions", "care.medications", "care.emergency", "feeding.quantity", "feeding.unit", "feeding.time", "access.code", "access.keyLocation", "veterinarians.trusted.name", "veterinarians.trusted.phone"], importantFields: ["veterinarians.trusted.phone"] }] },
     { recipientId: draft.recipients[1].id, cards: [{ cardId, fields: ["name", "feeding.quantity", "feeding.time"], importantFields: [] }] }
   ];
   const saveSelections = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/selections", {
@@ -1046,7 +1112,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
   assert.equal(JSON.stringify(during).includes("ALARMA-SINTETICA-987"), false);
   assert.equal(JSON.stringify(previews[1].during).includes("CODIGO-SINTETICO-123"), false);
   assert.equal(JSON.stringify(previews[1].during).includes("Buzón ficticio de pruebas"), false);
-  assert.deepEqual(Object.keys(previews[0].before.cards[0].payload).sort(), ["feeding", "name", "photo", "veterinarians"]);
+  assert.deepEqual(Object.keys(previews[0].before.cards[0].payload).sort(), ["behavior", "breed", "care", "feeding", "name", "photo", "species", "things", "veterinarians"]);
   assert.equal(previews[1].before.cards[0].payload.photo, undefined);
 
   const snapshotRows = await pool.query(
@@ -1332,6 +1398,12 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   assert.equal(firstView.moment, "before_start");
   assert.equal(firstView.receipt.status, "pending");
   assert.equal(firstView.cards[0].payload.name, "Lilo actualizada");
+  assert.equal(firstView.cards[0].payload.species, "Perro");
+  assert.equal(firstView.cards[0].payload.breed, "Raza sintética");
+  assert.equal(firstView.cards[0].payload.behavior.habits, "Descansa después del paseo");
+  assert.equal(firstView.cards[0].payload.things[0].name, "Transportín sintético");
+  assert.equal(firstView.cards[0].payload.care.allergies, "Polen sintético");
+  assert.equal(firstView.cards[0].payload.care.emergency.action, "Llamar al veterinario");
   assert.equal(firstView.cards[0].payload.photo.id, photoId);
   assert.ok(firstView.cards[0].includedFields.includes("photo"));
   const invitationPhotoResponse = await fetch(apiBase + `/invitation/photos/${encodeURIComponent(photoId)}`, { headers: { Cookie: browserOneCookie } });
@@ -1377,6 +1449,9 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   assert.equal(secondViewResponse.status, 200);
   const secondView = await secondViewResponse.json();
   assert.equal(secondView.receipt.status, "pending");
+  assert.equal(secondView.cards[0].payload.care, undefined);
+  assert.equal(secondView.cards[0].payload.behavior, undefined);
+  assert.equal(secondView.cards[0].payload.things, undefined);
   assert.equal(secondView.cards[0].payload.photo, undefined);
   assert.equal((await fetch(apiBase + `/invitation/photos/${encodeURIComponent(photoId)}`, { headers: { Cookie: secondCookie } })).status, 401);
   assert.deepEqual(Object.keys(secondView.cards[0].payload.feeding[0]).sort(), ["quantity", "time"]);

@@ -202,9 +202,9 @@ La columna de tareas de cada caso conduce a sus entregables. Usar nombres y buzo
 
 **Quién y cuándo.** Creador en Inicio o destinatario con invitación.
 
-**Recorrido.** El creador consulta próximos relevos y confirmaciones. El destinatario puede activar un recordatorio y abrir el teléfono compartido.
+**Recorrido.** El creador consulta próximos relevos y confirmaciones pendientes en Inicio, y filtra fichas y relevos por tipo o estado. El destinatario puede activar un recordatorio por correo para la hora de inicio, desactivarlo antes del envío y abrir un teléfono compartido desde el dispositivo.
 
-**Variantes.** Un panel vacío se omite. Los recordatorios empiezan apagados y se pueden desactivar.
+**Variantes.** Un panel vacío se omite. Los recordatorios empiezan apagados y se pueden desactivar. El aviso no contiene instrucciones; no se envía si se revoca o vence la invitación.
 
 **Resultado observable.** Las acciones de contacto ocurren fuera de la aplicación.
 

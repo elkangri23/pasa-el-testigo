@@ -19,8 +19,13 @@ type Walk = { time: string; durationMinutes: number | null; notes: string };
 type Vet = { name: string; phone: string; address: string; hours: string };
 export type PetCardPayload = {
   name: string;
+  species: string;
+  breed: string;
   feeding: Meal[];
   walks: Walk[];
+  behavior: { habits: string; avoid: string; response: string };
+  things: Array<{ name: string; location: string }>;
+  care: { allergies: string; instructions: string; medications: Array<{ name: string; dose: string; when: string; notes: string }>; emergency: { situation: string; action: string; contact: string } };
   leashLocation: string;
   veterinarians: { trusted: Vet; nearby: Vet };
   access: { entryInstructions: string; code: string; alarmCode: string; keyLocation: string };
@@ -125,10 +130,44 @@ function normalizePayload(value: unknown): PetCardPayload {
 
   const vets = object(source.veterinarians) ?? {};
   const access = object(source.access) ?? {};
+  const behavior = object(source.behavior) ?? {};
+  const care = object(source.care) ?? {};
+  const emergency = object(care.emergency) ?? {};
+  const things = rows(source.things, "Las cosas de la mascota").map((row, index) => {
+    const item = object(row);
+    if (!item) throw new BadRequestException(`La cosa ${index + 1} no es válida.`);
+    return { name: text(item.name, `El objeto de la mascota ${index + 1}`, 120), location: text(item.location, `La ubicación del objeto ${index + 1}`, 160) };
+  });
+  const medications = rows(care.medications, "Las pautas de cuidado").map((row, index) => {
+    const item = object(row);
+    if (!item) throw new BadRequestException(`La pauta de cuidado ${index + 1} no es válida.`);
+    return {
+      name: text(item.name, `El nombre de la pauta ${index + 1}`, 120), dose: text(item.dose, `La cantidad de la pauta ${index + 1}`, 120),
+      when: text(item.when, `El momento de la pauta ${index + 1}`, 200), notes: text(item.notes, `Las indicaciones de la pauta ${index + 1}`, 500)
+    };
+  });
   return {
     name,
+    species: text(source.species, "La especie", 100),
+    breed: text(source.breed, "La raza", 120),
     feeding,
     walks,
+    behavior: {
+      habits: text(behavior.habits, "Los hábitos de comportamiento", 800),
+      avoid: text(behavior.avoid, "Las situaciones que conviene evitar", 800),
+      response: text(behavior.response, "La forma habitual de actuar", 800)
+    },
+    things,
+    care: {
+      allergies: text(care.allergies, "Las alergias de la mascota", 1000),
+      instructions: text(care.instructions, "Los cuidados de la mascota", 1000),
+      medications,
+      emergency: {
+        situation: text(emergency.situation, "La situación de urgencia de la mascota", 300),
+        action: text(emergency.action, "La acción ante una urgencia de la mascota", 700),
+        contact: text(emergency.contact, "El contacto ante una urgencia de la mascota", 200)
+      }
+    },
     leashLocation: text(source.leashLocation, "La ubicación de la correa", 160),
     veterinarians: {
       trusted: normalizeVet(vets.trusted, "Veterinario habitual"),
