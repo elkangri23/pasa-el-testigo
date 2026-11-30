@@ -5,7 +5,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | Tarea | Hito | Depende de | Estado | Evidencia o bloqueo |
 |---|---|---|---|---|
 | [T01 · Crear el espacio de trabajo](tareas-h0.md#t01) | H0 | — | Hecha | `pnpm install --frozen-lockfile`, `pnpm build` y arranque HTTP 200 verificados en PR #1. |
-| [T02 · Conectar API y persistencia local](tareas-h0.md#t02) | H0 | T01 | Pendiente | — |
+| [T02 · Conectar API y persistencia local](tareas-h0.md#t02) | H0 | T01 | Hecha | `pnpm build` y Compose verificados en PR #2, incluida caída y recuperación de PostgreSQL. |
 | [T03 · Preparar protección de campos sensibles](tareas-h0.md#t03) | H0 | T02 | Pendiente | — |
 | [T04 · Registrar y verificar al creador](tareas-h1.md#t04) | H1 | T02 | Pendiente | — |
 | [T05 · Guardar la ficha de Lilo](tareas-h1.md#t05) | H1 | T03, T04 | Pendiente | — |
