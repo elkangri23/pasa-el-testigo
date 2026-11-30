@@ -6,6 +6,8 @@
 
 `GET /invitation/view` lee el snapshot cifrado de la versión actual, proyecta en el servidor los campos seleccionados y decide si corresponde la vista previa al inicio o la vista durante el relevo. Devuelve los campos protegidos como «disponible» con su hora hasta el inicio, nunca sus valores antes. No registra que se haya abierto ni leído. `POST /invitation/receipts` guarda una sola recepción por invitación y versión; el servidor conserva la primera fecha aunque se repita la solicitud. La versión enviada debe seguir siendo la vigente. En `GET /handoffs/{id}/publication`, cada destinatario mantiene su propio estado y fecha de recepción.
 
+El titular puede sustituir el destinatario desde la publicación después de revisar la lista de fichas y campos. Si cambia el correo, la operación conserva el ID de invitación para mantener su historial, guarda una versión cifrada nueva con la misma selección, rota el token y revoca desafíos y sesiones anteriores en la misma transacción. El nuevo buzón verifica su identidad y recibe una confirmación pendiente independiente; las recepciones de versiones anteriores quedan como historial. Cambiar solo el nombre o repetir el mismo correo no crea versión. El titular también puede retirar una invitación de manera individual: el enlace deja de funcionar, las sesiones abiertas quedan bloqueadas y las otras invitaciones no cambian. La hora de fin se comprueba en cada consulta, confirmación y descarga; no depende de una tarea programada.
+
 | Momento | Comportamiento del servicio | Qué ve la persona |
 |---|---|---|
 | Antes de verificar | Ofrecer código únicamente al buzón asignado. Controlar reenvíos e intentos por propósito. | Pantalla breve de verificación y recuperación si caducó el código. |

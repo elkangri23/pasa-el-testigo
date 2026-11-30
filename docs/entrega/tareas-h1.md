@@ -98,9 +98,9 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrega.** Implementar sustitución atómica, revocación individual y fin por reloj. Revalidar permiso en cada consulta.
 
-**Aceptación.** Con sesión abierta, el enlace antiguo deja de servir al confirmar el cambio. Al llegar al fin se corta el acceso incluso sin proceso programado. El otro destinatario sigue.
+**Aceptación.** El titular ve el nombre, correo, estado y campos seleccionados antes de sustituir a alguien. La sustitución exige confirmación, conserva las fichas/campos elegidos, incrementa la versión, crea un token nuevo y revoca inmediatamente las sesiones y desafíos anteriores; el destinatario nuevo verifica su propio buzón y debe confirmar la nueva versión. Repetir con el mismo correo no crea una versión adicional. Retirar una invitación invalida sus sesiones, desafíos y enlaces, oculta su URL y no altera a otros destinatarios. Con sesión abierta, el acceso antiguo deja de servir tras la confirmación. Al llegar la hora final se bloquean consultas y confirmaciones sin depender de un proceso programado. La publicación del titular muestra por separado acceso, envío y recepción por versión.
 
-**Evidencia.** Cronología por invitación y nueva verificación independiente.
+**Evidencia.** Verificado el 30 de noviembre de 2026 con `pnpm build`, `pnpm crypto:verify`, `pnpm auth:verify` (API local en el puerto 3101), `pnpm db:migrate` y `git diff --check`. La integración reemplaza el primer destinatario tras haber confirmado la versión 1, comprueba preservación de su recibo, correo y enlace nuevos, misma selección, verificación independiente, invalidación del enlace y sesiones anteriores y continuidad del segundo. También prueba que repetir el mismo correo no crea otra versión y que un correo ya asignado se rechaza. Después retira el segundo y comprueba que el primero sigue activo. Finalmente adelanta el reloj de base de datos más allá del fin y verifica que la sesión vigente ya no puede consultar y que la publicación oculta ambos enlaces por revocación/vencimiento. Mailpit confirma que el nuevo enlace llega únicamente al buzón corregido y que el correo no contiene datos de la ficha. La consulta de sesión ahora fija explícitamente el tipo de fecha para evitar la ambigüedad de PostgreSQL al renovarla.
 
 <a id="t12"></a>
 ## T12 · Demostrar el MVP de Lilo

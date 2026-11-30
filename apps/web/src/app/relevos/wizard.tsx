@@ -17,7 +17,9 @@ type PublicationResult = {
   handoffId: string;
   published: boolean;
   invitations: Array<{
-    id: string; recipientId: string; recipientName: string; recipientEmail: string; url: string;
+    id: string; recipientId: string; recipientName: string; recipientEmail: string; url: string | null;
+    access: { status: "active" | "revoked" | "expired" };
+    shared: Array<{ cardName: string; fields: string[] }>;
     delivery: { status: "queued" | "sending" | "sent" | "failed"; attempts: number; sentAt: string | null };
     receipt: { version: number; status: "pending" | "received"; receivedAt: string | null };
   }>;
@@ -88,6 +90,11 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const [selectedRecipientId, setSelectedRecipientId] = useState("");
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [publication, setPublication] = useState<PublicationResult | null>(null);
+  const [replacementInvitationId, setReplacementInvitationId] = useState("");
+  const [replacementName, setReplacementName] = useState("");
+  const [replacementEmail, setReplacementEmail] = useState("");
+  const [replacementReviewed, setReplacementReviewed] = useState(false);
+  const [revokeInvitationId, setRevokeInvitationId] = useState("");
   const [previewMoment, setPreviewMoment] = useState<"before" | "during">("before");
   const [fieldsLoading, setFieldsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -413,6 +420,74 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     }
   }
 
+  function beginReplacement(invitation: PublicationResult["invitations"][number]) {
+    setReplacementInvitationId(invitation.id);
+    setReplacementName(invitation.recipientName);
+    setReplacementEmail(invitation.recipientEmail);
+    setReplacementReviewed(false);
+    setRevokeInvitationId("");
+    setError("");
+    setMessage("");
+  }
+
+  async function replacePublishedRecipient(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!id || !replacementInvitationId || !replacementReviewed || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/invitations/${encodeURIComponent(replacementInvitationId)}/replace`, {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipient: { name: replacementName, email: replacementEmail } })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      if (!response.ok) throw new Error(messageFrom(result, "No se ha podido cambiar el destinatario."));
+      const updatedPublication = result as PublicationResult;
+      const previousVersion = publication?.invitations.find((item) => item.id === replacementInvitationId)?.receipt.version;
+      const updatedVersion = updatedPublication.invitations.find((item) => item.id === replacementInvitationId)?.receipt.version;
+      setPublication(updatedPublication);
+      setReplacementInvitationId("");
+      setMessage(updatedVersion !== undefined && previousVersion !== updatedVersion
+        ? "Destinatario actualizado. El enlace anterior y sus sesiones ya no sirven."
+        : "Datos del destinatario actualizados.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se ha podido cambiar el destinatario.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revokePublishedInvitation(invitationId: string) {
+    if (!id || busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/invitations/${encodeURIComponent(invitationId)}/revoke`, {
+        method: "POST", credentials: "include", cache: "no-store"
+      });
+      if (response.status === 401) { window.location.replace("/acceso"); return; }
+      if (!response.ok) throw new Error("No se ha podido retirar esta invitación.");
+      const publicationResponse = await fetch(`${apiBase}/handoffs/${encodeURIComponent(id)}/publication`, {
+        credentials: "include", cache: "no-store"
+      });
+      if (!publicationResponse.ok) throw new Error("Se retiró el acceso, pero no se pudo actualizar la pantalla.");
+      setPublication(await publicationResponse.json() as PublicationResult);
+      setRevokeInvitationId("");
+      setReplacementInvitationId("");
+      setMessage("Acceso retirado. Las demás invitaciones siguen igual.");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "No se ha podido retirar esta invitación.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function shareInvitation(url: string, recipientName: string) {
     if (!navigator.share) return;
     try {
@@ -507,15 +582,38 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             <p className="field-help">Cada enlace corresponde al correo guardado para esa persona. El mensaje no contiene datos de las fichas.</p>
             <button className="small-action" disabled={busy} onClick={() => void refreshPublication()} type="button">{busy ? "Actualizando…" : "Actualizar recepciones"}</button>
             {publication.invitations.map((invitation) => <article className="invitation-result" key={invitation.id}>
-              <div><h3>{invitation.recipientName}</h3><p className="field-help">{invitation.recipientEmail} · {invitation.delivery.status === "sent" ? "enviado" : invitation.delivery.status === "sending" ? "enviándose" : invitation.delivery.status === "failed" ? "no se pudo enviar" : "pendiente de envío"}</p><p className="field-help">{invitation.receipt.status === "received" && invitation.receipt.receivedAt ? `Recepción de la versión ${invitation.receipt.version} confirmada el ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(invitation.receipt.receivedAt))}.` : `Recepción de la versión ${invitation.receipt.version} pendiente.`}</p></div>
-              <label className="invitation-link-label">Enlace privado<input readOnly value={invitation.url} onFocus={(event) => event.currentTarget.select()} /></label>
-              <div className="wizard-actions">
-                <button className="secondary-action" type="button" onClick={() => void copyInvitation(invitation.url)}>Copiar enlace</button>
-                {typeof navigator !== "undefined" && "share" in navigator ? <button className="secondary-action" type="button" onClick={() => void shareInvitation(invitation.url, invitation.recipientName)}>Compartir…</button> : null}
-              </div>
+              <div><h3>{invitation.recipientName}</h3><p className="field-help">{invitation.recipientEmail} · {invitation.delivery.status === "sent" ? "enviado" : invitation.delivery.status === "sending" ? "enviándose" : invitation.delivery.status === "failed" ? "no se pudo enviar" : "pendiente de envío"}</p><p className="field-help">Acceso: {invitation.access.status === "active" ? "vigente" : invitation.access.status === "revoked" ? "retirado" : "vencido"}. {invitation.receipt.status === "received" && invitation.receipt.receivedAt ? `Recepción de la versión ${invitation.receipt.version} confirmada el ${new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(invitation.receipt.receivedAt))}.` : `Recepción de la versión ${invitation.receipt.version} pendiente.`}</p></div>
+              <section className="shared-review" aria-label="Fichas y campos compartidos">
+                <strong>Fichas y campos incluidos</strong>
+                <ul>{invitation.shared.map((card, cardIndex) => <li key={`${card.cardName}-${cardIndex}`}><strong>{card.cardName}</strong>: {card.fields.join(" · ")}</li>)}</ul>
+              </section>
+              {invitation.url ? <label className="invitation-link-label">Enlace privado<input readOnly value={invitation.url} onFocus={(event) => event.currentTarget.select()} /></label> : <p className="field-help">Este enlace ya no está disponible.</p>}
+              {invitation.access.status === "active" && invitation.url ? <>
+                <div className="wizard-actions">
+                  <button className="secondary-action" type="button" onClick={() => void copyInvitation(invitation.url as string)}>Copiar enlace</button>
+                  {typeof navigator !== "undefined" && "share" in navigator ? <button className="secondary-action" type="button" onClick={() => void shareInvitation(invitation.url as string, invitation.recipientName)}>Compartir…</button> : null}
+                  <button className="secondary-action" disabled={busy} type="button" onClick={() => beginReplacement(invitation)}>Cambiar destinatario</button>
+                  <button className="text-action danger-action" disabled={busy} type="button" onClick={() => { setRevokeInvitationId(invitation.id); setReplacementInvitationId(""); }}>Retirar acceso</button>
+                </div>
+              </> : null}
+              {replacementInvitationId === invitation.id ? <form className="editor-section" onSubmit={(event) => void replacePublishedRecipient(event)}>
+                <h4>Cambiar destinatario</h4>
+                <p className="field-help">Se revocará el enlace y las sesiones anteriores. La nueva persona recibirá las mismas fichas y campos de la lista; las otras invitaciones no cambian.</p>
+                <div className="field-grid">
+                  <label>Nombre<input autoComplete="name" maxLength={120} required value={replacementName} onChange={(event) => setReplacementName(event.target.value)} /></label>
+                  <label>Correo electrónico<input autoComplete="email" maxLength={254} required type="email" value={replacementEmail} onChange={(event) => setReplacementEmail(event.target.value)} /></label>
+                </div>
+                <label className="selection-option"><input checked={replacementReviewed} onChange={(event) => setReplacementReviewed(event.target.checked)} type="checkbox" /><span>He revisado las fichas y los campos que se compartirán.</span></label>
+                <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => setReplacementInvitationId("")} type="button">Cancelar</button><button className="primary-action" disabled={busy || !replacementReviewed} type="submit">{busy ? "Actualizando…" : "Confirmar destinatario"}</button></div>
+              </form> : null}
+              {revokeInvitationId === invitation.id ? <section className="editor-section" aria-live="polite">
+                <h4>Retirar este acceso</h4>
+                <p className="field-help">La persona dejará de poder abrir la invitación, incluso desde una sesión ya abierta. Las demás invitaciones seguirán vigentes.</p>
+                <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => setRevokeInvitationId("")} type="button">Cancelar</button><button className="text-action danger-action" disabled={busy} onClick={() => void revokePublishedInvitation(invitation.id)} type="button">{busy ? "Retirando…" : "Confirmar retirada"}</button></div>
+              </section> : null}
             </article>)}
           </section>
-          {publication.invitations.some((invitation) => invitation.delivery.status !== "sent") ? <button className="primary-action" disabled={busy} type="button" onClick={() => void publishHandoff()}>{busy ? "Reintentando…" : "Reintentar envío pendiente"}</button> : null}
+          {publication.invitations.some((invitation) => invitation.access.status === "active" && invitation.delivery.status !== "sent") ? <button className="primary-action" disabled={busy} type="button" onClick={() => void publishHandoff()}>{busy ? "Reintentando…" : "Reintentar envío pendiente"}</button> : null}
           <div className="wizard-actions"><Link className="secondary-action" href="/relevos">Mis relevos</Link></div>
         </section>
       ) : (

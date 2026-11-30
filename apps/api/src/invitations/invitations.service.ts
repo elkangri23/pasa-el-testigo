@@ -256,7 +256,7 @@ export class InvitationsService {
       invitation.server_now = clock.rows[0].server_now;
       if (invitation.ends_at <= invitation.server_now) throw new UnauthorizedException("Esta invitación ya no está disponible.");
       await client.query(
-        "UPDATE invitation_sessions SET last_seen_at = $2, expires_at = $2 + interval '7 days' WHERE id = $1",
+        "UPDATE invitation_sessions SET last_seen_at = $2::timestamptz, expires_at = $2::timestamptz + interval '7 days' WHERE id = $1",
         [invitation.session_id, invitation.server_now]
       );
       await client.query("COMMIT");
