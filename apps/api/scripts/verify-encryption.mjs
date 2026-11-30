@@ -30,6 +30,11 @@ const encryptedValue = cipher.encrypt(syntheticPlaintext, context);
 assert.equal(encryptedValue.includes(syntheticPlaintext), false);
 assert.equal(cipher.decrypt(encryptedValue, context), syntheticPlaintext);
 assert.throws(() => cipher.decrypt(encryptedValue, context + ":wrong-field"));
+const syntheticImage = Buffer.from([0, 1, 2, 3, 254, 255]);
+const encryptedImage = cipher.encryptBytes(syntheticImage, "photos:" + syntheticRecordId + ":image");
+assert.equal(encryptedImage.includes(syntheticImage), false);
+assert.deepEqual(cipher.decryptBytes(encryptedImage, "photos:" + syntheticRecordId + ":image"), syntheticImage);
+assert.throws(() => cipher.decryptBytes(encryptedImage, "photos:" + syntheticRecordId + ":other"));
 assert.throws(() =>
   new FieldEncryption({ activeKeyId: "unrelated", keys: { unrelated: randomBytes(32) } })
     .decrypt(encryptedValue, context)
@@ -66,6 +71,10 @@ assert.deepEqual(
   ["synthetic-1", "synthetic-2"]
 );
 assert.equal(interruptedBatch.every((value) => newCipher.keyId(value) === "new"), true);
+let interruptedPhoto = oldCipher.encryptBytes(syntheticImage, "photos:rotation-test:image");
+interruptedPhoto = newCipher.rotateBytes(interruptedPhoto, "photos:rotation-test:image");
+assert.deepEqual(newCipher.decryptBytes(interruptedPhoto, "photos:rotation-test:image"), syntheticImage);
+assert.equal(newCipher.binaryKeyId(interruptedPhoto), "new");
 
 const databaseUrl = process.env.DATABASE_URL;
 

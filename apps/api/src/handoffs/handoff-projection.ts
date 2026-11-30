@@ -4,6 +4,7 @@ export type PetFieldDefinition = { path: string; label: string; protectedUntilSt
 
 export const petFields: PetFieldDefinition[] = [
   { path: "name", label: "Nombre", protectedUntilStart: false },
+  { path: "photo", label: "Identificación · foto", protectedUntilStart: false },
   { path: "feeding.food", label: "Alimentación · comida", protectedUntilStart: false },
   { path: "feeding.quantity", label: "Alimentación · cantidad", protectedUntilStart: false },
   { path: "feeding.unit", label: "Alimentación · unidad", protectedUntilStart: false },

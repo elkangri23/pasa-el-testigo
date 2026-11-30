@@ -1,11 +1,14 @@
 import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const repositoryEnvironment = resolve(scriptDirectory, "../../../.env");
+const repositoryRoot = resolve(scriptDirectory, "../../..");
+const repositoryEnvironment = resolve(repositoryRoot, ".env");
 
 if (existsSync(repositoryEnvironment) && process.loadEnvFile) {
   process.loadEnvFile(repositoryEnvironment);
@@ -24,11 +27,13 @@ const cipher = FieldEncryption.fromEnvironment();
 const { Pool } = pg;
 const pool = new Pool({ connectionString, connectionTimeoutMillis: 2000 });
 const batchSize = 100;
+const photoDirectory = resolve(repositoryRoot, process.env.PHOTO_STORAGE_PATH ?? ".data/photos");
 const requestedLimit = process.argv.find((argument) => argument.startsWith("--limit="));
 const limit = requestedLimit ? Number(requestedLimit.slice("--limit=".length)) : Number.POSITIVE_INFINITY;
 let lastId = "00000000-0000-0000-0000-000000000000";
 let rotatedCount = 0;
 let visitedCount = 0;
+let rotatedPhotos = 0;
 
 if ((!Number.isSafeInteger(limit) && limit !== Number.POSITIVE_INFINITY) || limit <= 0) {
   process.stderr.write("The optional row limit must be a positive integer.\n");
@@ -36,11 +41,10 @@ if ((!Number.isSafeInteger(limit) && limit !== Number.POSITIVE_INFINITY) || limi
 }
 
 try {
-  while (visitedCount < limit) {
-    const pageSize = Math.min(batchSize, limit - visitedCount);
+  while (true) {
     const page = await pool.query(
       "SELECT id, field_key, encrypted_value FROM sensitive_values WHERE id > $1 ORDER BY id LIMIT $2",
-      [lastId, pageSize]
+      [lastId, batchSize]
     );
 
     if (page.rowCount === 0) {
@@ -56,6 +60,7 @@ try {
       if (replacement === row.encrypted_value) {
         continue;
       }
+      if (rotatedCount >= limit) break;
 
       const client = await pool.connect();
       try {
@@ -73,10 +78,29 @@ try {
         client.release();
       }
     }
+    if (page.rowCount < batchSize || rotatedCount >= limit) break;
+  }
+
+  const photos = await pool.query("SELECT id FROM photos ORDER BY id");
+  for (const photo of photos.rows) {
+    if (rotatedCount + rotatedPhotos >= limit) break;
+    visitedCount += 1;
+    const path = resolve(photoDirectory, photo.id + ".enc");
+    const encrypted = await readFile(path);
+    const replacement = cipher.rotateBytes(encrypted, "photos:" + photo.id + ":image");
+    if (replacement.equals(encrypted)) continue;
+    const temporaryPath = resolve(photoDirectory, ".rotation-" + randomUUID() + ".tmp");
+    try {
+      await writeFile(temporaryPath, replacement, { flag: "wx", mode: 0o600 });
+      await rename(temporaryPath, path);
+      rotatedPhotos += 1;
+    } finally {
+      await rm(temporaryPath, { force: true }).catch(() => {});
+    }
   }
 
   process.stdout.write(
-    "Visited " + visitedCount + " encrypted values and rotated " + rotatedCount + ".\n"
+    "Visited " + visitedCount + " encrypted values and photos; rotated " + rotatedCount + " values and " + rotatedPhotos + " photos.\n"
   );
 } catch {
   process.stderr.write("Key rotation stopped safely. Rerun it after correcting the issue.\n");

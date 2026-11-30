@@ -10,6 +10,7 @@ type RecipientCard = {
   includedFields: string[];
   withheld: Array<{ path: string; label: string; availableAt: string }>;
 };
+type RecipientPhoto = { id: string; mimeType: string; width: number; height: number };
 
 type InvitationView = {
   invitationId: string;
@@ -163,6 +164,12 @@ export function RecipientInvitation() {
       {view.cards.map((card, index) => (
         <article className="preview-card" key={`${index}-${card.payload.name ?? "ficha"}`}>
           <h2>{typeof card.payload.name === "string" ? card.payload.name : "Ficha compartida"}</h2>
+          {card.includedFields.includes("photo") && card.payload.photo && typeof card.payload.photo === "object" && "id" in card.payload.photo
+            ? <figure className="recipient-photo">
+              <img src={`${apiBase}/invitation/photos/${encodeURIComponent((card.payload.photo as RecipientPhoto).id)}`} alt={`Foto de identificación de ${typeof card.payload.name === "string" ? card.payload.name : "la ficha"}`} />
+              <figcaption>Foto de identificación compartida</figcaption>
+            </figure>
+            : null}
           <dl>
             {card.includedFields.filter((path) => path !== "name").map((path) => {
               const values = valuesAtPath(card.payload, path);

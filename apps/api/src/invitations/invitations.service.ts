@@ -11,6 +11,7 @@ import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
 import { InvitationMailer } from "../handoffs/invitation-mailer";
 import { projectSnapshot } from "../handoffs/handoff-projection";
+import { PhotoStorageService } from "../photos/photo-storage.service";
 
 const invalidChallengeMessage = "El código no es válido o ha caducado. Solicita uno nuevo.";
 const genericChallengeMessage = "Si el enlace es válido, enviaremos un código al buzón asociado. Revisa también la carpeta de correo no deseado.";
@@ -26,7 +27,11 @@ function tokenDigest(token: string): string {
 export class InvitationsService {
   private readonly encryption = FieldEncryption.fromEnvironment();
 
-  constructor(private readonly database: DatabaseService, private readonly mailer: InvitationMailer) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly mailer: InvitationMailer,
+    private readonly photos: PhotoStorageService
+  ) {}
 
   async requestChallenge(tokenInput: unknown): Promise<{ challengeId: string; message: string }> {
     const challengeId = randomUUID();
@@ -298,6 +303,26 @@ export class InvitationsService {
         receivedAt: invitation.received_at
       }
     };
+  }
+
+  async getInvitationPhoto(token: string | null, photoId: string) {
+    if (!token) throw new UnauthorizedException("Verifica el correo para continuar.");
+    const result = await this.database.pool.query<{ id: string }>(
+      `UPDATE invitation_sessions s
+       SET last_seen_at = clock_timestamp(), expires_at = clock_timestamp() + interval '7 days'
+       FROM invitations i
+       JOIN handoffs h ON h.id = i.handoff_id
+       JOIN invitation_version_photos ivp ON ivp.invitation_id = i.id AND ivp.version = i.version
+       JOIN photos p ON p.id = ivp.photo_id
+       WHERE s.token_hash = $1 AND s.invitation_id = i.id AND p.id = $2
+         AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()
+         AND s.last_seen_at > clock_timestamp() - interval '7 days'
+         AND i.revoked_at IS NULL AND h.status = 'published' AND h.ends_at > clock_timestamp()
+       RETURNING p.id`,
+      [tokenDigest(token), photoId]
+    );
+    if (!result.rowCount) throw new UnauthorizedException("Esta foto ya no está disponible.");
+    return this.photos.readForInvitation(photoId);
   }
 
   async confirmReceipt(token: string | null, versionInput: unknown): Promise<{ created: boolean; version: number; receivedAt: Date }> {

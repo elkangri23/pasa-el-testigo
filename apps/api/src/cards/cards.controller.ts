@@ -8,10 +8,16 @@ import {
   Headers,
   Param,
   Patch,
-  Post
+  Post,
+  Res,
+  UploadedFile,
+  UseInterceptors
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import type { Response } from "express";
 import { readSessionCookie } from "../auth/session-cookie";
 import { CardsService, PetCardInput, PetCardUpdate } from "./cards.service";
+import { PhotoStorageService } from "../photos/photo-storage.service";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -22,7 +28,7 @@ function cardId(value: string): string {
 
 @Controller("cards")
 export class CardsController {
-  constructor(private readonly cards: CardsService) {}
+  constructor(private readonly cards: CardsService, private readonly photos: PhotoStorageService) {}
 
   @Get()
   @Header("Cache-Control", "no-store")
@@ -87,5 +93,43 @@ export class CardsController {
     @Param("accountId") accountId: string
   ) {
     return this.cards.removeCollaborator(readSessionCookie(cookieHeader), cardId(id), cardId(accountId));
+  }
+
+  @Post(":id/photo")
+  @Header("Cache-Control", "no-store")
+  @UseInterceptors(FileInterceptor("photo", { limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
+  uploadPhoto(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @UploadedFile() file?: { buffer: Buffer }
+  ) {
+    if (!file) throw new BadRequestException("Selecciona una foto para continuar.");
+    return this.photos.uploadForCard(readSessionCookie(cookieHeader), cardId(id), file.buffer);
+  }
+
+  @Delete(":id/photo")
+  @Header("Cache-Control", "no-store")
+  async removePhoto(@Headers("cookie") cookieHeader: string | undefined, @Param("id") id: string) {
+    return this.photos.removeFromCard(readSessionCookie(cookieHeader), cardId(id));
+  }
+
+  @Get(":id/photo/:photoId")
+  @Header("Cache-Control", "no-store")
+  async getPhoto(
+    @Headers("cookie") cookieHeader: string | undefined,
+    @Param("id") id: string,
+    @Param("photoId") photoId: string,
+    @Res() response: Response
+  ): Promise<void> {
+    const { metadata, bytes } = await this.photos.readForCard(readSessionCookie(cookieHeader), cardId(id), cardId(photoId));
+    response.set({
+      "Content-Type": metadata.mimeType,
+      "Content-Length": String(bytes.length),
+      "Cache-Control": "private, no-store, max-age=0",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Disposition": `inline; filename="photo.${metadata.mimeType === "image/jpeg" ? "jpg" : metadata.mimeType.slice(6)}"`
+    });
+    response.send(bytes);
   }
 }

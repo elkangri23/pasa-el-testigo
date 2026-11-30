@@ -22,11 +22,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [ADR-005](../adr/005-fotos.md).
 
-**Entrega.** Aplicar ADR-005 tras la elección de almacenamiento. Validar, sanear y asociar copias a versiones y campos.
+**Entrega.** Aplicar ADR-005: volumen privado local, bytes cifrados, endpoint de carga/lectura de ficha y endpoint de lectura para invitación. Incluir una foto de identificación para la ficha de mascota y una referencia por versión publicada. Permitir cambiar o retirar la foto; la operación incrementa revisión y deja obsoleta la vista previa anterior.
 
-**Aceptación.** JPEG, PNG y WebP admitidos hasta el máximo de 5 MB. Una imagen inválida se rechaza. Una sesión retirada tampoco puede obtener la foto.
+**Aceptación.** JPEG, PNG y WebP válidos se admiten hasta 5 MiB; bytes no-imagen, formatos no admitidos, imágenes de más de 40 megapíxeles y archivos resultantes mayores se rechazan. El servidor recodifica, elimina metadatos y devuelve como máximo 2048 × 2048. Titular/editor puede cargar, reemplazar y retirar; lector no puede escribir y una cuenta ajena recibe `404`. GET de la ficha exige asignación. Solo el destinatario cuya selección incluye `photo` obtiene la imagen desde su sesión y versión actual. Cerrar/revocar sesión, revocar invitación o terminar el periodo impide recuperar el contenido, incluso repitiendo la URL. Las respuestas no se almacenan en caché. El archivo persistido está cifrado y ligado al ID mediante AES-256-GCM; la rotación de claves también rota fotos.
 
-**Evidencia.** Metadatos antes/después sin ubicación real y comprobación de retirada.
+**Evidencia.** [Acta T14](../evidencia/t14/acta.md): JPEG/PNG/WebP sintéticos, inválido, tamaño máximo, metadatos retirados, archivo cifrado, selección por invitación, cuenta no asignada, sesión retirada y respuesta sin caché; comandos y versión probada.
 
 <a id="t15"></a>
 ## T15 · Completar persona adulta y mayor
