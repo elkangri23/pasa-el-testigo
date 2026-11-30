@@ -52,12 +52,40 @@ const childFields: PetFieldDefinition[] = [
   { path: "exchange.note", label: "Intercambio · nota", protectedUntilStart: false }
 ];
 
-export const cardFields = [...commonFields, ...petFields, ...personFields, ...childFields];
+const spaceCommonFields: PetFieldDefinition[] = [
+  { path: "location.address", label: "Dirección", protectedUntilStart: false },
+  { path: "location.arrival", label: "Indicaciones de llegada", protectedUntilStart: false },
+  { path: "instructions", label: "Instrucciones generales", protectedUntilStart: false },
+  { path: "incident", label: "Incidencias y qué hacer", protectedUntilStart: false },
+  { path: "contact", label: "Contacto de referencia", protectedUntilStart: false }
+];
+
+const plantFields: PetFieldDefinition[] = [
+  { path: "plants", label: "Plantas y cuidados", protectedUntilStart: false }
+];
+
+const homeFields: PetFieldDefinition[] = [
+  ...spaceCommonFields
+];
+
+const businessFields: PetFieldDefinition[] = [
+  ...spaceCommonFields,
+  { path: "opening", label: "Instrucciones para abrir", protectedUntilStart: false },
+  { path: "closing", label: "Instrucciones para cerrar", protectedUntilStart: false },
+  { path: "equipment", label: "Equipos y precauciones", protectedUntilStart: false }
+];
+
+export const cardFields = [...commonFields, ...petFields, ...personFields, ...childFields, ...spaceCommonFields, ...plantFields, ...businessFields];
 const fieldsByPath = new Map(cardFields.map((field) => [field.path, field]));
 const petPathSet = new Set([...commonFields, ...petFields].map((field) => field.path));
 const adultPathSet = new Set([...commonFields, ...personFields.filter((field) => !field.path.startsWith("profile.functioning."))].map((field) => field.path));
 const olderAdultPathSet = new Set([...commonFields, ...personFields].map((field) => field.path));
 const childPathSet = new Set([...commonFields, ...personFields.filter((field) => !field.path.startsWith("profile.functioning.")), ...childFields].map((field) => field.path));
+const plantPathSet = new Set([...commonFields, ...plantFields].map((field) => field.path));
+const accessFields = petFields.filter((field) => field.path.startsWith("access."));
+const homePathSet = new Set([...commonFields, ...accessFields, ...homeFields].map((field) => field.path));
+const businessPathSet = new Set([...commonFields, ...accessFields, ...businessFields].map((field) => field.path));
+const dynamicZonePattern = /^zones\.[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function object(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -77,7 +105,11 @@ function fieldValues(payload: unknown, path: string): unknown[] {
   const source = object(payload);
   if (!source) return [];
   const parts = path.split(".");
-  if (parts.length > 1 && (parts[0] === "feeding" || parts[0] === "walks")) {
+  if (parts.length === 2 && parts[0] === "zones" && dynamicZonePattern.test(path)) {
+    const zones = Array.isArray(source.zones) ? source.zones as unknown[] : [];
+    return zones.filter((zone) => object(zone)?.id === parts[1] && hasValue(zone));
+  }
+  if (parts.length > 1 && ["feeding", "walks", "plants", "equipment", "incident"].includes(parts[0])) {
     const rows = Array.isArray(source[parts[0]]) ? source[parts[0]] as unknown[] : [];
     return rows.map((row) => object(row)?.[parts[1]]).filter(hasValue);
   }
@@ -87,16 +119,27 @@ function fieldValues(payload: unknown, path: string): unknown[] {
 }
 
 export function availableFields(payload: unknown, subtype: string): PetFieldDefinition[] {
-  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : petPathSet;
-  return cardFields.filter((field) => permitted.has(field.path) && fieldValues(payload, field.path).length > 0);
+  const source = object(payload);
+  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : subtype === "plant" ? plantPathSet : subtype === "home" ? homePathSet : subtype === "business" ? businessPathSet : petPathSet;
+  const fields = cardFields.filter((field) => permitted.has(field.path) && fieldValues(payload, field.path).length > 0);
+  if ((subtype === "home" || subtype === "business") && Array.isArray(source?.zones)) {
+    for (const entry of source.zones) {
+      const zone = object(entry);
+      if (typeof zone?.id !== "string" || !hasValue(zone)) continue;
+      fields.push({ path: `zones.${zone.id}`, label: `Zona · ${typeof zone.name === "string" ? zone.name : "sin nombre"}`, protectedUntilStart: false });
+    }
+  }
+  return fields;
 }
 
 export function validateSelectedFields(value: unknown, subtype?: string): string[] {
-  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : subtype ? petPathSet : new Set(fieldsByPath.keys());
-  if (!Array.isArray(value) || value.length > permitted.size) {
+  const permitted = subtype === "adult" ? adultPathSet : subtype === "older_adult" ? olderAdultPathSet : subtype === "child" ? childPathSet : subtype === "plant" ? plantPathSet : subtype === "home" ? homePathSet : subtype === "business" ? businessPathSet : subtype ? petPathSet : new Set(fieldsByPath.keys());
+  if (!Array.isArray(value) || value.length > permitted.size + 12) {
     throw new BadRequestException("La selección de campos no es válida.");
   }
-  if (value.some((path) => typeof path !== "string" || !permitted.has(path))) {
+  if (value.some((path) => typeof path !== "string" || (
+    !permitted.has(path) && !((subtype === "home" || subtype === "business") && dynamicZonePattern.test(path))
+  ))) {
     throw new BadRequestException("La selección contiene un campo no permitido.");
   }
   const selected = value as string[];
@@ -108,6 +151,15 @@ export function validateSelectedFields(value: unknown, subtype?: string): string
 
 function assignPath(target: Record<string, unknown>, source: Record<string, unknown>, path: string) {
   const parts = path.split(".");
+  if (parts.length === 2 && parts[0] === "zones" && dynamicZonePattern.test(path)) {
+    const zones = Array.isArray(source.zones) ? source.zones as unknown[] : [];
+    const zone = zones.find((entry) => object(entry)?.id === parts[1]);
+    if (zone) {
+      const existing = Array.isArray(target.zones) ? target.zones as unknown[] : [];
+      target.zones = [...existing.filter((entry) => object(entry)?.id !== parts[1]), zone];
+    }
+    return;
+  }
   if (parts.length > 1 && (parts[0] === "feeding" || parts[0] === "walks")) {
     const [section, field] = parts;
     const rows = Array.isArray(source[section]) ? source[section] as unknown[] : [];
@@ -139,7 +191,12 @@ export function projectPetCard(payload: unknown, selectedPaths: string[], starts
   const withheld: Array<{ path: string; label: string; availableAt: string }> = [];
   const included: string[] = [];
   for (const path of selectedPaths) {
-    const definition = fieldsByPath.get(path);
+    const definition = fieldsByPath.get(path) ?? (dynamicZonePattern.test(path)
+      ? (() => {
+          const zone = (Array.isArray(source.zones) ? source.zones : []).map(object).find((entry) => entry?.id === path.split(".")[1]);
+          return zone ? { path, label: `Zona · ${typeof zone.name === "string" ? zone.name : "sin nombre"}`, protectedUntilStart: false } : undefined;
+        })()
+      : undefined);
     if (!definition || fieldValues(source, path).length === 0) continue;
     if (moment === "before" && definition.protectedUntilStart) {
       withheld.push({ path, label: definition.label, availableAt: startsAt });

@@ -502,6 +502,102 @@ async function verifyChildExchanges(cookie, childCardId) {
   assert.equal(previews[1].item, "Abrigo del segundo viernes");
 }
 
+async function verifySpaceCards(cookie, childCardId) {
+  const plantResponse = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "space", subtype: "plant", payload: {
+      name: "Balcón de prueba",
+      plants: [
+        { name: "Albahaca de prueba", location: "Maceta izquierda", care: [{ action: "Regar", amount: 150, unit: "ml", frequency: "Cada dos días" }] },
+        { name: "Romero de prueba", location: "Maceta derecha", care: [{ action: "Regar", amount: 60, unit: "ml", frequency: "Cada semana" }] }
+      ]
+    } })
+  });
+  assert.equal(plantResponse.status, 201, await plantResponse.clone().text());
+  const plant = await plantResponse.json();
+  assert.equal(plant.category, "space");
+  assert.equal(plant.payload.plants[0].care[0].amount, 150);
+
+  const homeResponse = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "space", subtype: "home", payload: {
+      name: "Vivienda de prueba", linkedCards: [plant.id],
+      location: { address: "Dirección ficticia 20", arrival: "Timbre de prueba" },
+      access: { entryInstructions: "Entrada de prueba", code: "CODIGO-ESPACIO-SINTETICO", alarmCode: "", keyLocation: "Caja de prueba" },
+      zones: [{ name: "Balcón", instructions: "Regar las macetas" }, { name: "Dormitorio", instructions: "Zona privada sintética" }]
+    } })
+  });
+  assert.equal(homeResponse.status, 201, await homeResponse.clone().text());
+  const home = await homeResponse.json();
+  const balconyId = home.payload.zones.find((zone) => zone.name === "Balcón").id;
+  const bedroomId = home.payload.zones.find((zone) => zone.name === "Dormitorio").id;
+
+  const invalidLink = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "space", subtype: "home", payload: { name: "Vínculo inválido", linkedCards: [childCardId] } })
+  });
+  assert.equal(invalidLink.status, 400);
+
+  const recipientEmail = "espacio-" + randomUUID() + "@example.invalid";
+  syntheticEmails.push(recipientEmail);
+  const created = await fetch(apiBase + "/handoffs", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      cardIds: [home.id], startLocal: "2027-06-01T09:00", endLocal: "2027-06-01T18:00",
+      timeZone: "Europe/Madrid", note: "Relevo de espacio ficticio",
+      recipients: [{ name: "Cuidadora de prueba", email: recipientEmail }]
+    })
+  });
+  assert.equal(created.status, 201, await created.clone().text());
+  const draft = await created.json();
+  const fieldsResponse = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/fields", { headers: { Cookie: cookie } });
+  assert.equal(fieldsResponse.status, 200);
+  const fields = (await fieldsResponse.json()).find((card) => card.id === home.id).fields;
+  assert.ok(fields.some((field) => field.path === "zones." + balconyId && field.label === "Zona · Balcón"));
+  assert.ok(fields.some((field) => field.path === "zones." + bedroomId && field.label === "Zona · Dormitorio"));
+  assert.ok(fields.some((field) => field.path === "access.code" && field.protectedUntilStart));
+  assert.equal(fields.some((field) => field.path === "linkedCards"), false);
+
+  const invalidSelection = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/selections", {
+    method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: draft.revision, selections: [{ recipientId: draft.recipients[0].id, cards: [{ cardId: home.id, fields: ["feeding.food"] }] }] })
+  });
+  assert.equal(invalidSelection.status, 400);
+  const selected = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/selections", {
+    method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: draft.revision, selections: [{ recipientId: draft.recipients[0].id, cards: [{ cardId: home.id, fields: ["name", "zones." + balconyId, "access.code"] }] }] })
+  });
+  assert.equal(selected.status, 200, await selected.clone().text());
+  const current = await selected.json();
+  const previewResponse = await fetch(apiBase + "/handoffs/" + encodeURIComponent(draft.id) + "/preview", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ revision: current.revision, recipientId: draft.recipients[0].id })
+  });
+  assert.equal(previewResponse.status, 201, await previewResponse.clone().text());
+  const preview = await previewResponse.json();
+  assert.deepEqual(preview.before.cards[0].payload.zones.map((zone) => zone.name), ["Balcón"]);
+  assert.equal(preview.before.cards[0].payload.access?.code, undefined);
+  assert.ok(preview.before.cards[0].withheld.some((field) => field.path === "access.code"));
+  assert.deepEqual(preview.during.cards[0].payload.zones.map((zone) => zone.name), ["Balcón"]);
+  assert.equal(preview.during.cards[0].payload.access.code, "CODIGO-ESPACIO-SINTETICO");
+  assert.equal(preview.during.cards[0].payload.linkedCards, undefined);
+  assert.equal(preview.during.cards.length, 1);
+
+  const businessResponse = await fetch(apiBase + "/cards", {
+    method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ category: "space", subtype: "business", payload: {
+      name: "Local de prueba", opening: "Abrir la puerta lateral", closing: "Apagar las luces",
+      zones: [{ name: "Almacén", permission: "Solo personal autorizado" }],
+      equipment: [{ name: "Termostato", location: "Pasillo", precautions: "No desconectar" }]
+    } })
+  });
+  assert.equal(businessResponse.status, 201, await businessResponse.clone().text());
+  const business = await businessResponse.json();
+  assert.equal(business.payload.opening, "Abrir la puerta lateral");
+  assert.equal(business.payload.closing, "Apagar las luces");
+  assert.equal(business.payload.equipment[0].precautions, "No desconectar");
+}
+
 async function verifyPersonHandoff(cookie, olderCardId) {
   const emails = ["salud-" + randomUUID() + "@example.invalid", "rutina-" + randomUUID() + "@example.invalid"];
   syntheticEmails.push(...emails);
@@ -1149,6 +1245,7 @@ try {
   const cardFixture = await verifyCards(initialCookie);
   const personFixture = await verifyPersonCards(initialCookie);
   await verifyChildExchanges(initialCookie, personFixture.childCardId);
+  await verifySpaceCards(initialCookie, personFixture.childCardId);
   await verifyHandoffs(initialCookie, cardFixture.cardId, cardFixture.otherCookie, cardFixture.photoId);
   await verifyPersonHandoff(initialCookie, personFixture.olderCardId);
   await verifyPersonNonApplicable(initialCookie, personFixture.olderCardId);

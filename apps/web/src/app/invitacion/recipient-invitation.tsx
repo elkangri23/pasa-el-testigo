@@ -40,6 +40,19 @@ const fieldLabels: Record<string, string> = {
   "profile.authorizedContacts": "Contactos autorizados",
   "exchange.belongings": "Intercambio · pertenencias",
   "exchange.note": "Intercambio · nota",
+  "location.address": "Dirección",
+  "location.arrival": "Indicaciones de llegada",
+  "access.entryInstructions": "Acceso · instrucciones de entrada",
+  "access.code": "Acceso · código de entrada",
+  "access.alarmCode": "Acceso · código de alarma",
+  "access.keyLocation": "Acceso · dónde están las llaves",
+  plants: "Plantas y cuidados",
+  instructions: "Instrucciones generales",
+  opening: "Instrucciones para abrir",
+  closing: "Instrucciones para cerrar",
+  equipment: "Equipos y precauciones",
+  incident: "Incidencias y qué hacer",
+  contact: "Contacto de referencia",
   "feeding.food": "Alimentación · comida",
   "feeding.quantity": "Alimentación · cantidad",
   "feeding.unit": "Alimentación · unidad",
@@ -57,11 +70,7 @@ const fieldLabels: Record<string, string> = {
   "veterinarians.nearby.name": "Veterinario alternativo · nombre",
   "veterinarians.nearby.phone": "Veterinario alternativo · teléfono",
   "veterinarians.nearby.address": "Veterinario alternativo · dirección",
-  "veterinarians.nearby.hours": "Veterinario alternativo · horario",
-  "access.entryInstructions": "Acceso · instrucciones de entrada",
-  "access.code": "Acceso · código de entrada",
-  "access.alarmCode": "Acceso · código de alarma",
-  "access.keyLocation": "Acceso · dónde están las llaves"
+  "veterinarians.nearby.hours": "Veterinario alternativo · horario"
 };
 
 const structuredLabels: Record<string, string> = {
@@ -72,7 +81,11 @@ const structuredLabels: Record<string, string> = {
   consult: "A quién consultar", relationship: "Relación", phone: "Teléfono", email: "Correo",
   notes: "Notas", situation: "Situación", action: "Qué hacer", level: "Nivel", meaning: "Significado",
   note: "Nota", purpose: "Motivo de contacto", handoffInstructions: "Entrega o recogida",
-  status: "Qué ocurre", item: "Pertenencia"
+  status: "Qué ocurre", item: "Pertenencia", species: "Especie", care: "Cuidados",
+  amount: "Cantidad", unit: "Unidad", durationMinutes: "Duración (minutos)", day: "Día o franja",
+  frequency: "Frecuencia", light: "Luz o ubicación especial", precautions: "Precauciones",
+  supplies: "Dónde encontrar útiles", permission: "Acceso permitido", restrictions: "Restricciones",
+  address: "Dirección", arrival: "Indicaciones de llegada"
 };
 
 function formatStructuredValue(value: unknown): string[] {
@@ -98,6 +111,10 @@ function formatStructuredValue(value: unknown): string[] {
 
 function valuesAtPath(payload: Record<string, unknown>, path: string): string[] {
   const parts = path.split(".");
+  if (parts.length === 2 && parts[0] === "zones") {
+    const zones = Array.isArray(payload.zones) ? payload.zones as Array<Record<string, unknown>> : [];
+    return formatStructuredValue(zones.find((zone) => zone.id === parts[1]));
+  }
   if (parts[0] === "feeding" || parts[0] === "walks") {
     const rows = Array.isArray(payload[parts[0]]) ? payload[parts[0]] as Array<Record<string, unknown>> : [];
     return rows.flatMap((row) => {
@@ -220,7 +237,10 @@ export function RecipientInvitation() {
             {card.includedFields.filter((path) => path !== "name").map((path) => {
               const values = valuesAtPath(card.payload, path);
               if (!values.length) return null;
-              const label = fieldLabels[path] ?? path;
+              const zoneId = path.startsWith("zones.") ? path.slice("zones.".length) : "";
+              const zones = Array.isArray(card.payload.zones) ? card.payload.zones as Array<Record<string, unknown>> : [];
+              const zone = zones.find((entry) => entry.id === zoneId);
+              const label = fieldLabels[path] ?? (zone ? `Zona · ${typeof zone.name === "string" ? zone.name : "sin nombre"}` : path);
               return <div key={path}><dt>{label}</dt><dd>{values.map((value, valueIndex) => {
                 const isPhone = path.endsWith(".phone");
                 const isEmail = path.endsWith(".email");
