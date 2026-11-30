@@ -31,11 +31,11 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Lectura específica.** [ADR-006](../adr/006-calendario.md).
 
-**Entrega.** Guardar borrador con una o más fichas disponibles, inicio, fin, zona y notas del periodo. Admitir dos destinatarios independientes.
+**Entrega.** Guardar y reabrir un borrador con fichas propias, periodo puntual y zona IANA del lugar. Guardar la nota de ocasión aparte de la ficha y hasta dos destinatarios independientes.
 
-**Aceptación.** Un fin anterior o igual al inicio se rechaza. Volver un paso conserva los cambios y la nota no altera la ficha base.
+**Aceptación.** Con sesión de titular, se exige seleccionar una o más fichas disponibles. `fin <= inicio`, zona no válida y hora inexistente o duplicada por cambio horario se rechazan. Una nota de ocasión se recupera en el borrador y no cambia la ficha. Dos destinatarios conservan orden, nombre y correo propios. Volver al paso anterior persiste selección, periodo y nota. Tras abrir de nuevo el borrador, sus campos siguen intactos. Los cambios se guardan automáticamente tras 700 ms de pausa. Otra cuenta recibe `404`; una revisión obsoleta recibe `409`.
 
-**Evidencia.** Borrador reabierto y caso de intervalo inválido.
+**Evidencia.** Verificado el 30 de noviembre de 2026 con `pnpm build`, `pnpm crypto:verify` y `pnpm auth:verify`. Compose aplica las migraciones 0005 y 0006. La integración registra una cuenta sintética, persiste y reabre el borrador, comprueba inicio/fin y zonas horarias ambigua/inexistente, conserva dos destinatarios ordenados y cifra su nombre/correo junto con la nota. También comprueba conflicto `409`, sesión ausente, aislamiento por titular y que la nota no altera la ficha. Los registros sintéticos se eliminan al terminar; `docker compose down` conserva el volumen local.
 
 <a id="t07"></a>
 ## T07 · Seleccionar campos y previsualizar

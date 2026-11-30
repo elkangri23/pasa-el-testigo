@@ -1,0 +1,252 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FormEvent, useEffect, useRef, useState } from "react";
+
+const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
+type Card = { id: string; name: string; subtype: string };
+type Recipient = { name: string; email: string };
+type Draft = {
+  id: string; startsAt: string; endsAt: string; timeZone: string; note: string;
+  cardIds: string[]; recipients: Recipient[]; revision: number;
+};
+
+function defaultLocalDate(dayOffset: number, hour: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + dayOffset);
+  date.setHours(hour, 0, 0, 0);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function inputForZone(instant: string, timeZone: string): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone, calendar: "iso8601", numberingSystem: "latn", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+  }).formatToParts(new Date(instant)).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+function messageFrom(body: unknown, fallback: string): string {
+  if (body && typeof body === "object" && "message" in body) {
+    const message = (body as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+    if (Array.isArray(message)) return message.join(" ");
+  }
+  return fallback;
+}
+
+export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffId?: string; initialStep?: 1 | 2 }) {
+  const router = useRouter();
+  const [cards, setCards] = useState<Card[]>([]);
+  const [id, setId] = useState(handoffId ?? "");
+  const [selectedCards, setSelectedCards] = useState<string[]>([]);
+  const [timeZone, setTimeZone] = useState("Europe/Madrid");
+  const [startLocal, setStartLocal] = useState("");
+  const [endLocal, setEndLocal] = useState("");
+  const [note, setNote] = useState("");
+  const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const [step, setStep] = useState<1 | 2>(initialStep);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const idRef = useRef(handoffId ?? "");
+  const revisionRef = useRef(0);
+  const savedSnapshot = useRef("");
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  const draftPayload = useRef({ cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients });
+  const saveLatest = useRef<() => Promise<boolean>>(async () => false);
+  draftPayload.current = { cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients };
+
+  useEffect(() => {
+    const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid";
+    setTimeZone(deviceZone);
+    setStartLocal(defaultLocalDate(1, 16));
+    setEndLocal(defaultLocalDate(2, 11));
+    const load = async () => {
+      try {
+        const [cardResponse, draftResponse] = await Promise.all([
+          fetch(`${apiBase}/cards`, { credentials: "include", cache: "no-store" }),
+          handoffId ? fetch(`${apiBase}/handoffs/${encodeURIComponent(handoffId)}`, { credentials: "include", cache: "no-store" }) : Promise.resolve(null)
+        ]);
+        if (cardResponse.status === 401 || draftResponse?.status === 401) { window.location.replace("/acceso"); return; }
+        if (!cardResponse.ok) throw new Error("No se han podido cargar tus fichas.");
+        const available = await cardResponse.json() as Card[];
+        setCards(available);
+        if (draftResponse) {
+          if (!draftResponse.ok) throw new Error("No se ha podido abrir este borrador.");
+          const draft = await draftResponse.json() as Draft;
+          setId(draft.id);
+          idRef.current = draft.id;
+          revisionRef.current = draft.revision;
+          setSelectedCards(draft.cardIds);
+          setTimeZone(draft.timeZone);
+          setStartLocal(inputForZone(draft.startsAt, draft.timeZone));
+          setEndLocal(inputForZone(draft.endsAt, draft.timeZone));
+          setNote(draft.note);
+          setRecipients(draft.recipients);
+          savedSnapshot.current = JSON.stringify({
+            cardIds: draft.cardIds,
+            startLocal: inputForZone(draft.startsAt, draft.timeZone),
+            endLocal: inputForZone(draft.endsAt, draft.timeZone),
+            timeZone: draft.timeZone,
+            note: draft.note,
+            recipients: draft.recipients
+          });
+        }
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "No se han podido cargar los datos.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    void load();
+  }, [handoffId]);
+
+  async function saveDraft(): Promise<boolean> {
+    if (inFlight.current) {
+      const previousResult = await inFlight.current;
+      if (!previousResult) return false;
+      if (JSON.stringify(draftPayload.current) !== savedSnapshot.current) return saveDraft();
+      return true;
+    }
+    const current = draftPayload.current;
+    const nonEmptyRecipients = current.recipients.filter((recipient) => recipient.name.trim() || recipient.email.trim());
+    const data = { ...current, recipients: nonEmptyRecipients };
+    const snapshot = JSON.stringify(data);
+    if (snapshot === savedSnapshot.current) return true;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    const task = (async () => {
+      try {
+        const currentId = idRef.current;
+        const response = await fetch(currentId ? `${apiBase}/handoffs/${encodeURIComponent(currentId)}` : `${apiBase}/handoffs`, {
+        method: currentId ? "PATCH" : "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(currentId ? { ...data, revision: revisionRef.current } : data)
+        });
+        if (response.status === 401) { window.location.replace("/acceso"); return false; }
+        const result = await response.json().catch(() => ({})) as Partial<Draft> & { message?: unknown };
+        if (!response.ok) throw new Error(messageFrom(result, "No se ha podido guardar el borrador."));
+        if (!result.id || !result.revision) throw new Error("La respuesta no confirmó el guardado.");
+        idRef.current = result.id;
+        revisionRef.current = result.revision;
+        setId(result.id);
+        savedSnapshot.current = snapshot;
+        setMessage("Borrador guardado. Puedes volver y continuar más tarde.");
+        if (!currentId) router.replace(`/relevos/${result.id}?paso=${step === 1 ? 1 : 2}`);
+        return true;
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "No se ha podido guardar el borrador.");
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    })();
+    inFlight.current = task;
+    const succeeded = await task;
+    inFlight.current = null;
+    if (succeeded && JSON.stringify(draftPayload.current) !== savedSnapshot.current) return saveDraft();
+    return succeeded;
+  }
+
+  saveLatest.current = saveDraft;
+
+  useEffect(() => {
+    if (loading || selectedCards.length === 0 || !startLocal || !endLocal) return;
+    const hasIncompleteRecipient = recipients.some((recipient) =>
+      Boolean(recipient.name.trim() || recipient.email.trim()) && !(recipient.name.trim() && recipient.email.trim())
+    );
+    if (hasIncompleteRecipient || JSON.stringify(draftPayload.current) === savedSnapshot.current) return;
+    const timer = window.setTimeout(() => void saveLatest.current(), 700);
+    return () => window.clearTimeout(timer);
+  }, [loading, selectedCards, startLocal, endLocal, timeZone, note, recipients]);
+
+  async function continueToRecipients(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const succeeded = await saveDraft();
+    if (succeeded) {
+      setStep(2);
+      if (id) router.replace(`/relevos/${id}?paso=2`);
+    }
+  }
+
+  async function returnToPeriod() {
+    const succeeded = await saveDraft();
+    if (succeeded) {
+      setStep(1);
+      if (id) router.replace(`/relevos/${id}?paso=1`);
+    }
+  }
+
+  function saveRecipients(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void saveDraft();
+  }
+
+  function toggleCard(cardId: string) {
+    setSelectedCards((current) => current.includes(cardId) ? current.filter((id) => id !== cardId) : [...current, cardId]);
+  }
+
+  return (
+    <main className="workspace-page">
+      <header className="workspace-header">
+        <Link className="back-link" href={id ? "/relevos" : "/fichas"}>← {id ? "Mis borradores" : "Mis fichas"}</Link>
+        <p className="eyebrow">Relevo puntual · Paso {step} de 2</p>
+        <h1>{step === 1 ? "¿Qué hay que cuidar y cuándo?" : "¿Quién recibirá el relevo?"}</h1>
+        <p className="description">{step === 1 ? "Elige fichas, horario del lugar y una nota para esta ocasión." : "Cada destinatario tendrá su propia invitación en las siguientes etapas."}</p>
+      </header>
+      {error ? <p className="form-error workspace-error" role="alert">{error}</p> : null}
+      {message ? <p className="success-message" role="status">{message}</p> : null}
+      {loading ? <p className="field-help">Cargando…</p> : cards.length === 0 ? (
+        <div className="empty-state"><h2>Primero necesitas una ficha</h2><p className="field-help">Crea al menos una ficha y después vuelve a preparar el relevo.</p><Link className="primary-action" href="/fichas/nueva">Crear ficha</Link></div>
+      ) : step === 1 ? (
+        <form className="card-editor" onSubmit={continueToRecipients}>
+          <section className="editor-section">
+            <h2>Fichas para este relevo</h2>
+            <p className="field-help">Solo se incluirán las fichas que marques.</p>
+            <div className="selection-list">{cards.map((card) => <label className="selection-option" key={card.id}>
+              <input type="checkbox" checked={selectedCards.includes(card.id)} onChange={() => toggleCard(card.id)} />
+              <span><strong>{card.name}</strong><small>Mascota</small></span>
+            </label>)}</div>
+          </section>
+          <section className="editor-section">
+            <h2>Periodo y lugar</h2>
+            <label htmlFor="time-zone">Zona horaria del lugar</label>
+            <input autoComplete="off" id="time-zone" maxLength={80} required value={timeZone} onChange={(event) => setTimeZone(event.target.value)} />
+            <p className="field-help">Proponemos la zona de este dispositivo. Puedes cambiarla por una zona IANA, por ejemplo Europe/Madrid.</p>
+            <div className="field-grid">
+              <label>Inicio<input required type="datetime-local" value={startLocal} onChange={(event) => setStartLocal(event.target.value)} /></label>
+              <label>Fin<input required type="datetime-local" value={endLocal} onChange={(event) => setEndLocal(event.target.value)} /></label>
+            </div>
+            <label htmlFor="period-note">Nota de esta ocasión (opcional)</label>
+            <textarea id="period-note" maxLength={2000} rows={4} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Por ejemplo, la comida está ya medida en recipientes." />
+            <p className="field-help">Esta nota pertenece al relevo y no cambia las fichas.</p>
+          </section>
+          <div className="wizard-actions"><Link className="secondary-action" href="/fichas">Cancelar</Link><button className="primary-action" disabled={busy || selectedCards.length === 0} type="submit">{busy ? "Guardando…" : "Guardar y continuar"}</button></div>
+        </form>
+      ) : (
+        <form className="card-editor" onSubmit={saveRecipients}>
+          <section className="editor-section">
+            <h2>Destinatarios independientes</h2>
+            <p className="field-help">Cada persona se guardará por separado. El acceso y las selecciones se configurarán en un paso posterior.</p>
+            {recipients.map((recipient, index) => <fieldset className="repeat-card" key={`recipient-${index}`}>
+              <legend>Persona {index + 1}</legend>
+              <div className="field-grid">
+                <label>Nombre<input autoComplete="name" maxLength={120} value={recipient.name} onChange={(event) => setRecipients((current) => current.map((item, row) => row === index ? { ...item, name: event.target.value } : item))} /></label>
+                <label>Correo electrónico<input autoComplete="email" maxLength={254} type="email" value={recipient.email} onChange={(event) => setRecipients((current) => current.map((item, row) => row === index ? { ...item, email: event.target.value } : item))} /></label>
+              </div>
+              <button className="text-action danger-action" type="button" onClick={() => setRecipients((current) => current.filter((_, row) => row !== index))}>Quitar destinatario</button>
+            </fieldset>)}
+            {recipients.length < 2 ? <button className="small-action" type="button" onClick={() => setRecipients((current) => [...current, { name: "", email: "" }])}>Añadir otra persona</button> : null}
+            {recipients.length === 0 ? <p className="empty-inline">Aún no has añadido destinatarios.</p> : null}
+          </section>
+          <div className="wizard-actions"><button className="secondary-action" disabled={busy} onClick={() => void returnToPeriod()} type="button">← Volver al periodo</button><button className="primary-action" disabled={busy} type="submit">{busy ? "Guardando…" : "Guardar borrador"}</button></div>
+        </form>
+      )}
+    </main>
+  );
+}

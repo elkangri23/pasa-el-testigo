@@ -353,6 +353,77 @@ h1 {
   font: inherit;
 }
 
+.card-editor textarea {
+  width: 100%;
+  min-height: 6rem;
+  padding: 0.75rem;
+  border: 1px solid #74877f;
+  border-radius: 0.45rem;
+  background: white;
+  color: #18312c;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.card-editor textarea:focus-visible {
+  outline: 3px solid #d38b38;
+  outline-offset: 2px;
+}
+
+.selection-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.selection-option {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 4.25rem;
+  padding: 0.8rem;
+  border: 1px solid #d6ded8;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+
+.selection-option input {
+  width: 1.25rem;
+  min-height: 1.25rem;
+  accent-color: #245548;
+}
+
+.selection-option strong,
+.selection-option small {
+  display: block;
+}
+
+.selection-option small {
+  margin-top: 0.2rem;
+  color: #60736d;
+  font-weight: 400;
+}
+
+.wizard-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.wizard-actions button,
+.wizard-actions a {
+  cursor: pointer;
+  font: inherit;
+}
+
+.success-message {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border-radius: 0.4rem;
+  background: #e9f1eb;
+  color: #245548;
+}
+
 .section-heading {
   display: flex;
   align-items: flex-start;
