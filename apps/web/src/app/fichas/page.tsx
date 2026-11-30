@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -29,7 +30,7 @@ export default function CardsPage() {
 
   useEffect(() => {
     loadCards()
-      .catch((caught) => setError(caught instanceof Error ? caught.message : "No se han podido cargar tus fichas."))
+      .catch((caught) => setError(userFacingError(caught, "No se han podido cargar tus fichas.")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -41,7 +42,7 @@ export default function CardsPage() {
       await loadCards();
       setNotice(card.archivedAt ? "Ficha recuperada." : "Ficha archivada. Los relevos ya preparados siguen disponibles.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido actualizar el estado de la ficha.");
+      setError(userFacingError(caught, "No se ha podido actualizar el estado de la ficha."));
     } finally { setBusyCard(""); }
   }
 
@@ -52,7 +53,7 @@ export default function CardsPage() {
       if (!response.ok) throw new Error("No se ha podido calcular el impacto del borrado.");
       setPendingDelete(await response.json() as DeletionImpact);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido calcular el impacto del borrado.");
+      setError(userFacingError(caught, "No se ha podido calcular el impacto del borrado."));
     } finally { setBusyCard(""); }
   }
 
@@ -73,14 +74,14 @@ export default function CardsPage() {
       setCards((previous) => previous.filter((item) => item.id !== card.id));
       setNotice("Ficha y fotos eliminadas. Los relevos afectados ya no incluyen esta ficha.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido eliminar la ficha.");
+      setError(userFacingError(caught, "No se ha podido eliminar la ficha."));
     } finally { setBusyCard(""); }
   }
 
   const visibleCards = cards.filter((card) => Boolean(card.archivedAt) === showArchived && (typeFilter === "all" || card.category === typeFilter));
 
   return (
-    <main className="workspace-page">
+    <main className="workspace-page" id="workspace-main" tabIndex={-1}>
       <header className="workspace-header">
         <Link className="back-link" href="/cuenta">Pasa el Testigo</Link>
         <p className="eyebrow">Tus fichas</p>

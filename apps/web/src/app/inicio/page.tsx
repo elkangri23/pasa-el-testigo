@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -28,7 +29,7 @@ export default function DashboardPage() {
       if (!session.ok || !cardResponse.ok || !handoffResponse.ok) throw new Error("No se ha podido cargar el resumen.");
       const [nextCards, nextHandoffs] = await Promise.all([cardResponse.json(), handoffResponse.json()]) as [CardSummary[], HandoffSummary[]];
       if (active) { setCards(nextCards); setHandoffs(nextHandoffs); }
-    }).catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : "No se ha podido cargar el resumen."); })
+    }).catch((caught) => { if (active) setError(userFacingError(caught, "No se ha podido cargar el resumen.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -37,7 +38,7 @@ export default function DashboardPage() {
   const pending = handoffs.filter((item) => item.pendingReceipts > 0 && item.state !== "completed");
   const cardCountByCategory = cards.reduce<Record<string, number>>((counts, card) => ({ ...counts, [card.category]: (counts[card.category] ?? 0) + 1 }), {});
 
-  return <main className="workspace-page">
+  return <main className="workspace-page" id="workspace-main" tabIndex={-1}>
     <header className="workspace-header"><p className="eyebrow">Inicio</p><h1>Tu resumen</h1><p className="description">Próximos relevos, confirmaciones y acceso rápido a tus fichas.</p></header>
     {error ? <p className="form-error" role="alert">{error}</p> : null}
     {loading ? <p className="field-help" role="status">Cargando resumen…</p> : null}

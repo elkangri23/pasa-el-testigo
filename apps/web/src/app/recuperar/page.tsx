@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
@@ -18,7 +19,7 @@ export default function RecoverAccountPage() {
       if (!response.ok) throw new Error("No se ha podido procesar la solicitud. Inténtalo más tarde.");
       setNotice("Si la dirección corresponde a una cuenta, recibirás un enlace para continuar. Revisa también la carpeta de correo no deseado.");
       setEmail("");
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "No se ha podido procesar la solicitud."); }
+    } catch (caught) { setError(userFacingError(caught, "No se ha podido procesar la solicitud.")); }
     finally { setBusy(false); }
   }
 

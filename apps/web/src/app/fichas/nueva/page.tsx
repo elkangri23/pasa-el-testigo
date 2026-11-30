@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../../user-facing-error";
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
@@ -42,14 +43,14 @@ export default function NewCardPage() {
       const card = await response.json() as { id: string };
       window.location.assign(`/fichas/${card.id}`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se ha podido crear la ficha.");
+      setError(userFacingError(caught, "No se ha podido crear la ficha."));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <main className="auth-page">
+    <main className="auth-page" id="workspace-main" tabIndex={-1}>
       <section className="auth-card" aria-labelledby="page-title">
         <Link className="back-link" href="/fichas">← Tus fichas</Link>
         <p className="eyebrow">Nueva ficha</p>

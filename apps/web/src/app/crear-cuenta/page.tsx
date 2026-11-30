@@ -1,4 +1,5 @@
 "use client";
+import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
 import { FormEvent, useState } from "react";
@@ -32,7 +33,7 @@ export default function CreateAccountPage() {
       setMessage(result.message ?? "Si puedes registrar esta dirección, recibirás un código en tu correo.");
       setStep("verification");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se pudo solicitar el código.");
+      setError(userFacingError(caught, "No se pudo solicitar el código."));
     } finally {
       setBusy(false);
     }
@@ -55,7 +56,7 @@ export default function CreateAccountPage() {
       }
       window.location.assign("/cuenta");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se pudo completar el registro.");
+      setError(userFacingError(caught, "No se pudo completar el registro."));
     } finally {
       setBusy(false);
     }
@@ -77,7 +78,7 @@ export default function CreateAccountPage() {
       setCode("");
       setMessage("Hemos sustituido el código anterior. Revisa el correo para usar el nuevo.");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "No se pudo solicitar otro código.");
+      setError(userFacingError(caught, "No se pudo solicitar otro código."));
     } finally {
       setBusy(false);
     }

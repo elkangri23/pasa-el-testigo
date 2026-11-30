@@ -1,0 +1,96 @@
+# Informe T31 · Auditoría de producto, privacidad, seguridad y accesibilidad
+
+**Fecha:** 30-11-2026  
+**Código revisado:** `main` en `fd61cd3` y los cambios de auditoría de la rama `feat/t31-auditoria`.  
+**Entorno:** Windows, Node 24, pnpm 12, navegador Chromium y Docker Compose local.  
+**Datos:** buzones, cuentas, contraseñas, fotos, direcciones y claves generadas para prueba; sin usuarios ni proveedores reales.  
+**Resultado:** **no apto para abrir una instancia pública todavía**. La auditoría encontró y corrigió tres defectos de interfaz/cabeceras. Faltan revisiones manuales especializadas y comprobar el entorno real de publicación.
+
+## Alcance y método
+
+Se revisaron las once áreas A01–A11 del [plan de auditoría](../../auditoria/plan.md), las trece CA de v1.2 y los cinco ejemplos de §18 mediante lectura de código/configuración, evidencias previas de T04–T30, comprobaciones automatizadas y una exploración manual limitada con teclado y árbol de accesibilidad. La matriz no es un certificado de conformidad ni un pentest.
+
+Como referencias de seguridad se usaron [OWASP ASVS 5.0.0](https://asvs.owasp.org/) y [OWASP Top 10:2025](https://owasp.org/Top10/2025/). Para accesibilidad se tomó [WCAG 2.2](https://www.w3.org/TR/WCAG22/), criterios aplicables de nivel A y AA. Estas versiones sirven para orientar controles; no se declara que cada requisito haya sido verificado.
+
+La prueba integral `pnpm auth:verify` corrió en una instancia Compose nueva, con PostgreSQL y Mailpit propios, claves aleatorias en memoria y puertos distintos a los del entorno local existente. Se eliminaron sus contenedores, red y volumen al finalizar. No se conectó esa prueba ni el navegador a la base de datos habitual. Google real, correo externo, autenticador físico y VPS no participaron.
+
+## Evidencia ejecutada en T31
+
+| Comprobación | Resultado observado |
+|---|---|
+| `pnpm build` | Correcto después de los cambios; compilan contratos, Next.js y API. |
+| `pnpm auth:verify` | Correcto en el stack sintético. Recorre registro, cierre/cancelación/supresión, retención, denuncias y bloqueos, exportaciones, recuperación, sesiones, MFA/TOTP, passkeys, colaboración, fichas, fotos, cambios, recepciones, invitaciones, vencimiento y revocación. |
+| `pnpm crypto:verify` | Correcto en el stack sintético: cifrado de campos y fotos, asociación a contexto, persistencia y rotación reanudable. |
+| `pnpm calendar:verify` | Correcto: reglas civiles, cambio estacional, hora local, hora inexistente o ambigua y límite de serie. |
+| `pnpm audit --prod` | «No known vulnerabilities found» en las dependencias de producción del lockfile consultado. No sustituye SAST, DAST ni una revisión del proveedor. |
+| Cabeceras de Next.js | `/`, `/privacidad` y `/cuenta` devolvieron `nosniff`, `no-referrer`, `X-Frame-Options: DENY`, `frame-ancestors 'none'` y `Permissions-Policy` restrictiva; no se expuso `X-Powered-By`. |
+| Cabeceras de API | `/api/v1/health/live` respondió `200`, con `nosniff`, `no-referrer`, `DENY` y `frame-ancestors 'none'`; `X-Powered-By` ausente. Stack y credenciales sintéticos eliminados al acabar. |
+| Landing y registro | El árbol expone H1, acciones y enlaces con nombre; el primer Tab de la landing llega a «Saltar al contenido». Los campos de correo y contraseña de registro tienen etiquetas asociadas. No se envió el formulario. |
+| Fichas y teclado | En `/fichas`, Tab enfoca «Saltar al contenido» antes de la navegación repetida; Enter desplaza el foco al elemento principal `#workspace-main`. El árbol nombra los cuatro enlaces de navegación, filtros, selector y acción de creación. |
+| Error de red | Al desconectar deliberadamente el API sintético, el árbol expuso un mensaje genérico en español, no el texto del navegador. Se comprobaron también el salto y el foco en este estado. |
+| `git diff --check` | Sin errores. Las advertencias de conversión LF/CRLF de Windows no alteran el contenido. |
+
+El trabajo continúa en una rama temporal; el control GitGuardian se debe registrar al abrir la PR de T31. `.env` permanece ignorado y no se leyeron ni copiaron sus valores.
+
+## Estado de controles A01–A11
+
+«Parcial» significa que hay evidencia automática o previa, pero falta al menos un paso de la matriz o una comprobación manual actual. «Bloqueado» indica que el control depende de un entorno o decisión aún no disponible.
+
+| Control | Estado | Evidencia y límite concreto |
+|---|---|---|
+| A01 · Cuenta | Parcial | `pnpm auth:verify`, actas [T23](../t23/acta.md), [T24](../t24/acta.md) y [T25](../t25/acta.md) cubren MFA, recuperación y cierre de sesiones. No se hizo login Google real ni ceremonia con autenticador físico. |
+| A02 · Fichas | Parcial | Actas [T15](../t15/acta.md)–[T18](../t18/acta.md) y la verificación integral cubren tipos y datos sintéticos. Falta comparar manualmente los diez tipos, los campos mínimos y cada ejemplo de §18 en pantallas. |
+| A03 · Autorización | Parcial | La verificación cubre colaboración, exportación autorizada, fotos compartidas y exclusión después de revocar/borrar. Falta completar y archivar la comparativa manual titular A/titular B/lector/editor en todas las rutas. |
+| A04 · Tiempo | Parcial | Hay cobertura de expiración, renovación y revocación en las actas T10, T11 y T19 y en `auth:verify`. No se repitieron manualmente todos los instantes inicio−1 s, inicio, fin−1 s y fin con reloj controlado. |
+| A05 · Recepción | Parcial | T20 y `auth:verify` verifican cambios, versiones, avisos y recepción. Falta revisar manualmente el historial con dos destinatarios y el contenido de cada correo usando el proveedor final. |
+| A06 · Datos y borrado | Parcial | T26, T27 y `auth:verify` verifican exportación, supresión, retención, purga y reintento de fotos. No se verificaron los logs, snapshots o retención del proveedor real. |
+| A07 · Exposición y abuso | Parcial | Revisión de configuración, límites de abuso de T28/T30, `pnpm audit --prod` y cabeceras nuevas. No se hizo SAST/DAST, pentest ni un recorrido completo de logs en el alojamiento real. |
+| A08 · Uso familiar | Parcial | El código y el acta T22 cubren navegación y contacto externo; la ayuda pública se inspeccionó en T29. No hubo prueba moderada con personas cuidadoras ni validación de comprensión. |
+| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro y fichas; se corrigieron el salto de navegación, el foco de destino y errores de conexión. Lector de pantalla, zoom/reflow, contraste exhaustivo y todos los flujos A–AA siguen pendientes. |
+| A10 · Operación | Bloqueado para publicación | [Acta T30](../t30/acta.md) verifica un ensayo de loopback. No hay VPS, dominio, TLS, firewall, proveedor real, política de logs ni inventario de copias del proveedor que auditar. |
+| A11 · Rendimiento | Pendiente de T32 | No se generó carga ni se midieron percentiles, recursos, errores o saturación. |
+
+## Trazabilidad de criterios de aceptación y ejemplos de §18
+
+| Criterio | Estado | Control principal y evidencia |
+|---|---|---|
+| CA01 · Cuenta verificada y categorías | Parcial | A01–A02; T04–T05, T15–T18. |
+| CA02 · Formularios progresivos y opcionales | Parcial | A02/A09; falta recorrido manual de los formularios y los diez tipos. |
+| CA03 · Varias fichas, fechas y permisos | Parcial | A03–A04; T06–T07, T13 y verificación integral. |
+| CA04 · Vista previa individual exacta | Parcial | A03; T07 y pruebas de proyección en `auth:verify`. |
+| CA05 · Destinatario sin cuenta | Parcial | A01/A03; T08–T10 y pruebas de verificación de invitación. |
+| CA06 · Recepción explícita por versión | Parcial | A05; T10/T20 y verificación de recepciones. |
+| CA07 · Sin seguimiento ni chat | Parcial | A05/A08; inspección estática y T22/T29. |
+| CA08 · Contactos externos | Parcial | A08/A09; T22 y revisión del marcado de enlaces `tel:`/`mailto:`. |
+| CA09 · Vencimiento y revocación | Parcial | A03/A04; T11/T14 y verificación integral. |
+| CA10 · Aviso y confirmación de cambios | Parcial | A05; T20 y verificación integral. |
+| CA11 · Vacíos, correos y logs | Parcial | A02/A03/A07; T07/T08/T20/T28/T30; falta proveedor real y escaneo independiente. |
+| CA12 · Responsive y accesibilidad | Parcial | A09; T12/T22/T29 y retest limitado de teclado. |
+| CA13 · Instancia oficial, gratuita, sin anuncios ni copias | Bloqueado para apertura | A07/A10; el software no incluye analítica/ads y la decisión sin copias está documentada, pero identidad, alojamiento, política y responsable reales aún no existen en esta auditoría. |
+
+| Ejemplo de §18 | Estado | Referencia |
+|---|---|---|
+| Dos viernes entre hogares | Parcial | T16; no se repitió la revisión visual completa en T31. |
+| Dos receptores de apoyos | Parcial | T14–T15 y A03; falta el recorrido manual titular/receptor. |
+| Custodia o conducción | Parcial | T18; falta cotejo manual con la proyección compartida. |
+| Cambio importante | Parcial | T20 y `auth:verify`; falta inspección final de los dos historiales de recepción. |
+| Apertura sin pulsar y retirada | Parcial | T10–T11/T14; la prueba cubre revocación y foto, pero no se archivó el recorrido manual completo solicitado por A03–A05. |
+
+## Hallazgos
+
+| ID / prioridad | Hallazgo e impacto | Responsable | Criterio de cierre | Estado y evidencia |
+|---|---|---|---|---|
+| T31-01 · P2 | Las respuestas web/API carecían de una base común de protección de contenido, referencia y encuadre; la API revelaba además `X-Powered-By`. Elevaba exposición a encuadre y filtración de rutas al navegar fuera del sitio. | Desarrollo | Respuestas cubiertas por `nosniff`, `no-referrer`, bloqueo de iframe y política de funciones; sin marca de framework. | Corregido en esta rama. Comprobados Next y API en local sintético. HSTS queda en el borde TLS de T33. |
+| T31-02 · P2 | Las pantallas con navegación persistente no permitían saltar directamente al contenido. Perjudicaba teclado y tecnología de apoyo al repetir bloques de navegación. | Desarrollo | Primer Tab ofrece salto, activarlo enfoca el elemento principal en cada ruta con `WorkspaceNavigation`. | Corregido; retest manual aprobado en `/fichas`. El build cubre las demás rutas que asignan `#workspace-main`. |
+| T31-03 · P2 | Los errores de transporte nativos podían aparecer en inglés como «Failed to fetch», sin una acción útil. | Desarrollo | Todos los `catch` de interfaz normalizan errores de red a un mensaje breve en español y mantienen mensajes de validación del API. | Corregido en 62 manejadores. Retest del estado offline sintético aprobado con árbol accesible. |
+| T31-04 · P1 · bloquea apertura | La página informa que faltan identidad, contacto/derechos, alojamiento y proveedores de la instancia. Sin esos datos no se puede evaluar responsable, destinatarios, conservación ni ejercicio de derechos. | Responsable de instancia, aún por nombrar; especialista de privacidad | Completar avisos reales y revisar el flujo de datos, menores/salud, derechos, cookies y retención con quien corresponda antes de aceptar datos reales. | Abierto; la página actual se identifica como primera capa genérica y declara expresamente su límite. |
+| T31-05 · P1 · bloquea apertura | No existe evidencia sobre TLS, HSTS, firewall, red real, logs, backups del proveedor, correo ni permisos del VPS. Una configuración local de loopback no acredita el despliegue. | Operación de la instancia | Completar inventario y ensayo en el VPS/proveedor elegidos, revisar el borde y las políticas de logs, y registrar riesgo de pérdida según T30/T33. | Abierto; depende de seleccionar el entorno. |
+| T31-06 · P2 | La revisión manual WCAG no cubrió errores/correcciones de todos los flujos ni lector de pantalla, zoom/reflow, contraste completo o prueba con participantes. No se debe declarar conformidad WCAG. | Responsable de accesibilidad/QA | Ejecutar WCAG 2.2 A/AA aplicable sobre la versión candidata en teclado, lector, ampliación, móvil y contenido dinámico; justificar no aplicables y cerrar fallos. | Abierto; A09 parcial. |
+| T31-07 · P2 | `pnpm audit --prod` no encontró avisos conocidos, pero no hay evidencia de análisis estático/dinámico exhaustivo ni revisión independiente con ASVS. Google y autenticadores reales tampoco fueron ejercitados. | Revisor/a de seguridad independiente | Definir alcance/versión ASVS para la publicación, revisar abuso, excepciones y flujos OAuth/WebAuthn configurados; registrar pruebas y retests. | Abierto; la auditoría actual es revisión asistida, no certificación. |
+| T31-08 · P2 | No hay medida de capacidad ni prueba con carga, requisito separado en A11. | Desarrollo/operación | Completar las tres corridas, percentiles, errores y recursos conforme al [protocolo T32](../../auditoria/rendimiento.md). | Pendiente de T32. |
+
+## Decisión y acciones para salida
+
+La cobertura automatizada existente ofrece evidencia sólida de comportamiento de varios flujos y no observó una regresión en autenticación/autorización durante `auth:verify`. La cobertura manual actual es estrecha y el entorno de despliegue todavía no está definido. Por ello, **este informe no autoriza la publicación ni afirma conformidad legal, WCAG o ASVS**.
+
+Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, completar rendimiento en T32 y someter la candidata a la decisión de T33. Las cabeceras HSTS y cualquier CSP de recursos completa se concretarán con dominio/TLS y el comportamiento real de la instancia; esta rama solo bloquea encuadre y endurece políticas comunes sin fijar datos de un proveedor.
