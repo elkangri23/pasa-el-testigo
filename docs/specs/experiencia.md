@@ -2,7 +2,7 @@
 
 | Pantalla | Acción principal y datos | Vacío, error o recuperación |
 |---|---|---|
-| Landing | Explicar el relevo con ejemplo familiar, «Preparar mi primer relevo» y «Abrir un enlace recibido». Enlaces a ayuda, FAQ, privacidad y cookies. | Explicar cómo recuperar el correo de invitación sin revelar si un buzón existe. |
+| Landing | Explicar el relevo con un ejemplo familiar, «Preparar mi primer relevo» y «Abrir un enlace recibido». Enlaces a ayuda, FAQ, privacidad y cookies. El primer destino es registro; el segundo abre la sesión de destinatario. | Explicar cómo recuperar el correo de invitación sin revelar si un buzón existe. |
 | Inicio | Próximos relevos y confirmaciones pendientes. | Ocultar paneles vacíos y ofrecer crear la primera ficha. |
 | Fichas | Filtrar por tipo, crear con subtipo y nombre, añadir bloques opcionales y recuperar archivo. | Mostrar guardando, guardado o fallo con reintento. Asociar el error al campo y preservar contenido. |
 | Relevos | Borradores, próximos, activos y completados. Identificar a quién se previsualiza y en qué momento. | Advertir si falta lo marcado importante y volver al paso pertinente. |
@@ -15,4 +15,8 @@ El recordatorio empieza desactivado; si se activa, llega por correo a la hora de
 
 **Contenido inicial de ayuda.** «¿Necesito una cuenta para recibirlo?» Basta con abrir el enlace y verificar el correo asociado. «¿Qué confirma el botón?» Registra que has recibido esa versión y la fecha. «¿Puedo corregir el correo?» El creador revisa la selección en Cambiar destinatario y envía una invitación nueva. «¿Por qué no veo las llaves?» Su ubicación se muestra al inicio si el creador la compartió. «¿Cómo aviso de un cambio?» Utiliza el contacto compartido de la ficha y la herramienta de llamada o correo del dispositivo.
 
-**Publicación.** Inventariar cookies necesarias, nombre real, finalidad y duración. La primera capa de privacidad dirige al detalle sobre responsables, destinatarios, proveedores efectivos, conservación, derechos y canal de contacto. La redacción final depende de la instancia desplegada y su revisión. [Auditoría](../auditoria/plan.md)
+La ayuda pública también explica que la confirmación no equivale a certificar la lectura de cada instrucción, cómo denunciar o bloquear invitaciones inapropiadas, y que la aplicación no sustituye emergencias ni asesoramiento profesional. No pedir que se publiquen datos sensibles en canales públicos. El enlace de ayuda debe ser alcanzable por teclado desde la landing y desde el pie común de las páginas públicas.
+
+**Cookies actuales.** `pasa_sesion` (hasta 30 días, `/api/v1`), `pasa_mfa` (5 minutos, `/api/v1`) y `pasa_invitacion` (hasta 7 días, `/api/v1/invitation`). Son `HttpOnly`, `SameSite=Lax` y usan `Secure` en producción. `sessionStorage` contiene una clave de idempotencia temporal por pestaña; no es una cookie ni seguimiento. No se configuran analítica, publicidad ni almacenamiento opcional. Si cambia el inventario, revisar aviso y controles antes de activar la tecnología nueva.
+
+**Publicación.** La primera capa de privacidad describe categorías de datos, selección por destinatario, datos opcionales de salud/menores, finalidad, plazos implementados y ausencia de copias de seguridad. Cada despliegue debe completar responsable, proveedores reales, alojamiento, conservación aplicable y canal de contacto/derechos; el software común no puede inventar esos datos ni prometer cumplimiento jurídico. [Auditoría](../auditoria/plan.md)
