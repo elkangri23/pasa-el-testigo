@@ -1,0 +1,94 @@
+param(
+  [int]$BaselineSeconds = 20,
+  [int]$RampSeconds = 120,
+  [int]$PeakRate = 30,
+  [int]$PeakSeconds = 180,
+  [int]$RecoverySeconds = 120,
+  [int]$HandoffsPerAccount = 15,
+  [string]$EnvironmentFile = (Join-Path $env:TEMP 'pasa-t32-audit.env')
+)
+
+$ErrorActionPreference = 'Stop'
+if ($BaselineSeconds -lt 20 -or $BaselineSeconds % 2 -ne 0 -or $RampSeconds -lt 6 -or $RampSeconds % 6 -ne 0 -or $PeakRate -lt 11 -or $PeakSeconds -lt 1 -or $RecoverySeconds -lt 1 -or $HandoffsPerAccount -lt 10) {
+  throw 'Parámetros de perfil completo/pico no válidos.'
+}
+if (-not (Test-Path -LiteralPath $EnvironmentFile -PathType Leaf)) { throw 'No se encontró el archivo sintético de variables Compose.' }
+
+$workspace = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$override = Join-Path $env:TEMP 'pasa-t32-compose.override.yaml'
+if (-not (Test-Path -LiteralPath $override -PathType Leaf)) { throw 'No se encontró el override temporal del ensayo aislado.' }
+$compose = @('--env-file', $EnvironmentFile, '-f', (Join-Path $workspace 'compose.example.yaml'), '-f', $override, '-p', 'pasa-t32-bench')
+$apiUrl = 'http://127.0.0.1:3303/api/v1/health/ready'
+$probeSql = 'SELECT application_name, state, wait_event_type, wait_event, count(*), COALESCE(max(extract(epoch FROM clock_timestamp() - xact_start)),0), COALESCE(max(extract(epoch FROM clock_timestamp() - query_start)) FILTER (WHERE state = ''active''),0) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() GROUP BY application_name,state,wait_event_type,wait_event'
+$probeCommand = 'psql -XAt -F "," -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "' + $probeSql + '"'
+$stdoutPath = Join-Path $env:TEMP 'pasa-t32-rich-peak.log'
+$stderrPath = Join-Path $env:TEMP 'pasa-t32-rich-peak.err'
+$resourcePath = Join-Path $workspace 'docs/evidencia/t32/recursos-auth-rich-peak.csv'
+$activityPath = Join-Path $workspace 'docs/evidencia/t32/esperas-db-rich-peak.csv'
+$rawPath = Join-Path $workspace 'docs/evidencia/t32/pico-fullflow-autenticado.ndjson'
+$process = $null
+
+try {
+  $env:PERF_FULL_FLOW = '1'
+  $env:PERF_ACCOUNT_COUNT = '100'
+  $env:PERF_CARDS_PER_ACCOUNT = [string]($HandoffsPerAccount * 2)
+  $env:PERF_HANDOFFS_PER_ACCOUNT = [string]$HandoffsPerAccount
+  $env:PERF_RUN_COUNT = '1'
+  $env:PERF_DURATION_SECONDS = [string]$BaselineSeconds
+  $env:PERF_WARMUP_SECONDS = '120'
+  $env:PERF_RATE_PER_SECOND = '10'
+  $env:PERF_MAX_CONCURRENCY = '50'
+  $env:PERF_PEAK_RAMP_SECONDS = [string]$RampSeconds
+  $env:PERF_PEAK_RATE_PER_SECOND = [string]$PeakRate
+  $env:PERF_PEAK_DURATION_SECONDS = [string]$PeakSeconds
+  $env:PERF_RECOVERY_SECONDS = [string]$RecoverySeconds
+
+  docker compose @compose down -v | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudo retirar el stack aislado anterior.' }
+  docker compose @compose up -d db mailpit api
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar el stack aislado.' }
+  $ready = $false
+  for ($i = 0; $i -lt 90; $i++) {
+    try { if ((Invoke-WebRequest -Uri $apiUrl -TimeoutSec 2).StatusCode -eq 200) { $ready = $true; break } } catch {}
+    Start-Sleep -Seconds 2
+  }
+  if (-not $ready) { docker compose @compose logs --tail 80 api; throw 'La API del stack aislado no quedó lista.' }
+
+  Set-Content -LiteralPath $resourcePath -Value 'timestamp_utc,container,cpu,memory' -Encoding utf8NoBOM
+  Set-Content -LiteralPath $activityPath -Value 'timestamp_utc,application_name,state,wait_event_type,wait_event,connections,max_xact_age_seconds,max_query_age_seconds' -Encoding utf8NoBOM
+  $process = Start-Process -FilePath 'node' -ArgumentList @('scripts/performance/user-flow-bench.mjs') -WorkingDirectory $workspace -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+  $lastProgress = [DateTime]::UtcNow
+  while (-not $process.HasExited) {
+    $sampleTime = [DateTime]::UtcNow.ToString('o')
+    $resourceSamples = docker stats --no-stream --format '{{.Name}},{{.CPUPerc}},{{.MemUsage}}' pasa-t32-bench-api-1 pasa-t32-bench-db-1 2>$null
+    foreach ($line in $resourceSamples) { Add-Content -LiteralPath $resourcePath -Value "$sampleTime,$line" -Encoding utf8NoBOM }
+    $databaseSamples = docker exec pasa-t32-bench-db-1 sh -c $probeCommand 2>$null
+    foreach ($line in $databaseSamples) { Add-Content -LiteralPath $activityPath -Value "$sampleTime,$line" -Encoding utf8NoBOM }
+    $process.Refresh()
+    if (-not $process.HasExited -and ([DateTime]::UtcNow - $lastProgress).TotalSeconds -ge 60) {
+      Write-Output 'Perfil completo de pico en marcha; recursos y esperas DB muestreados cada seis segundos.'
+      $lastProgress = [DateTime]::UtcNow
+    }
+    Start-Sleep -Seconds 6
+  }
+  $process.WaitForExit()
+  if ($process.ExitCode -ne 0) { Get-Content -LiteralPath $stderrPath; Get-Content -LiteralPath $stdoutPath; throw "El perfil completo de pico terminó con código $($process.ExitCode)." }
+
+  $lines = @(Get-Content -LiteralPath $stdoutPath | Where-Object { $_.StartsWith('{"runNumber"') })
+  if ($lines.Count -lt 3) { Get-Content -LiteralPath $stdoutPath; throw 'No se encontraron fases de pico completas en la salida del generador.' }
+  Set-Content -LiteralPath $rawPath -Value $lines -Encoding utf8NoBOM
+  $phaseResults = @($lines | ForEach-Object { $_ | ConvertFrom-Json })
+  $peakPhases = @($phaseResults | Where-Object { $_.runNumber -like 'pico-*' })
+  if ($peakPhases.Count -ne ($RampSeconds / 6 + 2)) { throw "Se esperaban $($RampSeconds / 6 + 2) fases de rampa/pico/recuperación y se encontraron $($peakPhases.Count)." }
+  foreach ($result in $phaseResults) {
+    $expectedTotal = $result.plannedSeconds * $result.plannedRatePerSecond
+    if ($result.observed.completed -ne $expectedTotal -or $result.observed.missedStarts -ne 0 -or (($result.operations | Measure-Object -Property errors -Sum).Sum -ne 0)) {
+      $failedRoutes = @($result.operations | Where-Object { $_.errors -gt 0 } | ForEach-Object { "$($_.route):$($_.failures | ConvertTo-Json -Compress)" }) -join '; '
+      throw "La fase $($result.runNumber) no cumplió volumen, errores e inicios esperados. Fallos: $failedRoutes"
+    }
+  }
+  Write-Output "Perfil completo de pico completado: $($phaseResults.Count) fases, $($peakPhases.Count) de rampa/pico/recuperación, cero errores e inicios perdidos."
+} finally {
+  Remove-Item Env:PERF_FULL_FLOW, Env:PERF_ACCOUNT_COUNT, Env:PERF_CARDS_PER_ACCOUNT, Env:PERF_HANDOFFS_PER_ACCOUNT, Env:PERF_RUN_COUNT, Env:PERF_DURATION_SECONDS, Env:PERF_WARMUP_SECONDS, Env:PERF_RATE_PER_SECOND, Env:PERF_MAX_CONCURRENCY, Env:PERF_PEAK_RAMP_SECONDS, Env:PERF_PEAK_RATE_PER_SECOND, Env:PERF_PEAK_DURATION_SECONDS, Env:PERF_RECOVERY_SECONDS -ErrorAction SilentlyContinue
+  docker compose @compose down -v | Out-Null
+}

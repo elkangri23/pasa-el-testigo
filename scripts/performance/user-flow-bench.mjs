@@ -330,10 +330,10 @@ async function prepareFullFlowFixtures(targetHandoffCount) {
 
 function makeRouteSamples() {
   return [
-    { name: "GET /handoffs/summary", weight: 60, samples: [], errors: 0, statusCodes: new Map() },
-    { name: "GET /cards", weight: 15, samples: [], errors: 0, statusCodes: new Map() },
-    { name: "POST /handoffs/:id/preview", weight: 10, samples: [], errors: 0, statusCodes: new Map() },
-    { name: "GET /handoffs/:id", weight: 15, samples: [], errors: 0, statusCodes: new Map() }
+    { name: "GET /handoffs/summary", weight: 60, samples: [], errors: 0, failures: [], statusCodes: new Map() },
+    { name: "GET /cards", weight: 15, samples: [], errors: 0, failures: [], statusCodes: new Map() },
+    { name: "POST /handoffs/:id/preview", weight: 10, samples: [], errors: 0, failures: [], statusCodes: new Map() },
+    { name: "GET /handoffs/:id", weight: 15, samples: [], errors: 0, failures: [], statusCodes: new Map() }
   ];
 }
 
@@ -409,12 +409,16 @@ async function runPhase({ seconds, capture, runNumber, rate = ratePerSecond }) {
       if (capture) {
         route.samples.push(performance.now() - startedRequest);
         route.statusCodes.set(response.status, (route.statusCodes.get(response.status) ?? 0) + 1);
-        if (!response.ok) route.errors++;
+        if (!response.ok) {
+          route.errors++;
+          if (route.failures.length < 10) route.failures.push({ status: response.status });
+        }
       }
     } catch {
       if (capture) {
         route.samples.push(performance.now() - startedRequest);
         route.errors++;
+      if (route.failures.length < 10) route.failures.push({ error: "transport" });
       }
     } finally {
       inFlight--;
@@ -455,18 +459,19 @@ async function runPhase({ seconds, capture, runNumber, rate = ratePerSecond }) {
       p95Ms: percentile(route.samples, 0.95),
       p99Ms: percentile(route.samples, 0.99),
       errors: route.errors,
+      failures: route.failures,
       statusCodes: Object.fromEntries([...route.statusCodes.entries()].sort((a, b) => a[0] - b[0]))
     }))
   }) + "\n");
 }
 
-async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSecond }) {
+async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSecond, requestOffset = 0 }) {
   const routeResults = [
-    { name: "GET /handoffs/summary", samples: [], errors: 0, statusCodes: new Map() },
-    { name: "GET /cards", samples: [], errors: 0, statusCodes: new Map() },
-    { name: "POST /handoffs/:id/preview", samples: [], errors: 0, statusCodes: new Map() },
-    { name: "POST /invitation/receipts", samples: [], errors: 0, statusCodes: new Map() },
-    { name: "POST /handoffs/:id/changes/publish", samples: [], errors: 0, statusCodes: new Map() }
+    { name: "GET /handoffs/summary", samples: [], errors: 0, failures: [], statusCodes: new Map() },
+    { name: "GET /cards", samples: [], errors: 0, failures: [], statusCodes: new Map() },
+    { name: "POST /handoffs/:id/preview", samples: [], errors: 0, failures: [], statusCodes: new Map() },
+    { name: "POST /invitation/receipts", samples: [], errors: 0, failures: [], statusCodes: new Map() },
+    { name: "POST /handoffs/:id/changes/publish", samples: [], errors: 0, failures: [], statusCodes: new Map() }
   ];
   const byName = new Map(routeResults.map((route) => [route.name, route]));
   const fullSchedule = [
@@ -488,8 +493,9 @@ async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSec
   const sampler = setInterval(() => { maxRssBytes = Math.max(maxRssBytes, process.memoryUsage().rss); }, 250);
 
   async function send(route, requestIndex) {
-    const cycle = Math.floor(requestIndex / 20);
-    const slot = requestIndex % 20;
+    const globalRequestIndex = requestOffset + requestIndex;
+    const cycle = Math.floor(globalRequestIndex / 20);
+    const slot = globalRequestIndex % 20;
     const owner = fixture[cycle % fixture.length];
     let path;
     let method = "GET";
@@ -504,7 +510,9 @@ async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSec
       path = "/cards";
       cookie = owner.cookie;
     } else if (route === byName.get("POST /handoffs/:id/preview")) {
-      const { owner: draftOwner, handoff } = fullFlowFixtures.draftHandoffs[cycle % fullFlowFixtures.draftHandoffs.length];
+      const previewOffset = capture && slot === 2 ? 1 : 0;
+      const draftIndex = capture ? (cycle * 2 + previewOffset) % fullFlowFixtures.draftHandoffs.length : cycle % fullFlowFixtures.draftHandoffs.length;
+      const { owner: draftOwner, handoff } = fullFlowFixtures.draftHandoffs[draftIndex];
       path = `/handoffs/${encodeURIComponent(handoff.id)}/preview`;
       method = "POST";
       cookie = draftOwner.cookie;
@@ -534,17 +542,25 @@ async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSec
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(10_000)
       });
-      await response.arrayBuffer();
+      const responseBody = await response.arrayBuffer();
       if (capture) {
         route.samples.push(performance.now() - sentAt);
         route.statusCodes.set(response.status, (route.statusCodes.get(response.status) ?? 0) + 1);
-        if (!response.ok) route.errors++;
+        if (!response.ok) {
+          route.errors++;
+          if (route.failures.length < 10) {
+            let errorClass;
+            try { errorClass = JSON.parse(Buffer.from(responseBody).toString("utf8")).error; } catch {}
+            route.failures.push({ status: response.status, ...(typeof errorClass === "string" ? { error: errorClass } : {}) });
+          }
+        }
       }
       return response.ok;
     } catch {
       if (capture) {
         route.samples.push(performance.now() - sentAt);
         route.errors++;
+        if (route.failures.length < 10) route.failures.push({ error: "transport" });
       }
       return false;
     } finally {
@@ -558,8 +574,9 @@ async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSec
   for (let requestIndex = 0; requestIndex < seconds * rate; requestIndex++) {
     const remaining = started + requestIndex * intervalMs - performance.now();
     if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
-    const route = schedule[requestIndex % 20];
-    const cycle = Math.floor(requestIndex / 20);
+    const globalRequestIndex = requestOffset + requestIndex;
+    const route = schedule[globalRequestIndex % 20];
+    const cycle = Math.floor(globalRequestIndex / 20);
     if (inFlight >= maxConcurrency) {
       missedStarts++;
       if (route === byName.get("POST /handoffs/:id/changes/publish")) publishPromises.set(cycle, Promise.resolve(false));
@@ -584,6 +601,7 @@ async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSec
     phase: "medición",
     plannedSeconds: seconds,
     plannedRatePerSecond: rate,
+    requestOffset,
     plannedMix: { summary: 60, cards: 15, preview: 10, firstReceipt: 10, publish: 5 },
     observed: {
       elapsedSeconds: Number(elapsedSeconds.toFixed(2)),
@@ -601,6 +619,7 @@ async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSec
       p95Ms: percentile(route.samples, 0.95),
       p99Ms: percentile(route.samples, 0.99),
       errors: route.errors,
+      failures: route.failures,
       statusCodes: Object.fromEntries([...route.statusCodes.entries()].sort((a, b) => a[0] - b[0]))
     }))
   }) + "\n");
@@ -710,13 +729,27 @@ const recoverySeconds = Number(process.env.PERF_RECOVERY_SECONDS ?? 120);
 const runCount = Number(process.env.PERF_RUN_COUNT ?? (fullFlowMode ? 1 : 3));
 if (fullFlowMode) {
   if (runCount !== 1) throw new Error("PERF_FULL_FLOW requiere una base reiniciada por corrida; usa PERF_RUN_COUNT=1.");
-  if (rampSeconds > 0) throw new Error("Ejecuta el pico en un volumen reiniciado por separado, no dentro de PERF_FULL_FLOW.");
   if (process.env.PERF_INVITATION_SMOKE === "1") throw new Error("PERF_FULL_FLOW ya ejercita publicación y recepción; desactiva PERF_INVITATION_SMOKE.");
   const plannedRequests = durationSeconds * ratePerSecond;
   if (!Number.isInteger(plannedRequests) || plannedRequests % 20 !== 0) {
     throw new Error("PERF_FULL_FLOW requiere que duración × tasa sea un múltiplo entero de 20.");
   }
-  const targetHandoffCount = plannedRequests / 20;
+  const rampStepSeconds = 6;
+  const rampStepCount = Math.ceil(rampSeconds / rampStepSeconds);
+  const rampRequests = Array.from({ length: rampStepCount }, (_, step) => {
+    const seconds = Math.min(rampStepSeconds, rampSeconds - step * rampStepSeconds);
+    const rate = Math.round(ratePerSecond + (peakRate - ratePerSecond) * ((step + 1) / rampStepCount));
+    return seconds * rate;
+  }).reduce((sum, requests) => sum + requests, 0);
+  const peakRequests = rampSeconds > 0 ? peakSeconds * peakRate + recoverySeconds * ratePerSecond : 0;
+  if (rampSeconds > 0 && rampSeconds % rampStepSeconds !== 0) {
+    throw new Error("PERF_FULL_FLOW requiere que la duración de rampa sea múltiplo de seis segundos.");
+  }
+  const totalPlannedRequests = plannedRequests + rampRequests + peakRequests;
+  if (totalPlannedRequests % 20 !== 0) {
+    throw new Error("PERF_FULL_FLOW requiere que el total de solicitudes medidas sea múltiplo entero de 20.");
+  }
+  const targetHandoffCount = totalPlannedRequests / 20;
   if (targetHandoffCount >= accountCount * handoffsPerAccount) {
     throw new Error("PERF_FULL_FLOW necesita borradores extra para medir vistas previas durante la publicación.");
   }
@@ -734,13 +767,22 @@ for (let runNumber = 1; runNumber <= runCount; runNumber++) {
 if (rampSeconds > 0) {
   const stepSeconds = 6;
   const stepCount = Math.ceil(rampSeconds / stepSeconds);
+  let requestOffset = durationSeconds * ratePerSecond;
   for (let step = 0; step < stepCount; step++) {
     const seconds = Math.min(stepSeconds, rampSeconds - step * stepSeconds);
     const rate = Math.round(ratePerSecond + (peakRate - ratePerSecond) * ((step + 1) / stepCount));
-    await runPhase({ seconds, capture: true, runNumber: `pico-rampa-${step + 1}`, rate });
+    if (fullFlowMode) await runFullFlowPhase({ seconds, capture: true, runNumber: `pico-rampa-${step + 1}`, rate, requestOffset });
+    else await runPhase({ seconds, capture: true, runNumber: `pico-rampa-${step + 1}`, rate });
+    requestOffset += seconds * rate;
   }
-  await runPhase({ seconds: peakSeconds, capture: true, runNumber: "pico-sostenido", rate: peakRate });
-  await runPhase({ seconds: recoverySeconds, capture: true, runNumber: "pico-recuperación", rate: ratePerSecond });
+  if (fullFlowMode) {
+    await runFullFlowPhase({ seconds: peakSeconds, capture: true, runNumber: "pico-sostenido", rate: peakRate, requestOffset });
+    requestOffset += peakSeconds * peakRate;
+    await runFullFlowPhase({ seconds: recoverySeconds, capture: true, runNumber: "pico-recuperación", rate: ratePerSecond, requestOffset });
+  } else {
+    await runPhase({ seconds: peakSeconds, capture: true, runNumber: "pico-sostenido", rate: peakRate });
+    await runPhase({ seconds: recoverySeconds, capture: true, runNumber: "pico-recuperación", rate: ratePerSecond });
+  }
 }
 
 if (process.env.PERF_PHOTO_SWEEP === "1") await photoSweep(fixture[0]);
