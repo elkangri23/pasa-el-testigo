@@ -196,9 +196,14 @@ async function createOwner(ownerIndex) {
       }
     });
     const handoff = created.data;
+    const selectedCardOffsets = fullFlowMode ? [0, 1] : [0];
     const selections = handoff.recipients.map((recipient) => ({
       recipientId: recipient.id,
-      cards: [{ cardId: cards[firstCardIndex].id, fields: process.env.PERF_PHOTO_REVOKE_SMOKE === "1" && firstCardIndex === 0 ? ["name", "photo"] : ["name"], importantFields: [] }]
+      cards: selectedCardOffsets.map((cardOffset) => ({
+        cardId: cards[firstCardIndex + cardOffset].id,
+        fields: process.env.PERF_PHOTO_REVOKE_SMOKE === "1" && cardOffset === 0 ? ["name", "photo"] : ["name"],
+        importantFields: []
+      }))
     }));
     const selected = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/selections`, {
       method: "PUT",
@@ -249,16 +254,39 @@ async function prepareFullFlowFixtures(targetHandoffCount) {
       if (verified.status !== 204) throw new Error(`La verificación de preparación devolvió ${verified.status}.`);
       const cookie = verified.headers.getSetCookie().find((item) => item.startsWith("pasa_invitacion="))?.split(";")[0];
       if (!cookie) throw new Error("La preparación no recibió una sesión de invitación.");
-      invitationSessions.push({ cookie, version: 1 });
+      invitationSessions.push({ cookie, version: 3 });
     }
     handoff.invitationSessions = invitationSessions;
 
-    const card = owner.cards[handoff.firstCardIndex];
-    const changedCard = await jsonRequest(`/cards/${encodeURIComponent(card.id)}`, {
-      method: "PATCH", cookie: owner.cookie,
-      body: { revision: card.revision, payload: { ...card.payload, name: `${card.payload.name} · versión 2 sintética` } }
-    });
-    owner.cards[handoff.firstCardIndex] = changedCard.data;
+    for (const historyVersion of [2, 3]) {
+      for (const cardOffset of [0, 1]) {
+        const cardIndex = handoff.firstCardIndex + cardOffset;
+        const card = owner.cards[cardIndex];
+        const changedCard = await jsonRequest(`/cards/${encodeURIComponent(card.id)}`, {
+          method: "PATCH", cookie: owner.cookie,
+          body: { revision: card.revision, payload: { ...card.payload, name: `${card.payload.name} · versión ${historyVersion} sintética` } }
+        });
+        owner.cards[cardIndex] = changedCard.data;
+      }
+      const historyPreview = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/changes/preview`, { method: "POST", cookie: owner.cookie });
+      if (!historyPreview.data.previewHash || !historyPreview.data.invitations?.length) {
+        throw new Error(`No se generó la vista previa de la versión histórica ${historyVersion}.`);
+      }
+      const historyPublish = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/changes/publish`, {
+        method: "POST", cookie: owner.cookie, body: { previewHash: historyPreview.data.previewHash }
+      });
+      if (historyPublish.response.status !== 201) throw new Error(`La publicación histórica v${historyVersion} devolvió ${historyPublish.response.status}.`);
+    }
+
+    for (const cardOffset of [0, 1]) {
+      const cardIndex = handoff.firstCardIndex + cardOffset;
+      const card = owner.cards[cardIndex];
+      const changedCard = await jsonRequest(`/cards/${encodeURIComponent(card.id)}`, {
+        method: "PATCH", cookie: owner.cookie,
+        body: { revision: card.revision, payload: { ...card.payload, name: `${card.payload.name} · versión 4 sintética` } }
+      });
+      owner.cards[cardIndex] = changedCard.data;
+    }
     const changesPreview = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/changes/preview`, { method: "POST", cookie: owner.cookie });
     if (!changesPreview.data.previewHash || !changesPreview.data.invitations?.length) {
       throw new Error("No se generó una vista previa de cambio para la publicación sintética.");
@@ -448,7 +476,7 @@ async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSec
         path = "/invitation/receipts";
         method = "POST";
         cookie = handoff.invitationSessions[slot === 5 ? 0 : 1].cookie;
-        body = { version: 2 };
+        body = { version: 4 };
         dependency = publishPromises.get(cycle);
       } else {
         path = `/handoffs/${encodeURIComponent(handoff.id)}/changes/publish`;
