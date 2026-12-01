@@ -436,6 +436,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ah](../evidencia/t31/informe.md#actualizacion-t31-06ah-teclado-y-reflow-del-listado-de-fichas).
 
+### T31-06ai · Revisar listado poblado y conservar foco al archivar
+
+**Entrada.** T31-06/A09, criterios WCAG 2.2 1.3.1, 1.4.10, 2.1.1, 2.4.3, 2.4.7 y 4.1.3; listado autenticado `/fichas` con acciones por ficha.
+
+**Entrega.** Con una cuenta y cuatro fichas sintéticas (una por categoría), revisar en producción local el orden de teclado, nombres de enlaces/acciones, resultado de cada filtro y reflow a 320 × 800 px CSS. Activar por teclado Archivar y Recuperar y comprobar foco y anuncio posterior. Corregir la pérdida de foco si el control desaparece al cambiar de lista. No incorporar datos reales.
+
+**Aceptación.** Las fichas visibles exponen nombres y tipos distinguibles y los filtros muestran las fichas que coinciden. Al archivar o recuperar desde teclado, el mensaje de resultado se expone y el foco se mueve a la siguiente ficha visible; si no hay otra, vuelve al selector de tipo. El documento no desborda horizontalmente. Registrar la muestra, build y límites; no declarar conformidad WCAG global.
+
+**Estado actual.** Completada sobre el build de producción de la rama de trabajo, derivado de `main` `d1414c9`, Chromium 158 para Windows, 320 × 800 px CSS. Cuatro fichas sintéticas (mascota, persona, espacio y encargo) aparecieron con nombre, categoría y permiso; las flechas del selector actualizaron el resultado del filtro. Antes de corregir, archivar por teclado el único elemento del filtro quitó el botón y dejó `document.activeElement` en `body`. Se cambió el listado para restablecer el foco en la siguiente ficha tras archivar/recuperar, o en el selector cuando el filtro queda vacío. Después, Enter en Archivar enfocó el enlace de la siguiente ficha; Enter en Recuperar para la única ficha archivada enfocó el selector. El estado se anunció en `role=status`. A 320 px, `scrollWidth`, `body.scrollWidth` y `clientWidth` midieron 305 px, `scrollX=0`; Lighthouse móvil obtuvo 100 (33 aprobadas, 0 fallidas). Build web y `git diff --check` correctos; no se ejecutó suite automatizada. Cuenta y correo sintéticos eliminados. Sin lector de pantalla, dispositivo físico ni inspección de todos los permisos; A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06ai](../evidencia/t31/informe.md#actualizacion-t31-06ai-listado-poblado-y-foco-tras-archivar).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
