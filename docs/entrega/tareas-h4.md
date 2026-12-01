@@ -703,7 +703,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** Informe de rendimiento y tablas agregadas.
 
-**Bloqueo vigente.** La [PR #59](https://github.com/elkangri23/pasa-el-testigo/pull/59) contiene el ensayo local y una ficha de entorno, pero queda pendiente acordar una instancia representativa. La [comparativa de planes](../evidencia/t32/opciones-entorno.md) propone Scaleway Dedibox VPS PRO-2-M en Madrid como referencia por defecto, sujeta a confirmación de disponibilidad, coste, región y topología. La persona responsable debe confirmar proveedor/plan, vCPU, RAM, almacenamiento, región y topología prevista de API, base de datos y proxy. No se debe inferir representatividad a partir de Docker local ni incluir credenciales en la ficha pública.
+**Bloqueo vigente.** La [PR #59](https://github.com/elkangri23/pasa-el-testigo/pull/59) contiene el ensayo local y una ficha de entorno, pero queda pendiente acordar una instancia representativa. T32-05 revalidó las [tarifas oficiales](../evidencia/t32/opciones-entorno.md): Scaleway Dedibox VPS PRO-2-M cuesta 17,49 €/mes antes de impuestos (13,99 € en promoción hasta el 2026-12-07); OVHcloud VPS-2 cuesta 7,21 € + IVA o 8,72 € IVA incluido. La comparativa propone Scaleway Madrid como referencia para decidir, no como compra aprobada: la página pública no confirma la disponibilidad del PRO-2-M en esa región y la oferta de OVHcloud no identifica la ciudad concreta. La persona responsable debe confirmar proveedor/plan, vCPU, RAM, almacenamiento, región, topología prevista de API/base de datos/proxy y coste final. No se debe inferir representatividad a partir de Docker local ni incluir credenciales en la ficha pública.
 
 ### T32-04 · Evitar consultas repetidas al autorizar fotos
 
@@ -716,6 +716,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 **Estado actual.** Completada en [PR #114](https://github.com/elkangri23/pasa-el-testigo/pull/114), merge `b7f485b`. Se conservan las comprobaciones del guard y del bloqueo transaccional. `pnpm --filter @relevame/api build` y `pnpm auth:verify` finalizaron correctamente. La ejecución local no sustituye las tres corridas de rendimiento en un VPS representativo requeridas por T32.
 
 **Evidencia.** [Actualización T32-04](../evidencia/t32/informe.md#actualizacion-t32-04-consultas-repetidas-en-subida-de-fotos).
+
+### T32-05 · Revalidar costes y disponibilidad del entorno
+
+**Entrada.** T32-02, la [comparativa de planes](../evidencia/t32/opciones-entorno.md) y el bloqueo de entorno representativo.
+
+**Entrega.** Consultar las páginas oficiales vigentes de al menos las dos opciones comparadas. Registrar especificación, precio base, impuestos, descuentos con vencimiento y ubicación publicada; separar la disponibilidad general de un proveedor de la disponibilidad del modelo concreto por región. No iniciar sesión, contratar ni guardar datos de cuenta.
+
+**Aceptación.** Las cifras incluyen fecha y fuente primaria, los importes dejan clara su base fiscal y las promociones no se usan como presupuesto recurrente. La recomendación conserva el estado de propuesta si el pedido/ubicación exactos no son verificables; no se compran servicios ni se incluyen secretos.
+
+**Estado actual.** Revalidado el 2026-12-01. Scaleway publica el Dedibox VPS PRO-2-M (4 vCPU, 8 GB, 125 GB NVMe, 500 Mbit/s) a 17,49 €/mes antes de impuestos y una oferta de 13,99 €/mes antes de impuestos hasta el 7 de diciembre de 2026. La página de producto lista Madrid y el rango PRO en más de 20 ubicaciones, pero no confirma públicamente la disponibilidad de ese modelo exacto en Madrid. OVHcloud publica el VPS-2 (4 vCores, 8 GB, 75 GB NVMe) a 7,21 €/mes + IVA o 8,72 €/mes con IVA. No se contrató nada; T32-02 sigue bloqueada hasta que la persona responsable elija plan, confirme disponibilidad/región y topología, y acepte el coste final.
+
+**Evidencia.** [Comparativa de entorno](../evidencia/t32/opciones-entorno.md) · [Informe T32-05](../evidencia/t32/informe.md#actualizacion-t32-05-revalidar-costes-y-disponibilidad).
 
 <a id="t33"></a>
 ## T33 · Resolver salida de la v1
