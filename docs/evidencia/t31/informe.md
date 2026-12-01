@@ -30,7 +30,54 @@ La prueba integral `pnpm auth:verify` corrió en una instancia Compose nueva, co
 | Error de red | Al desconectar deliberadamente el API sintético, el árbol expuso un mensaje genérico en español, no el texto del navegador. Se comprobaron también el salto y el foco en este estado. |
 | `git diff --check` | Sin errores. Las advertencias de conversión LF/CRLF de Windows no alteran el contenido. |
 
-El trabajo continúa en una rama temporal; el control GitGuardian se debe registrar al abrir la PR de T31. `.env` permanece ignorado y no se leyeron ni copiaron sus valores.
+La PR #57 se integró con GitGuardian correcto. `.env` permanece ignorado; la auditoría no leyó ni copió sus valores.
+
+## Actualización T31-06c · foco y reflow en rutas públicas
+
+**Fecha:** 01-12-2026. **Revisión base:** `81a227eeb5927a7d3da0730ed28876586cad011b` (`main`). **Entorno:** Chromium DevTools, viewport emulado de 320 × 800 píxeles CSS.
+
+Se revisaron `/`, `/crear-cuenta`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad` y `/cookies`. En todas, `document.documentElement.scrollWidth` fue 320 px: no apareció desplazamiento horizontal de página. En `/cookies`, la tabla conserva su ancho de datos (672 px) dentro de una región con desplazamiento horizontal propio (286 px visibles), `tabIndex=0` y nombre accesible «Inventario de cookies necesarias».
+
+Una lectura exploratoria de colores calculados en texto visible encontró mínimos de 4,5236:1 para `#54766d` sobre `#f6f3ec` en la landing, 4,5439:1 para `#60736d` sobre `#f6f3ec` en páginas informativas y 4,97:1 en registro. La muestra no incluye de forma exhaustiva bordes, iconos, contenido dinámico, estados de error ni imágenes.
+
+En el registro, el foco por teclado del campo de correo usaba `#d38b38`: 2,5200:1 contra `#f6f3ec` y 2,77:1 contra el interior blanco del campo. No alcanzaba el umbral 3:1 para información visual del estado de foco según [WCAG 2.2, criterio 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast). Los selectores de foco del sitio usaban el mismo tono. Se reemplazó por `#a65c13`, que mide 4,5535:1 contra `#f6f3ec` y 5,00:1 contra `#fffefa`; en Chromium el campo enfocado mostró contorno sólido de 3 px y desplazamiento de 2 px.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `git diff --check` sin errores. El viewport estrecho no sustituye la prueba de ampliación del navegador al 400 % ni el ajuste de texto al 200 %. Lector de pantalla, criterios restantes, contenido dinámico y contraste no textual completo siguen pendientes; T31-06/A09 continúa parcial.
+
+## Actualización T31-06d · reflow en acceso y destinatario
+
+**Fecha:** 01-12-2026. **Revisión:** `ada576c87af0ca1a637bbfc8e03b11a5d76a2743` (`main`). **Entorno:** Chromium DevTools, viewport de escritorio emulado de 320 × 800 píxeles CSS.
+
+Se revisaron `/acceso`, `/recuperar`, `/restablecer` sin token, `/confirmar-correo` sin token y `/invitacion`. En las cinco rutas el ancho de viewport, documento y cuerpo fue 320 px; no hubo elementos visibles que salieran del viewport por la derecha. En `/restablecer`, el árbol de accesibilidad expuso los campos «Nueva contraseña» y «Repite la contraseña» como cuadros de texto con nombre y requeridos, junto con el enlace para solicitar otro código.
+
+La comprobación cubre el diseño inicial a 320 px CSS, no una operación completa de recuperación ni estados de envío/error, tecnología de apoyo o ampliación real de navegador. Es evidencia adicional de A09, no una conclusión sobre conformidad ni cierre de T31-06.
+
+## Actualización T31-06e · errores y foco en acceso/recuperación
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` tras PR #69. **Entorno:** Chromium DevTools, viewport de 320 × 800 píxeles CSS y red emulada Slow 3G; API/PostgreSQL/Mailpit de ensayo aislados. **Datos:** cuenta inexistente `no-existe-t31-06e@example.test` y contraseña ficticia; no se usaron cuentas reales.
+
+En `/acceso`, un login fallido mostró «No se ha podido iniciar sesión con esos datos.» en `role=alert` y no distinguió si el correo estaba registrado. Antes del cambio, el botón de envío deshabilitado mientras se esperaba la respuesta perdía el foco y el foco activo terminaba en `body`. Se cambió el envío para conservar el botón enfocable con `aria-disabled` durante la petición y evitar dobles envíos; al resolverse el error, el árbol mantuvo el foco en «Entrar» y expuso el mensaje de alerta.
+
+En `/recuperar`, el correo sintético recibió la respuesta neutral «Si la dirección corresponde a una cuenta, recibirás un enlace para continuar…» en `role=status`. El botón «Enviar enlace» mantuvo el foco y no se reveló la existencia de la cuenta.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. La inspección del árbol accesible y del foco activo no es una prueba con lector de pantalla. No cubre los formularios de alta/MFA/restablecimiento, errores de validación, ampliación real ni conformidad WCAG; T31-06/A09 sigue parcial.
+
+## Actualización T31-06f · instrucciones y validación del registro
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` tras PR #71. **Entorno:** Chromium DevTools, teclado Tab/Enter; viewport final de 320 × 800 píxeles CSS. **Datos:** correo ficticio `t31-06f@example.test` y contraseña corta de prueba; no se envió ningún registro.
+
+En `/crear-cuenta`, el árbol mostraba las instrucciones de contraseña junto al campo, pero no como descripción asociada. Se añadió `aria-describedby="password-help"`; después del cambio, el árbol expuso ese texto en la propiedad `description` de la contraseña. A 320 px CSS el documento y el cuerpo midieron 320 px de ancho, sin desbordamiento horizontal.
+
+Con Tab/Enter se probaron el envío vacío, un correo mal formado y una contraseña de cinco caracteres. El navegador enfocó el primer campo inválido y anunció el error correspondiente; al seguir la corrección del correo, el envío detuvo el foco en la contraseña y anunció el mínimo de 15 caracteres. No se llegó a enviar información al API.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. La evidencia proviene del árbol de Chromium y su validación nativa; no es una prueba con lector de pantalla. No cubre el paso del código, mensajes del servidor, zoom real, ni auditoría completa WCAG; T31-06/A09 permanece parcial.
+
+## Actualización T31-07a · avisos conocidos de dependencias
+
+**Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
+**Comando:** `pnpm audit --prod`. **Resultado:** `No known vulnerabilities found`.
+
+El comando consultó avisos conocidos para las dependencias de producción declaradas en el lockfile de esa revisión. El resultado solo describe la base de avisos disponible al ejecutarlo y no verifica código propio, configuración de despliegue, paquetes de desarrollo, explotabilidad ni controles ASVS; T31-07 sigue abierto a revisión independiente SAST/DAST/ASVS y ejercicio de autenticadores reales.
 
 ## Estado de controles A01–A11
 

@@ -28,6 +28,90 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Informe fechado y matriz de cobertura.
 
+### T31-06a · Hacer accesible la selección de destinatario
+
+**Entrada.** Hallazgo T31-06 de [accesibilidad](../evidencia/t31/informe.md#hallazgos). En el paso de selección de campos, cada destinatario cambia qué campos y vista previa se muestran.
+
+**Entrega.** Expresar la selección como un grupo de botones con estado pulsado, sin usar el patrón ARIA de pestañas si no se implementa su navegación por flechas y panel asociado. Mostrar foco visible en teclado.
+
+**Aceptación.** Cada destinatario conserva un nombre accesible, el seleccionado se anuncia con `aria-pressed`, Tab y Mayús+Tab alcanzan los controles y todos los botones muestran un foco visible. La selección de campos y las vistas previas continúan asociadas al destinatario activo.
+
+**Estado actual.** Corregido en `feat/t31-06-accesibilidad-flujos`. La compilación de producción terminó correctamente. En Chromium, con una cuenta, ficha y dos destinatarios sintéticos, Tab alcanzó ambos botones; el árbol anunció el nombre y el estado «pulsado», y los estilos calculados mostraron un contorno de foco visible de 3 px. Al seleccionar el campo «Nombre» solo para el segundo destinatario y volver al primero, ese campo continuó desmarcado. No cierra T31-06 ni acredita conformidad WCAG; siguen pendientes lector de pantalla, ampliación/reflow, contraste exhaustivo y recorridos completos.
+
+**Evidencia.** Cambio en `wizard.tsx` y `styles.css`; `pnpm --filter @relevame/web build` correcto, `git diff --check` sin errores y recorrido manual del flujo real en `http://127.0.0.1:3000/relevos/...?...paso=3`, 01-12-2026. Los datos se generaron en un stack Compose aislado y se eliminarán al terminar la sesión.
+
+### T31-06b · Desglosar la revisión WCAG por flujo
+
+**Entrada.** Hallazgo T31-06 y control A09 del [plan de auditoría](../auditoria/plan.md).
+
+**Entrega.** Mantener una matriz que conecte familias de rutas y estados con criterios WCAG 2.2 A/AA, recorridos manuales, prueba de zoom/reflow, lector de pantalla, contraste y un formato uniforme de evidencia.
+
+**Aceptación.** El protocolo permite que otra persona identifique cobertura pendiente, reproduzca los flujos con datos sintéticos, registre cada criterio como cumple/falla/bloqueado/no aplica justificado y abra incidencias sin afirmar conformidad por resultado automatizado.
+
+**Estado actual.** Protocolo preparado en `docs/auditoria/accesibilidad.md`; pendiente integrar y ejecutar la evaluación. Esta subtarea organiza el trabajo y no cambia el estado parcial de T31-06.
+
+**Evidencia.** Protocolo vinculado desde A09 en `docs/auditoria/plan.md`.
+
+### T31-06c · Mejorar contraste del foco y revisar reflow público
+
+**Entrada.** Hallazgo T31-06 y criterios 1.4.10/1.4.11 de [accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** Inspeccionar rutas públicas con datos ficticios a 320 px CSS, registrar desbordamientos y medir contraste de texto y foco. Corregir cualquier indicador de foco por debajo de 3:1 en las superficies revisadas.
+
+**Aceptación.** Las rutas revisadas no causan desbordamiento de página; el contenido tabular que necesite anchura conserva un contenedor desplazable, enfocable y con nombre; el foco visible alcanza al menos 3:1 frente a su color adyacente. El informe acota claramente lo que no se midió.
+
+**Estado actual.** Se corrigió el indicador de foco de `#d38b38` (2,52:1 frente al fondo de la landing) a `#a65c13` (4,55:1). El build de producción y la comprobación de formato pasaron; la revisión de las seis rutas y sus límites está registrada. No cierra T31-06 ni la auditoría WCAG integral.
+
+**Evidencia.** [Actualización T31-06c](../evidencia/t31/informe.md#actualizacion-t31-06c-foco-y-reflow-en-rutas-publicas).
+
+### T31-06d · Revisar reflow en acceso y destinatario
+
+**Entrada.** Hallazgo T31-06 y control A09 del [plan de auditoría](../auditoria/plan.md).
+
+**Entrega.** Inspeccionar a 320 px CSS las rutas de acceso, recuperación, restablecimiento, confirmación de correo e invitación; comprobar desbordamiento de página y nombres visibles de los campos del formulario de restablecimiento.
+
+**Aceptación.** Las cinco rutas no presentan desbordamiento horizontal de página y los campos inspeccionados tienen nombres y estados requeridos expuestos al árbol de accesibilidad. La evidencia distingue esta revisión inicial de los flujos de envío, error, zoom y lector de pantalla.
+
+**Estado actual.** Comprobación hecha en Chromium sobre `main` `ada576c`; ninguna ruta excede 320 px y los dos campos de restablecimiento aparecen con nombre y estado requerido. No cierra T31-06/A09.
+
+**Evidencia.** [Actualización T31-06d](../evidencia/t31/informe.md#actualizacion-t31-06d-reflow-en-acceso-y-destinatario).
+
+### T31-06e · Conservar foco y anunciar resultados de acceso/recuperación
+
+**Entrada.** Hallazgo T31-06 y control A09 del [plan de auditoría](../auditoria/plan.md).
+
+**Entrega.** Recorrer con datos sintéticos el rechazo de credenciales en `/acceso` y la solicitud en `/recuperar`. Verificar privacidad de la respuesta, rol de anuncio y foco durante y después de la operación. Corregir pérdidas de foco observables sin introducir dobles envíos.
+
+**Aceptación.** El rechazo de login mantiene mensaje genérico en `role=alert`; recuperación responde con el mismo estado neutral para correo existente o inexistente mediante `role=status`. El control de envío no desaparece del orden de foco mientras está ocupado, y el estado de ocupado impide duplicar solicitudes. Documentar navegador, viewport, condiciones de red y datos sintéticos; no presentar el árbol accesible como sustituto de un lector de pantalla.
+
+**Estado actual.** Corregido en [PR #70](https://github.com/elkangri23/pasa-el-testigo/pull/70), merge `e1cec4f`: los botones de envío conservan el foco con `aria-disabled` y los manejadores ignoran otro envío mientras están ocupados. Chromium, viewport 320 × 800 y Slow 3G confirmaron foco en el botón y el anuncio genérico/neutro correspondiente. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06e](../evidencia/t31/informe.md#actualizacion-t31-06e-errores-y-foco-en-accesorecuperacion).
+
+### T31-06f · Asociar instrucciones y verificar validación del registro
+
+**Entrada.** Hallazgo T31-06 y criterios 1.3.1 y 3.3.1 de la [matriz de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** Inspeccionar `/crear-cuenta` con teclado y datos sintéticos. Asociar de forma programática al campo de contraseña sus instrucciones visibles; comprobar envío vacío, correo mal formado y contraseña por debajo del mínimo, y registrar foco y mensaje observado.
+
+**Aceptación.** Las instrucciones forman parte de la descripción accesible del campo de contraseña; los errores de restricción identifican y enfocan el campo que debe corregirse; el usuario puede completar la corrección sin ratón. La evidencia no debe enviar una cuenta real ni declarar que el árbol accesible equivale a lector de pantalla.
+
+**Estado actual.** Corregido en [PR #72](https://github.com/elkangri23/pasa-el-testigo/pull/72), merge `1b40843`, con `aria-describedby="password-help"`. Chromium expuso las instrucciones como descripción; Tab/Enter enfocó correo y contraseña en los errores respectivos y anunció la validación nativa. El formulario no se envió; a 320 px CSS no hubo desbordamiento. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06f](../evidencia/t31/informe.md#actualizacion-t31-06f-instrucciones-y-validacion-del-registro).
+
+### T31-07a · Refrescar avisos conocidos de dependencias
+
+**Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
+
+**Entrega.** Consultar el registro de avisos para dependencias de producción en la revisión de `main` y dejar fecha, SHA, herramienta, comando, resultado y límites en el informe T31.
+
+**Aceptación.** El resultado se reproduce con el comando documentado, identifica exactamente la revisión y aclara que no sustituye SAST/DAST, revisión ASVS ni análisis de configuración/explotabilidad.
+
+**Estado actual.** Comprobación hecha localmente en `e9fd78453fab5d5a57e7bb10580d2baa8077315f` y registrada en el informe. No cierra el hallazgo de revisión independiente T31-07.
+
+**Evidencia.** [Actualización T31-07a](../evidencia/t31/informe.md#actualizacion-t31-07a-avisos-conocidos-de-dependencias): `pnpm audit --prod`, pnpm 12.16.1, «No known vulnerabilities found».
+
 <a id="t32"></a>
 ## T32 · Medir rendimiento y capacidad
 
@@ -41,27 +125,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Informe de rendimiento y tablas agregadas.
 
-### T32-02 · Atribuir esperas PostgreSQL y validar instancia representativa
-
-**Entrada.** Hallazgo T32-02 del [informe de rendimiento](../evidencia/t32/informe.md#decisión-y-trabajo-pendiente). La atribución SQL del overlay de auditoría es optativa y está desactivada por defecto.
-
-**Entrega.** Etiquetar consultas activas solo con el controlador, método y fase validados; derivar la etiqueta de `pg_stat_activity` sin exportar texto SQL ni valores. Ejecutar el mismo perfil en una instancia aislada con CPU, memoria, disco, proxy y límites registrados como representativos de la topología prevista.
-
-**Aceptación.** El informe distingue consultas activas etiquetadas, esperas observadas por operación, actividad sin etiqueta y ventanas sin waits. No se afirma una correlación cuando el muestreo no capturó eventos. Se conservan tres ejecuciones comparables, configuración/versión y recursos; las credenciales se obtienen fuera del repositorio. La instancia y sus cuotas están acordadas y documentadas antes del ensayo.
-
-**Estado actual.** La atribución local está demostrada. Bloqueada hasta que la persona responsable seleccione la instancia y complete la [ficha de entorno representativo](../evidencia/t32/plantilla-entorno-representativo.md); no se tratará un perfil sintético como sustituto.
-
-**Evidencia.** [Artefactos T32 y dictamen](../evidencia/t32/informe.md), NDJSON por ejecución, CSV de recursos/esperas y JSON de llamadas PostgreSQL agregado.
-
-### T32-03 · Corregir exportación PDF de ficha con foto
-
-**Entrada.** Hallazgo T32-03 del [informe de rendimiento](../evidencia/t32/informe.md#retencion-y-exportacion-con-trafico-concurrente).
-
-**Entrega.** Corregir el manejo de bytes de foto al generar el PDF de una ficha.
-
-**Aceptación.** Exportar JPEG, PNG y WebP desde una ficha devuelve un PDF válido; también se conserva la exportación de una ficha sin foto. Repetir la muestra concurrente y verificar cero respuestas 5xx.
-
-**Evidencia.** Pruebas existentes del módulo de exportación y repetición del perfil T32.
+**Bloqueo vigente.** La [PR #59](https://github.com/elkangri23/pasa-el-testigo/pull/59) contiene el ensayo local y una ficha de entorno, pero queda pendiente acordar una instancia representativa. Para continuar, la persona responsable debe aportar proveedor y plan, vCPU, RAM, tipo/tamaño de almacenamiento y topología prevista de API, base de datos y proxy. No se debe inferir representatividad a partir de Docker local ni incluir credenciales en la ficha pública.
 
 <a id="t33"></a>
 ## T33 · Resolver salida de la v1
@@ -75,3 +139,27 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 **Aceptación.** El responsable puede identificar qué se entrega, qué impide abrir y qué riesgo acepta. La autorización de publicación queda registrada aparte.
 
 **Evidencia.** Acta de salida vinculada al informe y al número de versión.
+
+### T33-02 · Preparar el acta de salida y registrar bloqueos
+
+**Entrada.** T31, T32 y especificación aprobada v1.2.
+
+**Entrega.** Mantener un borrador de acta con el dictamen actual, evidencias por área, bloqueos de publicación, riesgos operativos y campos de decisión/firmas.
+
+**Aceptación.** El borrador diferencia evidencia local de validación real, no inventa responsables ni decisiones y dice explícitamente que no autoriza publicar. T33 permanece abierta hasta completar bloqueos y registrar la decisión del responsable.
+
+**Estado actual.** Borrador preparado; no aprobado para publicación.
+
+**Evidencia.** [Acta de preparación T33](../evidencia/t33/acta.md).
+
+### T33-01 · Habilitar el canal privado de vulnerabilidades
+
+**Entrada.** T31-07 y la política del repositorio público.
+
+**Entrega.** Habilitar Private Vulnerability Reporting en GitHub y publicar instrucciones para enviar informes en privado, reproducir con datos sintéticos y evitar issues públicos.
+
+**Aceptación.** El formulario privado se puede abrir desde GitHub y `SECURITY.md` lo enlaza, explica cómo reportar y evita prometer un SLA. Asignar a una persona responsable y definir expectativas de respuesta es una decisión separada de T33 antes de abrir el servicio.
+
+**Estado actual.** Completada en [PR #60](https://github.com/elkangri23/pasa-el-testigo/pull/60), merge `39eb2a8`. Private Vulnerability Reporting está habilitado y `SECURITY.md` explica cómo usarlo sin prometer un SLA. Asignar a una persona responsable y definir expectativas de respuesta siguen pendientes de T33 antes de abrir el servicio.
+
+**Evidencia.** [Política de seguridad](../../SECURITY.md) y estado del ajuste de Private Vulnerability Reporting del repositorio.

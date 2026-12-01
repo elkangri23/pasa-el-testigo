@@ -1025,8 +1025,8 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
         <section className="card-editor" aria-busy={fieldsLoading}>
           <section className="editor-section">
             <h2>Destinatario</h2>
-            <div className="recipient-tabs" role="tablist" aria-label="Destinatarios">
-              {recipients.map((recipient) => <button aria-selected={selectedRecipientId === recipient.id} className={selectedRecipientId === recipient.id ? "recipient-tab selected" : "recipient-tab"} key={recipient.id} onClick={() => { setSelectedRecipientId(recipient.id ?? ""); setPreview(null); }} role="tab" type="button">{recipient.name}</button>)}
+            <div className="recipient-tabs" role="group" aria-label="Destinatario para configurar">
+              {recipients.map((recipient) => <button aria-pressed={selectedRecipientId === recipient.id} className={selectedRecipientId === recipient.id ? "recipient-tab selected" : "recipient-tab"} key={recipient.id} onClick={() => { setSelectedRecipientId(recipient.id ?? ""); setPreview(null); }} type="button">{recipient.name}</button>)}
             </div>
             <p className="field-help">Las casillas marcadas para una persona no se aplican a la otra.</p>
           </section>

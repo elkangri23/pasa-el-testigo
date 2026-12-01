@@ -31,6 +31,7 @@ export default function SignInPage() {
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -70,7 +71,7 @@ export default function SignInPage() {
   }
 
   async function verifyMfa(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault(); if (busy) return; setBusy(true); setError("");
     try {
       const response = await fetch(`${apiBase}/accounts/mfa/verify`, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: mfaCode })
@@ -91,13 +92,13 @@ export default function SignInPage() {
           <p className="description">Tu cuenta tiene activado el segundo factor. Introduce el código de tu aplicación o uno de tus códigos de recuperación.</p>
           <label htmlFor="mfa-code">Código de verificación</label>
           <input id="mfa-code" autoComplete="one-time-code" autoFocus autoCapitalize="characters" maxLength={32} required value={mfaCode} onChange={(event) => setMfaCode(event.target.value)} />
-          <button className="primary-action" disabled={busy} type="submit">{busy ? "Comprobando…" : "Verificar y entrar"}</button>
+          <button className="primary-action" aria-disabled={busy} type="submit">{busy ? "Comprobando…" : "Verificar y entrar"}</button>
         </form> : <form className="auth-form" onSubmit={signIn}>
           <label htmlFor="email">Correo electrónico</label>
           <input autoComplete="email" id="email" required type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
           <label htmlFor="password">Contraseña</label>
           <input autoComplete="current-password" id="password" required type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
-          <button className="primary-action" disabled={busy} type="submit">{busy ? "Comprobando…" : "Entrar"}</button>
+          <button className="primary-action" aria-disabled={busy} type="submit">{busy ? "Comprobando…" : "Entrar"}</button>
         </form>}
         {!mfaRequired ? <div className="auth-alternatives">
           <button className="secondary-action" disabled={busy} onClick={() => void signInWithPasskey()} type="button">Entrar con passkey</button>
