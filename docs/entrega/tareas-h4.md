@@ -367,6 +367,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Bloqueo vigente.** La [PR #59](https://github.com/elkangri23/pasa-el-testigo/pull/59) contiene el ensayo local y una ficha de entorno, pero queda pendiente acordar una instancia representativa. Para continuar, la persona responsable debe aportar proveedor y plan, vCPU, RAM, tipo/tamaño de almacenamiento y topología prevista de API, base de datos y proxy. No se debe inferir representatividad a partir de Docker local ni incluir credenciales en la ficha pública.
 
+### T32-04 · Evitar consultas repetidas al autorizar fotos
+
+**Entrada.** T31-07b y mediciones de fotos de [T32](../evidencia/t32/informe.md#actualizacion-t32-04-consultas-repetidas-en-subida-de-fotos).
+
+**Entrega.** Reutilizar la identidad autenticada por el guard previo al parser, conservar el control transaccional de permiso justo antes de persistir y evitar repetir consultas de sesión/edición entre el parser y el procesado de la foto.
+
+**Aceptación.** Las peticiones anónimas siguen rechazándose antes de parsear; el servicio sigue comprobando el permiso vigente dentro de la transacción; la API compila y el recorrido integral de autorización/fotos pasa. Registrar el número de consultas de autorización removidas como análisis estático, sin atribuir porcentaje ni latencia no medidos.
+
+**Estado actual.** Implementado en `perf/t32-revision-actual`. Se conservan las comprobaciones del guard y del bloqueo transaccional. `pnpm --filter @relevame/api build` y `pnpm auth:verify` finalizaron correctamente. La ejecución local no sustituye las tres corridas de rendimiento en un VPS representativo requeridas por T32.
+
+**Evidencia.** [Actualización T32-04](../evidencia/t32/informe.md#actualizacion-t32-04-consultas-repetidas-en-subida-de-fotos).
+
 <a id="t33"></a>
 ## T33 · Resolver salida de la v1
 

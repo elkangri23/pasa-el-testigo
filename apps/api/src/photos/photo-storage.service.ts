@@ -42,9 +42,10 @@ export class PhotoStorageService {
 
   constructor(private readonly database: DatabaseService, private readonly auth: AuthService) {}
 
-  async authorizeUpload(token: string | null, cardId: string): Promise<void> {
+  async authorizeUpload(token: string | null, cardId: string): Promise<string> {
     const account = await this.auth.getSession(token);
     await this.assertCanEdit(account.id, cardId);
+    return account.id;
   }
 
   async currentForCard(cardId: string): Promise<PhotoMetadata | null> {
@@ -57,9 +58,7 @@ export class PhotoStorageService {
     return result.rows[0] ?? null;
   }
 
-  async uploadForCard(token: string | null, cardId: string, input: Buffer): Promise<PhotoMetadata & { revision: number }> {
-    const account = await this.auth.getSession(token);
-    await this.assertCanEdit(account.id, cardId);
+  async uploadForCard(accountId: string, cardId: string, input: Buffer): Promise<PhotoMetadata & { revision: number }> {
     const processed = await this.process(input);
     const photoId = randomUUID();
     const encrypted = this.encryption.encryptBytes(processed.bytes, `photos:${photoId}:image`);
@@ -75,7 +74,7 @@ export class PhotoStorageService {
     let revision = 0;
     try {
       await client.query("BEGIN");
-      await this.lockEditableCard(client, account.id, cardId);
+      await this.lockEditableCard(client, accountId, cardId);
       const current = await client.query<{ photo_id: string }>(
         "SELECT photo_id FROM card_photos WHERE card_id = $1 FOR UPDATE",
         [cardId]

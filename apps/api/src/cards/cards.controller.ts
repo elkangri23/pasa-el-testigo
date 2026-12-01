@@ -10,7 +10,9 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   Res,
+  UnauthorizedException,
   UploadedFile,
   UseGuards,
   UseInterceptors
@@ -18,6 +20,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { Response } from "express";
 import { CardPhotoUploadGuard } from "./card-photo-upload.guard";
+import type { CardPhotoRequest } from "./card-photo-upload.guard";
 import { readSessionCookie } from "../auth/session-cookie";
 import { CardsService, PetCardInput, PetCardUpdate } from "./cards.service";
 import { PhotoStorageService } from "../photos/photo-storage.service";
@@ -127,12 +130,14 @@ export class CardsController {
   @UseGuards(CardPhotoUploadGuard)
   @UseInterceptors(FileInterceptor("photo", { limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0, parts: 1 } }))
   uploadPhoto(
-    @Headers("cookie") cookieHeader: string | undefined,
+    @Req() request: CardPhotoRequest,
     @Param("id") id: string,
     @UploadedFile() file?: { buffer: Buffer }
   ) {
     if (!file) throw new BadRequestException("Selecciona una foto para continuar.");
-    return this.photos.uploadForCard(readSessionCookie(cookieHeader), cardId(id), file.buffer);
+    const accountId = request.photoUploadAccountId;
+    if (!accountId) throw new UnauthorizedException("Inicia sesión para continuar.");
+    return this.photos.uploadForCard(accountId, cardId(id), file.buffer);
   }
 
   @Delete(":id/photo")
