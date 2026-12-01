@@ -13,7 +13,7 @@ export default function RecoverAccountPage() {
   const [error, setError] = useState("");
 
   async function requestReset(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    event.preventDefault(); if (busy) return; setBusy(true); setError(""); setNotice("");
     try {
       const response = await fetch(`${apiBase}/accounts/password-reset`, { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ email }) });
       if (!response.ok) throw new Error("No se ha podido procesar la solicitud. Inténtalo más tarde.");
@@ -30,7 +30,7 @@ export default function RecoverAccountPage() {
     <form className="auth-form" onSubmit={(event) => void requestReset(event)}>
       <label htmlFor="recovery-email">Correo electrónico</label>
       <input id="recovery-email" autoComplete="email" required type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-      <button className="primary-action" disabled={busy} type="submit">{busy ? "Enviando…" : "Enviar enlace"}</button>
+      <button className="primary-action" aria-disabled={busy} type="submit">{busy ? "Enviando…" : "Enviar enlace"}</button>
     </form>
     {error ? <p className="form-error" role="alert">{error}</p> : null}
     {notice ? <p className="success-message" role="status">{notice}</p> : null}
