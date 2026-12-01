@@ -196,6 +196,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06n](../evidencia/t31/informe.md#actualizacion-t31-06n-ampliacion-de-texto-y-reflow-publico).
 
+### T31-06o · Recorrer con teclado las rutas públicas
+
+**Entrada.** T31-06/A09, criterios WCAG 2.1.1, 2.1.2, 2.4.3, 2.4.7 y 2.4.11; protocolo de [accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** En el build de producción, recorrer con Tab seis páginas públicas y formulario de alta; registrar el orden de foco, controles fuera de vista, indicadores visibles, trampas o saltos inesperados. Incluir `Saltar al contenido`, navegación de pie y región tabular de cookies, sin activar envíos ni enviar datos.
+
+**Aceptación.** Cada control alcanzado recibe foco visible y el orden sigue la lectura esperada; no hay trampas. El enlace para saltar evita los bloques repetidos donde existen; componentes tabulables distintos de enlaces y controles quedan identificados y nombrados. Los resultados se acotan a las páginas y condiciones recorridas, sin sustituir el lector de pantalla.
+
+**Estado actual.** Hecha localmente sobre `main` `7e81596`, build de producción de Next.js, Chromium DevTools a 500 × 800 CSS px. Tab recorrió los enlaces, campos, botón y región de tabla en las seis rutas. Las páginas informativas comienzan por el enlace para saltar; `/crear-cuenta` no tiene navegación repetida y comienza por la marca, seguida de correo, contraseña, envío e inicio de sesión. El foco permaneció visible; no se observó trampa ni elemento fuera del viewport. En `/cookies`, la región «Inventario de cookies necesarias» aparece en el orden de Tab. Lector de pantalla y navegación de rutas no públicas quedan pendientes; A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06o](../evidencia/t31/informe.md#actualizacion-t31-06o-teclado-en-rutas-publicas).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
