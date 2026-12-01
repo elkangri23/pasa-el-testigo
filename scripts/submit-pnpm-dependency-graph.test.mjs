@@ -167,25 +167,22 @@ ${projectDocument}`);
   }
 });
 
-test('prepara un output entre jobs sin requerir ni imprimir un token', async () => {
+test('prepara un archivo de artefacto entre jobs sin requerir ni imprimir un token', async () => {
   const outputDirectory = await mkdtemp(path.join(os.tmpdir(), 'pnpm-snapshot-output-'));
-  const outputFile = path.join(outputDirectory, 'github-output.txt');
+  const outputFile = path.join(outputDirectory, 'pnpm-dependency-snapshot.json');
   try {
-    execFileSync(process.execPath, [path.resolve('scripts/submit-pnpm-dependency-graph.mjs'), '--github-output'], {
+    execFileSync(process.execPath, [path.resolve('scripts/submit-pnpm-dependency-graph.mjs'), '--snapshot-file'], {
       cwd: process.cwd(),
       env: {
         ...process.env,
-        GITHUB_OUTPUT: outputFile,
+        SNAPSHOT_OUTPUT_PATH: outputFile,
         GITHUB_SHA: metadata.sha,
         GITHUB_REF: metadata.ref,
         GITHUB_REPOSITORY: metadata.repository,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    const output = await readFile(outputFile, 'utf8');
-    const match = output.match(/^snapshot<<([^\r\n]+)\r?\n([\s\S]*?)\r?\n\1\r?\n$/);
-    assert.ok(match, 'debe escribir un output multilínea de GitHub Actions');
-    const snapshot = JSON.parse(match[2]);
+    const snapshot = JSON.parse(await readFile(outputFile, 'utf8'));
     assert.equal(snapshot.sha, metadata.sha);
     assert.ok(Object.keys(snapshot.manifests['pnpm-lock.yaml'].resolved).length > 0);
     assert.equal('GITHUB_TOKEN' in snapshot, false);
