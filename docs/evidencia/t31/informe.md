@@ -521,6 +521,16 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Alcance y límites.** El resultado refleja los avisos conocidos por el registro consultado en la fecha de ejecución. No analiza código propio, configuración de contenedores, infraestructura, explotabilidad ni dependencias/servicios fuera del lockfile. No sustituye SAST/DAST, revisión independiente ASVS ni pentest. T31-07 permanece abierto hasta completar la revisión independiente de seguridad y autenticadores reales.
 
+## Actualización T31-07f · análisis estático CodeQL
+
+**Fecha y revisión.** 2026-12-01 · rama `security/t31-07f-codeql`, basada en `main` `80113d3777cf818aa02e918291a08922b5459eb0`.
+
+**Estado inicial del repositorio.** La API de GitHub no devolvió análisis CodeQL registrados para el repositorio. El endpoint de alertas de vulnerabilidades informó que Dependabot está desactivado. La consulta de configuración confirmó que el repositorio es público. No se pudo cambiar la configuración de Dependabot: la credencial de GitHub conectada carece del alcance administrativo que solicita la API.
+
+**Cambio preparado.** `.github/workflows/analisis-codeql.yml` ejecuta CodeQL para JavaScript/TypeScript al abrir/actualizar PR dirigida a `main`, al cambiar `main`, semanalmente (lunes 04:31 UTC) y bajo petición manual. Las acciones `checkout` v7.0.1 y CodeQL v4 están fijadas a SHA completos; `checkout` no conserva sus credenciales. Los permisos globales están vacíos y el job concede `contents: read`, `actions: read` y `security-events: write`. La configuración usa `build-mode: none`, que analiza JS/TS sin compilar. El workflow no lee secretos ni publica artefactos.
+
+**Verificación y límites.** Aún no se ha integrado el workflow, por lo que GitHub no lo ha ejecutado y no existe resultado CodeQL que reportar. Tras integrar se debe comprobar la primera corrida en `main` y registrar el enlace y su resultado. CodeQL aporta análisis estático; no sustituye DAST, revisión independiente ASVS, pentest, configuración operativa ni la activación de alertas/actualizaciones de Dependabot. T31-07 permanece abierto.
+
 ## Actualización T31-06aa · contraste de controles públicos
 
 **Fecha y revisión.** 2026-12-01 · fuente `main` `5803bc3a0634ce0dd0a02dd463f72311b061a5a5`; último cambio de la aplicación web `d8ebbd505a6b37ab7e2184ea512f6be6076ae33f`. Build local de producción, Next.js 16.4.6; recorrido anónimo en Chromium integrado, viewport de 1280 × 720 CSS px. No se usaron cuentas, fichas, tokens ni datos personales.

@@ -436,6 +436,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07e](../evidencia/t31/informe.md#actualizacion-t31-07e-auditoria-del-arbol-completo).
 
+### T31-07f · Automatizar análisis estático con CodeQL
+
+**Entrada.** T31-07 sigue abierto para revisión independiente. El repositorio público no tiene un análisis CodeQL registrado y las alertas de Dependabot aparecen desactivadas. La cuenta de GitHub disponible permite leer el repositorio y gestionar workflows, pero no administrar esos ajustes.
+
+**Entrega.** Añadir un workflow de CodeQL para JavaScript y TypeScript que se ejecute en pull requests a `main`, cambios en `main`, una vez por semana y bajo petición manual. Fijar las acciones a SHA completos, conceder solo los permisos requeridos y desactivar la persistencia de credenciales de `checkout`.
+
+**Aceptación.** El workflow es válido, no usa secretos ni construye/publica artefactos, ejecuta CodeQL con `build-mode: none` para JavaScript/TypeScript y sube SARIF solo con permiso `security-events: write`. La primera ejecución en GitHub termina correctamente y su resultado (hallazgos o ausencia de hallazgos) se registra sin presentar CodeQL como pentest, DAST, ASVS o revisión independiente. El estado de Dependabot y la limitación de permisos quedan documentados.
+
+**Estado actual.** Workflow preparado y fijado a las versiones `actions/checkout` v7.0.1 y `github/codeql-action` v4. La verificación en GitHub está pendiente de integrar el workflow en `main`; la API no mostraba análisis previo. La API confirma que las alertas de Dependabot están desactivadas. No se pudo activar esa opción porque el token conectado carece del permiso administrativo requerido.
+
+**Evidencia.** [Actualización T31-07f](../evidencia/t31/informe.md#actualizacion-t31-07f-analisis-estatico-codeql).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
