@@ -53,3 +53,15 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 **Aceptación.** El responsable puede identificar qué se entrega, qué impide abrir y qué riesgo acepta. La autorización de publicación queda registrada aparte.
 
 **Evidencia.** Acta de salida vinculada al informe y al número de versión.
+
+### T33-01 · Habilitar el canal privado de vulnerabilidades
+
+**Entrada.** T31-07 y la política del repositorio público.
+
+**Entrega.** Habilitar Private Vulnerability Reporting en GitHub y publicar instrucciones para enviar informes en privado, reproducir con datos sintéticos y evitar issues públicos.
+
+**Aceptación.** El formulario privado se puede abrir desde GitHub y `SECURITY.md` lo enlaza, explica cómo reportar y evita prometer un SLA. Asignar a una persona responsable y definir expectativas de respuesta es una decisión separada de T33 antes de abrir el servicio.
+
+**Estado actual.** La función está habilitada y la política queda documentada en esta rama. T33-01 queda lista para integrar; el responsable de seguimiento y el plazo siguen pendientes de T33.
+
+**Evidencia.** [Política de seguridad](../../SECURITY.md) y estado del ajuste de Private Vulnerability Reporting del repositorio.

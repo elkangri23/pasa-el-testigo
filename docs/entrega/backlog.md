@@ -36,7 +36,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T30 · Preparar operación y despliegue](tareas-h4.md#t30) | H4 | T03, T14, T27, T28 | Hecha | [PR #55](https://github.com/elkangri23/pasa-el-testigo/pull/55), merge `24eaca0`; GitGuardian correcto. [Acta T30](../evidencia/t30/acta.md). La topología y validación del VPS real quedan para T33. |
 | [T31 · Auditar producto, privacidad, seguridad y accesibilidad](tareas-h4.md#t31) | H4 | T12, T15, T16, T17, T18, T19, T20, T21, T22, T25, T26, T27, T28, T29, T30 | Hecha | [PR #57](https://github.com/elkangri23/pasa-el-testigo/pull/57), merge `f40e286`; [informe](../evidencia/t31/informe.md) y [acta](../evidencia/t31/acta.md). GitGuardian correcto. Pendientes de publicación registrados para T32/T33. |
 | [T32 · Medir rendimiento y capacidad](tareas-h4.md#t32) | H4 | T30 | Pendiente | — |
-| [T33 · Resolver salida de la v1](tareas-h4.md#t33) | H4 | T31, T32 | Pendiente | — |
+| [T33 · Resolver salida de la v1](tareas-h4.md#t33) | H4 | T31, T32 | Pendiente | Preparación parcial T33-01: Private Vulnerability Reporting activado y [política de seguridad](../../SECURITY.md) documentada en [PR #60](https://github.com/elkangri23/pasa-el-testigo/pull/60). Siguen pendientes responsable/plazo de respuesta, licencia/autoría, nombre de producto, datos reales de instancia y firma del acta de salida. T32 aún debe completarse en un entorno representativo. |
 
 ## Actualizar el tablero
 
