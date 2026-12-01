@@ -511,6 +511,8 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Deuda aún visible.** `pnpm outdated -r` muestra TypeScript 7.0.2 como versión más reciente, pero no es instalable sin romper el build de Nest. La resolución `node10` de la API está deprecada y se mantiene con una supresión temporal de TS 6; eliminarla requiere validar una versión compatible de Nest CLI, una estrategia de módulos para dependencias ESM y el arranque en la imagen de producción. `pnpm audit --prod` no cubre vulnerabilidades en dependencias de desarrollo ni sustituye SAST/DAST/ASVS o la revisión independiente T31-07. Esta actualización no cambia el estado de `node-domexception` transitivo ni lo convierte en vulnerabilidad conocida.
 
+**Integración.** PR [#121](https://github.com/elkangri23/pasa-el-testigo/pull/121), merge `665975c0e589ca3f5edfefa277749a603b6cb02e`; rama de trabajo eliminada tras integrar.
+
 ## Actualización T31-06aa · contraste de controles públicos
 
 **Fecha y revisión.** 2026-12-01 · fuente `main` `5803bc3a0634ce0dd0a02dd463f72311b061a5a5`; último cambio de la aplicación web `d8ebbd505a6b37ab7e2184ea512f6be6076ae33f`. Build local de producción, Next.js 16.4.6; recorrido anónimo en Chromium integrado, viewport de 1280 × 720 CSS px. No se usaron cuentas, fichas, tokens ni datos personales.
