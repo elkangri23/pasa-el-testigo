@@ -132,7 +132,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El error de transporte sigue anunciado en `role=alert` y el foco no cae a `body` cuando termina la solicitud. El control permanece en el orden de tabulación durante el estado ocupado y el manejador ignora nuevos envíos. No se contacta una API real ni se conserva credencial de prueba.
 
-**Estado actual.** Detectado y corregido en esta rama: `aria-disabled` conserva el foco del botón «Enviar código» y las guardas cubren los manejadores de solicitud, verificación y reenvío. Con API configurada a un puerto local no disponible, Chromium confirmó el foco en el botón y la alerta genérica tras Enter. El paso de verificación no pudo recorrerse sin el API; el build de producción y `git diff --check` terminaron correctamente.
+**Estado actual.** Corregido en [PR #78](https://github.com/elkangri23/pasa-el-testigo/pull/78), merge `b87757d`: `aria-disabled` conserva el foco del botón «Enviar código» y las guardas cubren los manejadores de solicitud, verificación y reenvío. Con API configurada a un puerto local no disponible, Chromium confirmó el foco en el botón y la alerta genérica tras Enter. El paso de verificación no pudo recorrerse sin el API; el build de producción y `git diff --check` terminaron correctamente.
 
 **Evidencia.** [Actualización T31-06i](../evidencia/t31/informe.md#actualizacion-t31-06i-conservar-foco-al-solicitar-el-codigo-de-registro).
 
