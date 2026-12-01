@@ -496,6 +496,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06am](../evidencia/t31/informe.md#actualizacion-t31-06am-objetivos-tactiles-autenticados).
 
+### T31-06an · Medir contraste de texto autenticado
+
+**Entrada.** T31-06/A09, WCAG 2.2 criterio 1.4.3 y cribados anteriores de contraste que no cubrían los estados autenticados. Rutas: `/inicio`, `/fichas`, `/fichas/nueva`, `/fichas/[id]`, `/relevos`, `/relevos/nuevo` y `/cuenta`.
+
+**Entrega.** Inspeccionar en build de producción local, con sesión y datos sintéticos, texto DOM visible en viewport emulado de 320 × 800 y 1280 × 900 px CSS. Calcular el contraste con luminancia relativa, componer fondos opacos del ancestro en orden visual y aplicar 4,5:1 a texto normal y 3:1 a texto grande. Medir el ancho del documento para detectar scroll horizontal. Corregir todo hallazgo reproducible y repetir ambas resoluciones. No mostrar datos personales en la evidencia.
+
+**Aceptación.** Las siete rutas cargan autenticadas en ambas resoluciones; todo texto computable supera el umbral aplicable o queda corregido, el documento no desborda horizontalmente y la evidencia registra muestra, mínimo, omisiones, entorno y limitaciones. El informe no presenta este cribado como certificación WCAG.
+
+**Estado actual.** Hallazgo corregido en `apps/web/src/app/styles.css`: el texto de las listas del resumen usaba `#60736d` sobre `#f2f1ec` y obtenía 4,45:1. Cambiarlo a `#576b65` elevó esa combinación a 5,02:1. Tras reconstruir el build, las siete rutas quedaron sin textos bajo umbral; mínimo observado 4,97:1 en ambas resoluciones. No hubo overflow horizontal.
+
+**Evidencia.** [Actualización T31-06an](../evidencia/t31/informe.md#actualizacion-t31-06an-contraste-de-texto-autenticado).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
