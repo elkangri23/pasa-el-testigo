@@ -120,7 +120,7 @@ h1 {
 
 .primary-action:focus-visible,
 .secondary-action:focus-visible {
-  outline: 3px solid #d38b38;
+  outline: 3px solid #a65c13;
   outline-offset: 3px;
 }
 
@@ -193,7 +193,7 @@ h1 {
 }
 
 .auth-form input:focus-visible {
-  outline: 3px solid #d38b38;
+  outline: 3px solid #a65c13;
   outline-offset: 2px;
 }
 
@@ -601,7 +601,7 @@ h1 {
 .auth-form select:focus-visible,
 .card-editor input:focus-visible,
 .card-editor select:focus-visible {
-  outline: 3px solid #d38b38;
+  outline: 3px solid #a65c13;
   outline-offset: 2px;
 }
 
@@ -660,7 +660,7 @@ h1 {
 .collaborator-form input:focus-visible,
 .collaborator-form select:focus-visible,
 .collaborator-list select:focus-visible {
-  outline: 3px solid #d38b38;
+  outline: 3px solid #a65c13;
   outline-offset: 2px;
 }
 
@@ -733,7 +733,7 @@ h1 {
 }
 
 .card-editor textarea:focus-visible {
-  outline: 3px solid #d38b38;
+  outline: 3px solid #a65c13;
   outline-offset: 2px;
 }
 
