@@ -41,6 +41,16 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Informe de rendimiento y tablas agregadas.
 
+### T32-03 · Corregir exportación PDF de ficha con foto
+
+**Entrada.** Hallazgo T32-03 del [informe de rendimiento](../evidencia/t32/informe.md#retencion-y-exportacion-con-trafico-concurrente).
+
+**Entrega.** Corregir el manejo de bytes de foto al generar el PDF de una ficha.
+
+**Aceptación.** Exportar JPEG, PNG y WebP desde una ficha devuelve un PDF válido; también se conserva la exportación de una ficha sin foto. Repetir la muestra concurrente y verificar cero respuestas 5xx.
+
+**Evidencia.** Pruebas existentes del módulo de exportación y repetición del perfil T32.
+
 <a id="t33"></a>
 ## T33 · Resolver salida de la v1
 
