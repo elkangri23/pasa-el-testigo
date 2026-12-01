@@ -160,6 +160,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06k](../evidencia/t31/informe.md#actualizacion-t31-06k-enlace-para-saltar-al-contenido-en-rutas-publicas).
 
+### T31-06l · Desplazar la tabla de cookies con teclado
+
+**Entrada.** T31-06/A09, criterio WCAG 2.1.1 y región desplazable de `/cookies`.
+
+**Entrega.** Enfocar la región «Inventario de cookies necesarias» con Tab y recorrer su contenido horizontal con flecha izquierda y derecha, conservando el foco dentro de la región y sin desplazar horizontalmente la página.
+
+**Aceptación.** La región tiene nombre accesible y foco visible; las flechas desplazan la tabla en su contenedor; la flecha opuesta permite volver; `scrollX` permanece en cero y el documento no excede el ancho visible. Registrar tamaño de viewport y medidas del contenedor/tabla.
+
+**Estado actual.** Detectado y corregido en esta rama: el contenedor tenía `tabIndex=0`, nombre y foco visible, pero las flechas no cambiaban su `scrollLeft`. Un componente cliente ahora maneja las flechas izquierda/derecha con pasos de 48 px. Chromium confirmó en desarrollo y producción el avance de 0 a 48 px y el regreso a 0 sin mover el foco ni la página. Build y `git diff --check` correctos; T31-06/A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06l](../evidencia/t31/informe.md#actualizacion-t31-06l-desplazamiento-horizontal-de-la-tabla-con-teclado).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
