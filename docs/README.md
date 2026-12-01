@@ -4,6 +4,7 @@ Para empezar una sesión de desarrollo, abre la guía de la IA y elige una sola 
 
 | Quiero… | Documento |
 |---|---|
+| Reportar una vulnerabilidad en privado | [Política de seguridad](../SECURITY.md) · [Canal privado de GitHub](https://github.com/elkangri23/pasa-el-testigo/security/advisories/new) |
 | Revisar credenciales y configuración Docker | [Regla y controles](seguridad/secretos-y-configuracion.md) · [Ejemplo de entorno](../.env.example) · [Compose de ejemplo](../compose.example.yaml) |
 | Crear una rama, subir commits e integrar una tarea | [Flujo de Git y ejemplos de commits en español](../CONTRIBUTING.md) |
 | Implementar la primera tarea o retomar una sesión | [Guía para la IA](entrega/guia-ia.md) · [Backlog](entrega/backlog.md) |
