@@ -62,6 +62,6 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El formulario privado se puede abrir desde GitHub y `SECURITY.md` lo enlaza, explica cómo reportar y evita prometer un SLA. Asignar a una persona responsable y definir expectativas de respuesta es una decisión separada de T33 antes de abrir el servicio.
 
-**Estado actual.** La función está habilitada y la política queda documentada en esta rama. T33-01 queda lista para integrar; el responsable de seguimiento y el plazo siguen pendientes de T33.
+**Estado actual.** Completada en [PR #60](https://github.com/elkangri23/pasa-el-testigo/pull/60), merge `39eb2a8`. Private Vulnerability Reporting está habilitado y `SECURITY.md` explica cómo usarlo sin prometer un SLA. Asignar a una persona responsable y definir expectativas de respuesta siguen pendientes de T33 antes de abrir el servicio.
 
 **Evidencia.** [Política de seguridad](../../SECURITY.md) y estado del ajuste de Private Vulnerability Reporting del repositorio.
