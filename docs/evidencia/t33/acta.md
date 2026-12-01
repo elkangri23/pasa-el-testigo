@@ -27,6 +27,8 @@ La referencia de producto es la [especificación aprobada v1.2](../../../Pasa_el
 | Copias y pérdida de datos | Riesgo no aceptado para la instancia | [ADR-003](../../adr/003-sin-copias.md) mantiene propuesta de operar sin copias. Se desconocen snapshots y políticas del proveedor, y no hay decisión fechada del responsable real. | Verificar copias automáticas del proveedor y registrar que el titular acepta la pérdida potencialmente irreversible o reabrir ADR-003. |
 | Autorización de publicación | No otorgada | No hay responsable de instancia identificado ni acta aprobada. | Registrar decisión final de abrir o aplazar, responsable, fecha, versión y riesgos aceptados. |
 
+**Nota sobre el grafo de dependencias.** Dependabot alerts/security updates están habilitados a nivel de repositorio, pero GitHub documenta que no detecta las dependencias del lockfile pnpm 12 de dos documentos. En consecuencia, un recuento de cero alertas no valida la seguridad del árbol pnpm. `pnpm audit` está en CI como control compensatorio; [T31-07l](../../entrega/tareas-h4.md#t31-07l) define el trabajo pendiente para restaurar la cobertura del grafo sin relajar la instalación congelada.
+
 ## Bloqueos de salida
 
 1. Seleccionar responsable de la instancia, proveedor y topología; no existe VPS representativo para T32.

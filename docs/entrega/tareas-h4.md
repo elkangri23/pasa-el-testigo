@@ -508,6 +508,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07k](../evidencia/t31/informe.md#actualizacion-t31-07k-alertas-y-checks-obligatorios).
 
+### T31-07l · Restaurar cobertura del grafo para pnpm 12
+
+**Entrada.** T31-07h–k. El repositorio tiene Dependabot alerts/security updates habilitados, pero GitHub documenta que su dependency graph no detecta las dependencias de `pnpm-lock.yaml` cuando este contiene dos documentos YAML, formato que pnpm 12 genera al fijar su versión. La ausencia actual de alertas no demuestra que los paquetes estén libres de vulnerabilidades.
+
+**Entrega.** Evaluar una vía soportada para enviar a GitHub una instantánea del grafo npm construida desde el proyecto lockfile (último documento), incluidos paquetes transitivos y relaciones. Conservar la fijación de pnpm 12.16.1, la instalación congelada y `pnpm audit`; mantener los permisos de escritura del `GITHUB_TOKEN` aislados al paso o job que publica el snapshot. No incluir tokens estáticos ni cambiar el lockfile a una forma que deje de validar la versión de pnpm.
+
+**Aceptación.** El grafo publicado coincide con las dependencias directas y transitivas del lockfile, incluidos alias, paquetes con peers y dependencias de desarrollo; los casos no representables fallan explícitamente o quedan documentados, nunca se omiten en silencio. La generación se prueba contra fixtures de uno y dos documentos y contra el lockfile real. La integración ocurre solo tras `main` protegido o con un flujo seguro equivalente; la API confirma la instantánea del SHA vigente, y la vista de GitHub muestra el manifiesto y paquetes esperados. `pnpm install --frozen-lockfile`, build y `pnpm audit` siguen pasando. Documentar las limitaciones de alertas/PR de seguridad para dependencias transitivas enviadas manualmente.
+
+**Estado actual.** Pendiente de implementación. La documentación oficial confirma el límite del parser y el API de GitHub permite snapshots de dependencia con `contents: write`, pero no se identificó un action oficial prehecho para npm/pnpm que lea este formato multi-documento. No se añadirá un parser propio sin demostrar cobertura completa y mínima exposición del token. Hasta entonces, el audit de pnpm en CI es la comprobación automatizada del lockfile; CodeQL y las alertas de GitHub tienen alcances distintos.
+
+**Evidencia.** [Actualización T31-07l](../evidencia/t31/informe.md#actualizacion-t31-07l-grafo-de-dependencias-pnpm-12) · [documentación GitHub de pnpm](https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories) · [documentación pnpm de lectura de lockfiles](https://github.com/pnpm/pnpm/blob/main/pnpm/docs/lockfile.md).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
