@@ -161,6 +161,7 @@ h1 {
 
 .auth-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.8rem;
   margin-top: 1.5rem;
 }

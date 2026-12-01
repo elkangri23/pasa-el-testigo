@@ -400,6 +400,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ae](../evidencia/t31/informe.md#actualizacion-t31-06ae-reflow-y-teclado-en-filtros-de-relevos).
 
+### T31-06af · Corregir reflow del formulario de ficha nueva
+
+**Entrada.** T31-06/A09, WCAG 2.2 criterios 1.3.1, 1.4.10, 2.1.1 y 2.4.7; formulario autenticado `/fichas/nueva`.
+
+**Entrega.** Revisar nombres accesibles, orden de teclado y reflow a 320 × 800 px CSS sobre el build de producción, con una cuenta sintética. Corregir cualquier desbordamiento sin guardar una ficha ni usar datos reales.
+
+**Aceptación.** El documento no desborda horizontalmente; nombre, tipo, plantilla y acción quedan dentro del viewport, con etiquetas asociadas y foco visible; el orden de Tab sigue el formulario y la acción no se envía durante la comprobación. Registrar hallazgo, cambio y resultado en producción.
+
+**Estado actual.** Completada el 2026-12-01 sobre `main` `ac3c82f`, Chromium 158 en Windows. Antes del cambio, el documento medía 342 px de ancho en un viewport de 320 px y `scrollX` era 12; la columna automática de `.auth-form` conservaba el ancho mínimo intrínseco de los controles. Se fijó una sola columna flexible con mínimo cero. Tras reconstruir producción, `clientWidth`, `scrollWidth` y `body.scrollWidth` midieron 305 px por la barra vertical; `scrollX` fue 0. Nombre, Tipo de ficha, Plantilla y Crear ficha quedaron en 207 × 48 px, con etiquetas accesibles y foco visible en Tab. Lighthouse móvil: 100, 35 aprobadas y 0 fallidas. No se guardó una ficha; se suprimió la cuenta y se retiró su correo de Mailpit. A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06af](../evidencia/t31/informe.md#actualizacion-t31-06af-formulario-de-ficha-nueva).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
