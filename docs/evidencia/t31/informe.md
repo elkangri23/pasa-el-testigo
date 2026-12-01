@@ -549,6 +549,18 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Límites.** La justificación se limita al token MFA de alta entropía. El resultado CodeQL no sustituye DAST, revisión independiente ASVS, pentest ni revisión de la configuración operativa. T31-07 permanece abierto para esos controles.
 
+## Actualización T31-07h · actualizaciones programadas de Dependabot
+
+**Fecha y revisión.** 2026-12-01 · rama `security/t31-07h-dependabot-config`, basada en `main` `5617f37ca79ac8ac5ac7a25e01025c5c1c5f7b27`.
+
+**Cambio preparado.** `.github/dependabot.yml` define actualizaciones semanales del workspace pnpm mediante el ecosistema `npm` y de GitHub Actions. Los cambios menores/parche se agrupan para limitar el volumen de PR; los mayores quedan individuales. Los ciclos se programan los lunes a las 07:30 y 07:45 en `Europe/Madrid`, con un máximo de cinco PR npm y tres de Actions abiertos.
+
+**Estado de plataforma.** El archivo configura actualizaciones de versión cuando se integre en la rama predeterminada. No activa Dependabot alerts, dependency graph, ni security updates: estas funciones dependen de ajustes independientes del repositorio/organización. La conexión disponible no cuenta con permisos administrativos para habilitarlos. Además, el `pnpm-lock.yaml` actual tiene dos documentos YAML; GitHub indica que el grafo no detecta dependencias de lockfiles pnpm escritos en ese formato de dos documentos, habitual en proyectos que fijan pnpm 12 ([documentación oficial](https://docs.github.com/en/code-security/reference/supply-chain-security/dependency-graph-supported-package-ecosystems)). Se debe valorar una representación compatible si se desea cobertura del grafo y alertas. Todavía no se ha observado un primer ciclo; se verificará después de la integración y de la siguiente ejecución programada.
+
+**Verificación.** Pendiente de validación de configuración en GitHub y del primer ciclo tras el merge. La evidencia de esta rama solo confirma la configuración declarada; no acredita alertas habilitadas ni PR generadas.
+
+**Límites y acciones abiertas.** Revisar cada PR de actualización y ejecutar las comprobaciones del proyecto antes de integrar. No se declaran actualizaciones de seguridad automáticas hasta comprobar el ajuste correspondiente. Investigar cómo generar el lockfile de pnpm 12 en un formato que permita al grafo identificar dependencias sin romper la instalación congelada. T31-07 sigue abierto para revisión independiente, y T31-05/T33 para controles del entorno real.
+
 ## Actualización T31-06aa · contraste de controles públicos
 
 **Fecha y revisión.** 2026-12-01 · fuente `main` `5803bc3a0634ce0dd0a02dd463f72311b061a5a5`; último cambio de la aplicación web `d8ebbd505a6b37ab7e2184ea512f6be6076ae33f`. Build local de producción, Next.js 16.4.6; recorrido anónimo en Chromium integrado, viewport de 1280 × 720 CSS px. No se usaron cuentas, fichas, tokens ni datos personales.

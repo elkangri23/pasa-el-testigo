@@ -460,6 +460,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07g](../evidencia/t31/informe.md#actualizacion-t31-07g-triage-de-hallazgos-codeql).
 
+### T31-07h · Programar actualizaciones de dependencias
+
+**Entrada.** T31-07f/g: CodeQL está activo, pero el repositorio público tiene desactivadas las alertas de Dependabot y la conexión de GitHub no tiene permiso administrativo para cambiar ese ajuste.
+
+**Entrega.** Añadir `.github/dependabot.yml` para revisar semanalmente el workspace pnpm (ecosistema npm) y GitHub Actions. Agrupar cambios menores y de parche; mantener las versiones mayores en PR separadas. No incluir configuración Docker de producción ni credenciales.
+
+**Aceptación.** La configuración es YAML válido, identifica el directorio raíz de cada ecosistema, limita los PR abiertos y establece calendario Europe/Madrid. Documentar la diferencia entre actualizaciones de versiones (configuradas por archivo) y alertas/PR de seguridad (ajuste independiente de GitHub), además de comprobar la compatibilidad del lockfile pnpm con el grafo de dependencias. Tras integrar en la rama predeterminada, observar y registrar el primer ciclo o indicar explícitamente que aún no ha ocurrido. No afirmar que las alertas estén activas sin comprobarlo en GitHub.
+
+**Estado actual.** Preparada en la rama `security/t31-07h-dependabot-config`; a la espera de revisión, integración y primer ciclo semanal. La configuración no habilita alertas de seguridad. El lockfile está escrito en dos documentos YAML, formato que puede impedir que el grafo de GitHub identifique sus dependencias; estudiar una alternativa sin afectar `pnpm install --frozen-lockfile`.
+
+**Evidencia.** [Actualización T31-07h](../evidencia/t31/informe.md#actualizacion-t31-07h-actualizaciones-programadas-dependabot).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
