@@ -144,7 +144,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El PIN incorrecto produce un error anunciado con foco recuperable; el reenvío vacía la entrada anterior, mantiene el foco y anuncia el nuevo estado de forma cortés; el PIN vigente permite completar el alta. Documentar ruta y límites sin registrar contraseña, código, enlace ni buzón real. Destruir el entorno y revocar la sesión sintética al terminar.
 
-**Estado actual.** Detectado y corregido en esta rama: el mensaje del reenvío no tenía región de estado accesible; ahora usa `role=status`. Chromium confirmó alerta/foco con PIN incorrecto, anuncio cortés y foco conservado tras reenvío, y alta correcta con el nuevo PIN. Sesión cerrada y stack/volumen temporal eliminados. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 sigue parcial.
+**Estado actual.** Corregido e integrado mediante PR [#80](https://github.com/elkangri23/pasa-el-testigo/pull/80), merge `b90f32d`: el mensaje del reenvío usa `role=status`. Chromium confirmó alerta/foco con PIN incorrecto, anuncio cortés y foco conservado tras reenvío, y alta correcta con el nuevo PIN. Sesión cerrada y stack/volumen temporal eliminados. El build de producción y `git diff --check` terminaron correctamente; no hubo checks CI asociados a la PR. T31-06/A09 sigue parcial.
 
 **Evidencia.** [Actualización T31-06j](../evidencia/t31/informe.md#actualizacion-t31-06j-solicitud-error-y-reenvio-del-codigo-de-registro).
 
