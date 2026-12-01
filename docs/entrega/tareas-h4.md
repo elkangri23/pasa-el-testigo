@@ -244,6 +244,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06r](../evidencia/t31/informe.md#actualizacion-t31-06r-contraste-de-texto-en-cuenta).
 
+### T31-06s · Medir contraste de texto en rutas públicas
+
+**Entrada.** T31-06/A09, criterio WCAG 1.4.3 y páginas informativas/de destinatario del [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** En producción, medir el contraste del texto visible en `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad`, `/cookies` e `/invitacion` sin sesión, en viewports 1280 × 900 y 320 × 800 CSS px. Registrar mínimo por ruta, cantidad de nodos, umbral y excepciones.
+
+**Aceptación.** El texto normal alcanza 4,5:1 y el texto grande 3:1. Registrar el método y acotar que no mide bordes/indicadores de controles, foco, iconos, contenido generado ni estados autenticados.
+
+**Estado actual.** Hecha localmente sobre `main` `6515af0`, build de producción de Next.js y estilos calculados de Chromium DevTools. Se recorrieron 164 nodos de texto visibles en seis rutas y dos viewports; no hubo resultados por debajo del umbral. El mínimo fue 4,52:1 en la frase de marca de la landing, texto normal sobre su fondo. A 320 px CSS, el ancho del documento coincidió con 320 px en las seis rutas. La ruta de invitación se evaluó después de resolver el estado anónimo; la solicitud de sesión devolvió el 401 esperado. A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06s](../evidencia/t31/informe.md#actualizacion-t31-06s-contraste-de-texto-publico).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
