@@ -205,6 +205,26 @@ En los dos viewports, cada parada activa coincidió con `:focus-visible`. Los ca
 
 **Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `pnpm start:web`; Tab secuencial en cinco rutas a dos viewports.
 
+## Actualización T31-06q · árbol accesible de cuenta
+
+**Fecha:** 01-12-2026. **Revisión:** `main` `b922ae2`. **Entorno:** build de producción local de Next.js; Chromium DevTools; estado anónimo.
+
+Se inspeccionó el árbol de accesibilidad sin enviar formularios, activar passkey ni introducir datos:
+
+| Ruta/estado | Resultado observado |
+|---|---|
+| `/acceso` | Región «Inicia sesión», encabezado de nivel 1, campos «Correo electrónico» y «Contraseña» requeridos, botones «Entrar» y «Entrar con passkey», y enlaces de recuperación/registro con nombres visibles. |
+| `/crear-cuenta` | Región y encabezado «Crea tu cuenta»; correo requerido; contraseña requerida con la descripción de longitud, composición y frases largas asociada; botón «Enviar código» y enlace «Inicia sesión». |
+| `/recuperar` | Región y encabezado «Restablece tu contraseña»; instrucciones de recuperación; correo requerido y botón «Enviar enlace». |
+| `/restablecer` sin token | Región y encabezado «Elige una contraseña nueva»; ambos campos requeridos; «Cambiar contraseña» deshabilitado; alerta textual sobre el enlace y enlace «Solicita otro». |
+| `/confirmar-correo` sin token | Región y encabezado «Confirmar correo»; alerta «El enlace no es válido o ha caducado» y enlace «Ir al acceso». |
+
+Los nombres expuestos coinciden con las etiquetas visibles y los controles mostraron roles y estados útiles en el árbol. No se observó contenido de cuenta ni se transmitieron datos. Chromium también expuso una región global de alerta vacía en estas páginas; esta inspección no permite concluir si una combinación concreta de navegador/lector la anuncia.
+
+**Límites:** un árbol de accesibilidad inspeccionado en DevTools no equivale a escuchar y navegar la interfaz con Narrador, NVDA o VoiceOver. No se comprobaron anuncios reales, orden de lectura, foco hablado, estados tras interacción ni rutas autenticadas. Esto no cierra T31-06/A09 ni acredita WCAG; se necesita una sesión con lector de pantalla para completar esos puntos.
+
+**Comprobaciones:** `pnpm start:web` con el build de producción disponible; snapshots detallados del árbol de Chromium DevTools en las cinco rutas; ningún envío de formulario. La página produjo además un 404 de recurso estático durante la navegación, sin afectar a los árboles observados.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
@@ -226,7 +246,7 @@ El comando consultó avisos conocidos para las dependencias de producción decla
 | A06 · Datos y borrado | Parcial | T26, T27 y `auth:verify` verifican exportación, supresión, retención, purga y reintento de fotos. No se verificaron los logs, snapshots o retención del proveedor real. |
 | A07 · Exposición y abuso | Parcial | Revisión de configuración, límites de abuso de T28/T30, `pnpm audit --prod` y cabeceras nuevas. No se hizo SAST/DAST, pentest ni un recorrido completo de logs en el alojamiento real. |
 | A08 · Uso familiar | Parcial | El código y el acta T22 cubren navegación y contacto externo; la ayuda pública se inspeccionó en T29. No hubo prueba moderada con personas cuidadoras ni validación de comprensión. |
-| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro, fichas y rutas públicas; se corrigieron el salto de navegación, el foco de destino y el desplazamiento horizontal de la tabla. T31-06m inventarió medios temporales; T31-06n comprobó ampliación CSS y viewports equivalentes a 640/320 px; T31-06o recorrió seis rutas públicas y T31-06p cinco rutas de acceso/destinatario con Tab en producción, con los límites descritos. Lector de pantalla, navegación inversa, estados autenticados, activación de controles, zoom nativo, reflow de otras familias y contraste exhaustivo siguen pendientes. |
+| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro, fichas y rutas públicas; se corrigieron el salto de navegación, el foco de destino y el desplazamiento horizontal de la tabla. T31-06m inventarió medios temporales; T31-06n comprobó ampliación CSS y viewports equivalentes a 640/320 px; T31-06o recorrió seis rutas públicas y T31-06p cinco rutas de acceso/destinatario con Tab en producción; T31-06q inspeccionó nombres, descripciones y estados del árbol de Chromium en cinco rutas de cuenta. Ver evidencias y límites. La escucha con lector de pantalla, navegación inversa, estados autenticados, activación de controles, zoom nativo, reflow de otras familias y contraste exhaustivo siguen pendientes. |
 | A10 · Operación | Bloqueado para publicación | [Acta T30](../t30/acta.md) verifica un ensayo de loopback. No hay VPS, dominio, TLS, firewall, proveedor real, política de logs ni inventario de copias del proveedor que auditar. |
 | A11 · Rendimiento | Pendiente de T32 | No se generó carga ni se midieron percentiles, recursos, errores o saturación. |
 
