@@ -260,14 +260,19 @@ export function RecipientInvitation() {
       if (response.status === 429) throw new Error(result.message ?? "Has alcanzado el límite temporal. Inténtalo más tarde.");
       if (!response.ok) throw new Error(result.message ?? "No se ha podido tramitar la solicitud.");
       setMessage(result.message ?? "Solicitud recibida.");
-      window.setTimeout(() => window.location.replace("/invitacion"), 1200);
+      setView(null);
     } catch (caught) {
       setError(userFacingError(caught, "No se ha podido tramitar la solicitud."));
     } finally { setBusy(false); }
   }
 
   if (loading) return <main className="workspace-page"><p className="field-help" role="status">Cargando la invitación…</p></main>;
-  if (!view) return <main className="workspace-page"><p className="form-error" role="alert">{error || "No se ha podido abrir la invitación."}</p><Link className="secondary-action" href="/invitacion">Volver a verificar</Link></main>;
+  if (!view) return <main className="workspace-page">
+    {message
+      ? <p className="success-message" role="status">{message}</p>
+      : <p className="form-error" role="alert">{error || "No se ha podido abrir la invitación."}</p>}
+    <Link className="secondary-action" href="/invitacion">Volver a verificar</Link>
+  </main>;
 
   return (
     <main className="workspace-page">

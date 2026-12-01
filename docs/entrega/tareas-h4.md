@@ -172,6 +172,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06l](../evidencia/t31/informe.md#actualizacion-t31-06l-desplazamiento-horizontal-de-la-tabla-con-teclado).
 
+### T31-06m · Revisar contenido temporal, movimiento y avisos de retirada
+
+**Entrada.** T31-06/A09, criterios WCAG 1.2.1–1.2.5, 2.2.2 y 2.3.1; interfaz y fotos cargadas por usuarios.
+
+**Entrega.** Inspeccionar componentes y estilos del frontend en busca de audio/vídeo, contenido animado, destellos, desplazamiento automático, movimiento persistente y mensajes que desaparezcan por temporizador. Confirmar si las fotos aceptadas pueden conservar animación después del procesamiento; corregir cualquier aviso de seguridad que se oculte antes de poder leerlo.
+
+**Aceptación.** Registrar la evidencia de inventario y los formatos revisados. Un aviso sobre denuncia o retirada permanece disponible hasta que la persona elija cómo continuar, y los datos de la invitación desaparecen de la vista al revocarse. Justificar «no aplica» solo para el alcance sin contenido temporal encontrado; dejar explícitos los contenidos y estados no cubiertos y no inferir conformidad WCAG global.
+
+**Estado actual.** El inventario del frontend no encontró elementos de audio/vídeo, animaciones CSS/Web Animations, destellos ni movimiento automático. Los temporizadores de autoguardado son debounce; los temporizadores del servidor ejecutan recordatorios/retención y los del directorio `scripts/` son instrumentación de rendimiento. Se retiró el temporizador de 1,2 s que redirigía después de denunciar o bloquear: ahora la aplicación elimina inmediatamente las instrucciones de la vista y mantiene el resultado hasta que la persona activa «Volver a verificar». La carga acepta JPEG/PNG/WebP; una entrada WebP animada sintética de dos fotogramas, procesada con el pipeline de fotos de la API, salió como WebP estática de un fotograma. Los criterios de audio/vídeo y movimiento no aplican a la interfaz actual según esta inspección. No cubre contenido externo que se añada en el futuro ni prueba integral WCAG; A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06m](../evidencia/t31/informe.md#actualizacion-t31-06m-contenido-temporal-movimiento-y-aviso-de-retirada).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
