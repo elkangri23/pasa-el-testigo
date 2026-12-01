@@ -424,6 +424,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ag](../evidencia/t31/informe.md#actualizacion-t31-06ag-categorias-y-plantillas-de-ficha-nueva).
 
+### T31-06ah · Revisar teclado y reflow del listado de fichas
+
+**Entrada.** T31-06/A09, criterios WCAG 2.2 1.3.1, 1.4.10, 2.1.1, 2.4.3, 2.4.7, 2.5.8 y 4.1.2; estado vacío de `/fichas` y controles de filtro.
+
+**Entrega.** En el build de producción y con una cuenta sintética sin fichas, revisar a 320 × 800 px CSS el orden de Tab, activación por teclado de «Fichas activas»/«Archivadas», selección de cada tipo y sus mensajes vacíos. Medir ancho del documento y foco visible; ejecutar Lighthouse móvil sobre la página. No crear fichas ni ejecutar acciones destructivas.
+
+**Aceptación.** El teclado alcanza los controles visibles en orden comprensible; Enter activa los filtros de estado y conserva el foco; las flechas del selector cambian su valor y el estado vacío; el ancho del documento no supera el área visible. Registrar tamaño/estados de foco y el cribado automático sin presentarlo como prueba de lector de pantalla o conformidad global.
+
+**Estado actual.** Verificada el 2026-12-01 sobre el build de producción de `main` `3407259`, Chromium 158 en Windows, viewport 320 × 800 px CSS y cuenta sintética sin fichas. Tab recorrió salto al contenido, navegación, enlace de marca, filtros de estado, tipo y enlace «Crear ficha»; Mayús+Tab regresó por los filtros. Enter cambió de activos a archivadas manteniendo el foco; las flechas del selector actualizaron el valor y, para fichas activas, el encabezado vacío específico de cada tipo. Los botones miden 48 px de alto; el documento mide 305 px para un área visible de 305 px y `scrollX=0`. El indicador del botón enfocado es sólido de 3 px; el select usa el foco nativo del navegador. Lighthouse móvil: 100, 33 aprobadas y 0 fallidas. No se usó lector de pantalla ni se revisó un listado con fichas. Se suprimió la cuenta y se retiró su correo de Mailpit; A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06ah](../evidencia/t31/informe.md#actualizacion-t31-06ah-teclado-y-reflow-del-listado-de-fichas).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
