@@ -28,6 +28,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Informe fechado y matriz de cobertura.
 
+### T31-06a · Hacer accesible la selección de destinatario
+
+**Entrada.** Hallazgo T31-06 de [accesibilidad](../evidencia/t31/informe.md#hallazgos). En el paso de selección de campos, cada destinatario cambia qué campos y vista previa se muestran.
+
+**Entrega.** Expresar la selección como un grupo de botones con estado pulsado, sin usar el patrón ARIA de pestañas si no se implementa su navegación por flechas y panel asociado. Mostrar foco visible en teclado.
+
+**Aceptación.** Cada destinatario conserva un nombre accesible, el seleccionado se anuncia con `aria-pressed`, Tab y Mayús+Tab alcanzan los controles y todos los botones muestran un foco visible. La selección de campos y las vistas previas continúan asociadas al destinatario activo.
+
+**Estado actual.** Corregido en `feat/t31-06-accesibilidad-flujos`. La compilación de producción terminó correctamente. En Chromium, con una cuenta, ficha y dos destinatarios sintéticos, Tab alcanzó ambos botones; el árbol anunció el nombre y el estado «pulsado», y los estilos calculados mostraron un contorno de foco visible de 3 px. Al seleccionar el campo «Nombre» solo para el segundo destinatario y volver al primero, ese campo continuó desmarcado. No cierra T31-06 ni acredita conformidad WCAG; siguen pendientes lector de pantalla, ampliación/reflow, contraste exhaustivo y recorridos completos.
+
+**Evidencia.** Cambio en `wizard.tsx` y `styles.css`; `pnpm --filter @relevame/web build` correcto, `git diff --check` sin errores y recorrido manual del flujo real en `http://127.0.0.1:3000/relevos/...?...paso=3`, 01-12-2026. Los datos se generaron en un stack Compose aislado y se eliminarán al terminar la sesión.
+
 <a id="t32"></a>
 ## T32 · Medir rendimiento y capacidad
 
