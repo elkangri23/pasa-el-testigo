@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicFooter } from "../public-footer";
+import { KeyboardScrollRegion } from "./keyboard-scroll-region";
 
 export const metadata: Metadata = {
   title: "Cookies · Pasa el Testigo",
@@ -18,7 +19,7 @@ export default function CookiesPage() {
         <h1 id="page-title">Solo usamos almacenamiento necesario</h1>
         <p className="description">El código actual no integra analítica, publicidad ni cookies opcionales. Por eso no mostramos un panel para aceptar cookies innecesarias: no hay categorías opcionales que configurar.</p>
 
-        <div className="table-scroll" role="region" aria-label="Inventario de cookies necesarias" tabIndex={0}>
+        <KeyboardScrollRegion label="Inventario de cookies necesarias">
           <table>
             <caption>Cookies emitidas por la API cuando se usa la función correspondiente</caption>
             <thead><tr><th scope="col">Nombre</th><th scope="col">Finalidad</th><th scope="col">Duración</th><th scope="col">Alcance</th></tr></thead>
@@ -28,7 +29,7 @@ export default function CookiesPage() {
               <tr><th scope="row"><code>pasa_invitacion</code></th><td>Mantener la sesión verificada de una invitación.</td><td>Hasta 7 días.</td><td><code>/api/v1/invitation</code></td></tr>
             </tbody>
           </table>
-        </div>
+        </KeyboardScrollRegion>
 
         <h2>Protección y control</h2>
         <p>Las tres cookies son <code>HttpOnly</code> y usan <code>SameSite=Lax</code>, por lo que JavaScript de la página no puede leerlas. En producción se marcan <code>Secure</code> para que el navegador solo las envíe mediante HTTPS. La API las elimina al cerrar la sesión correspondiente. Su ámbito se limita al host de la instancia y a las rutas indicadas; cada operador debe evitar alojar instancias distintas bajo el mismo host y ámbito de cookie.</p>

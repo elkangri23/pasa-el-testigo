@@ -124,6 +124,18 @@ Tras el cambio, en las cinco rutas Tab/Enter enfocó el elemento de contenido (d
 
 **Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `git diff --check` correcto.
 
+## Actualización T31-06l · desplazamiento horizontal de la tabla con teclado
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` `bfd5be8`. **Entorno:** Chromium DevTools, build de desarrollo y producción local, teclado Tab/flechas, viewport 320 × 800 píxeles CSS, `/cookies` sin sesión.
+
+La tabla de cookies mide 672 px de ancho; su región visible mide 271 px y permite 401 px de desplazamiento horizontal. El documento mide 305 px de ancho de layout dentro del viewport de 320 px CSS. Tab enfoca la región con `role=region`, nombre «Inventario de cookies necesarias» e indicador de foco sólido de 3 px. Antes del cambio, `ArrowRight` no alteraba `scrollLeft` aunque la región tuviera el foco. Se añadió manejo de `ArrowLeft` y `ArrowRight` en un componente cliente; cada pulsación desplaza 48 px y evita que el navegador aplique otro movimiento al documento.
+
+En desarrollo y en el build servido en producción, el recorrido de teclado llevó `scrollLeft` de 0 a 48 px con flecha derecha y de 48 a 0 con flecha izquierda. El foco permaneció en la región y `scrollY` permaneció en 0. No se produjo desplazamiento horizontal de página (`scrollX=0`).
+
+**Límites:** solo se revisó la región tabular de cookies en Chromium; no hubo prueba con lector de pantalla, tecnología móvil ni evaluación de otros controles o criterios WCAG. T31-06/A09 sigue parcial.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `git diff --check` correcto.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
