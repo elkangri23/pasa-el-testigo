@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 
 const PNPM_VERSION = '12.16.1';
-const MAX_GITHUB_OUTPUT_BYTES = 512 * 1024;
+const MAX_SNAPSHOT_BYTES = 5 * 1024 * 1024;
 function pnpmInvocation() {
   if (process.platform !== 'win32') return { command: 'pnpm', prefixArgs: [] };
 
@@ -233,8 +233,8 @@ function requireEnvironment(name) {
 
 async function main() {
   const args = new Set(process.argv.slice(2));
-  if ([...args].some((arg) => !['--dry-run', '--github-output'].includes(arg)) || args.size > 1) {
-    throw new Error('Uso: node scripts/submit-pnpm-dependency-graph.mjs [--dry-run | --github-output]');
+  if ([...args].some((arg) => !['--dry-run', '--snapshot-file'].includes(arg)) || args.size > 1) {
+    throw new Error('Uso: node scripts/submit-pnpm-dependency-graph.mjs [--dry-run | --snapshot-file]');
   }
   const pnpmVersion = runPnpm(['--version'], { encoding: 'utf8' }).trim();
   if (pnpmVersion !== PNPM_VERSION) {
@@ -254,19 +254,18 @@ async function main() {
     return;
   }
 
-  if (args.has('--github-output')) {
-    const outputPath = requireEnvironment('GITHUB_OUTPUT');
+  if (args.has('--snapshot-file')) {
+    const outputPath = requireEnvironment('SNAPSHOT_OUTPUT_PATH');
     const serialized = JSON.stringify(snapshot);
-    if (Buffer.byteLength(serialized, 'utf8') > MAX_GITHUB_OUTPUT_BYTES) {
-      throw new Error('El snapshot supera el límite seguro de 512 KiB para outputs entre jobs. No se publicó.');
+    if (Buffer.byteLength(serialized, 'utf8') > MAX_SNAPSHOT_BYTES) {
+      throw new Error('El snapshot supera el límite seguro de 5 MiB. No se publicó.');
     }
-    const delimiter = `snapshot_${process.pid}_${Date.now()}`;
-    appendFileSync(outputPath, `snapshot<<${delimiter}\n${serialized}\n${delimiter}\n`, 'utf8');
-    console.log(`Snapshot validado y preparado: ${packageCount} paquetes, ${projects.length} proyectos.`);
+    writeFileSync(outputPath, serialized, { encoding: 'utf8', flag: 'wx' });
+    console.log(`Snapshot validado y guardado como artefacto temporal: ${packageCount} paquetes, ${projects.length} proyectos.`);
     return;
   }
 
-  throw new Error('Indica --dry-run o --github-output.');
+  throw new Error('Indica --dry-run o --snapshot-file.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
