@@ -12,10 +12,12 @@ import {
   Query,
   Res,
   UploadedFile,
+  UseGuards,
   UseInterceptors
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { Response } from "express";
+import { CardPhotoUploadGuard } from "./card-photo-upload.guard";
 import { readSessionCookie } from "../auth/session-cookie";
 import { CardsService, PetCardInput, PetCardUpdate } from "./cards.service";
 import { PhotoStorageService } from "../photos/photo-storage.service";
@@ -122,7 +124,8 @@ export class CardsController {
 
   @Post(":id/photo")
   @Header("Cache-Control", "no-store")
-  @UseInterceptors(FileInterceptor("photo", { limits: { fileSize: 5 * 1024 * 1024, files: 1 } }))
+  @UseGuards(CardPhotoUploadGuard)
+  @UseInterceptors(FileInterceptor("photo", { limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0, parts: 1 } }))
   uploadPhoto(
     @Headers("cookie") cookieHeader: string | undefined,
     @Param("id") id: string,
