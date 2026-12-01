@@ -40,6 +40,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Cambio en `wizard.tsx` y `styles.css`; `pnpm --filter @relevame/web build` correcto, `git diff --check` sin errores y recorrido manual del flujo real en `http://127.0.0.1:3000/relevos/...?...paso=3`, 01-12-2026. Los datos se generaron en un stack Compose aislado y se eliminarán al terminar la sesión.
 
+### T31-06b · Desglosar la revisión WCAG por flujo
+
+**Entrada.** Hallazgo T31-06 y control A09 del [plan de auditoría](../auditoria/plan.md).
+
+**Entrega.** Mantener una matriz que conecte familias de rutas y estados con criterios WCAG 2.2 A/AA, recorridos manuales, prueba de zoom/reflow, lector de pantalla, contraste y un formato uniforme de evidencia.
+
+**Aceptación.** El protocolo permite que otra persona identifique cobertura pendiente, reproduzca los flujos con datos sintéticos, registre cada criterio como cumple/falla/bloqueado/no aplica justificado y abra incidencias sin afirmar conformidad por resultado automatizado.
+
+**Estado actual.** Protocolo preparado en `docs/auditoria/accesibilidad.md`; pendiente integrar y ejecutar la evaluación. Esta subtarea organiza el trabajo y no cambia el estado parcial de T31-06.
+
+**Evidencia.** Protocolo vinculado desde A09 en `docs/auditoria/plan.md`.
+
 <a id="t32"></a>
 ## T32 · Medir rendimiento y capacidad
 
