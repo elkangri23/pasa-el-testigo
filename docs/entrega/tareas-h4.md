@@ -787,9 +787,22 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Aceptación.** Las afirmaciones técnicas enlazan a código o decisión; se separan los hechos del repositorio de las incógnitas de producción; no se afirma cumplimiento legal; no se incluyen datos reales, secretos ni credenciales. El acta y el backlog enlazan el inventario como preparación para revisión por la persona adecuada.
 
-**Estado actual.** Inventario basado en migraciones y código: diferencia campos de cuenta/metadatos que permanecen en claro, fichas/fotos/snapshots cifrados, correo SMTP configurable, exportaciones y retención. Registra además la tabla `sensitive_values`, que recorre la herramienta de rotación pero no usan los servicios de dominio hallados; la ocupación y finalidad de una base concreta siguen desconocidas. Quedan pendientes proveedor SMTP (el plan menciona Resend, el código usa SMTP genérico), responsable, proveedores/ubicaciones reales, snapshots, logs y revisión de salud/menores. No es dictamen jurídico ni acredita una instancia desplegada.
+**Estado actual.** Inventario basado en migraciones y código: diferencia campos de cuenta/metadatos que permanecen en claro, fichas/fotos/snapshots cifrados, correo SMTP configurable, exportaciones y retención. Registra además la tabla `sensitive_values`, que recorre la herramienta de rotación pero no usan los servicios de dominio hallados; la ocupación y finalidad de una base concreta siguen desconocidas. ADR-008 y el plan quedan alineados en SMTP genérico; aún falta que la persona responsable seleccione proveedor, ubicación y condiciones de producción. También siguen pendientes responsable, snapshots, logs y revisión de salud/menores. No es dictamen jurídico ni acredita una instancia desplegada.
 
 **Evidencia.** [Inventario técnico de datos](../evidencia/t33/inventario-tecnico-datos.md) · [Acta T33](../evidencia/t33/acta.md).
+
+<a id="t33-04"></a>
+### T33-04 · Alinear el proveedor de correo con ADR-008
+
+**Entrada.** [ADR-008](../adr/008-avisos.md), el plan de preparación, el transporte SMTP implementado y los ejemplos de entorno.
+
+**Entrega.** Alinear la arquitectura y los ejemplos versionados con el uso de SMTP decidido en ADR-008. El proveedor real queda como una elección de la persona responsable; no añadir configuraciones de producción ni credenciales.
+
+**Aceptación.** El plan indica Mailpit en desarrollo y SMTP configurable en la instancia; los ejemplos no contienen variables de proveedor que el código no consuma; el inventario y el acta identifican la selección de proveedor real como pendiente. No se modifica la decisión aceptada de ADR-008 ni se envía correo.
+
+**Estado actual.** Referencia específica a Resend eliminada del plan y variable de API no utilizada retirada de los ejemplos `.env`; el transporte y ADR-008 permanecen en SMTP. La elección del proveedor y su configuración real no se han realizado.
+
+**Evidencia.** [Plan de preparación](../tecnica/plan-de-preparacion.md) · [transporte SMTP](../../apps/api/src/mail/smtp-transport.ts) · [ejemplo de entorno](../../.env.example) · [inventario de privacidad](../evidencia/t33/inventario-tecnico-datos.md).
 
 ### T33-01 · Habilitar el canal privado de vulnerabilidades
 
