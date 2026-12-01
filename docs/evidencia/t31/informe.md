@@ -266,6 +266,26 @@ Se leyó el color calculado de cada texto y se compusieron los fondos calculados
 
 **Comprobaciones:** Chromium DevTools y build de producción disponible; seis rutas × dos viewports; 164 nodos visibles de texto por viewport agregados; cero envíos de formulario.
 
+## Actualización T31-06t · contraste del foco en cuenta
+
+**Fecha:** 01-12-2026. **Revisión:** `main` `d0446a4`. **Entorno:** build de producción local de Next.js; Chromium DevTools; viewports 1280 × 900 y 320 × 800 CSS px.
+
+Se recorrieron con Tab las rutas anónimas de cuenta, sin activar controles ni enviar formularios:
+
+| Ruta | Paradas | Foco visible | Indicadores observados |
+|---|---:|---|---|
+| `/acceso` | 7 | Sí en todas | Enlaces: 1 px `auto`, `rgb(16, 16, 16)`, 18,86:1. Campos/botones: sólido de 3 px, `#a65c13`, 5,00:1. |
+| `/crear-cuenta` | 5 | Sí en todas | Mismos dos estilos. |
+| `/recuperar` | 3 | Sí en todas | Mismos dos estilos. |
+| `/restablecer` sin token | 4 | Sí en todas | Mismos dos estilos. |
+| `/confirmar-correo` sin token | 2 | Sí en todas | Enlaces nativos 1 px salvo «Ir al acceso», que usa el contorno sólido de 3 px. |
+
+Las 21 paradas por viewport mantuvieron `:focus-visible`. El indicador naranja de 3 px contrastó 5,00:1 frente al fondo opaco de la tarjeta `#fffefa`; el contorno nativo oscuro de los enlaces contrastó 18,86:1 frente al mismo fondo. Ambos superan 3:1. No hubo envíos ni activaciones.
+
+**Límites:** se probaron cinco rutas y sus controles en estado anónimo; no se inspeccionaron estados autenticados, otros fondos, foco superpuesto, zoom nativo ni uso con lector de pantalla. La medida compara el color calculado del indicador con el primer fondo opaco calculado en sus ancestros; no sustituye evaluación de capturas a nivel de píxel. A09 permanece parcial.
+
+**Comprobaciones:** Chromium DevTools; Tab secuencial en cinco rutas × dos viewports; 21 paradas por viewport.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
@@ -287,7 +307,7 @@ El comando consultó avisos conocidos para las dependencias de producción decla
 | A06 · Datos y borrado | Parcial | T26, T27 y `auth:verify` verifican exportación, supresión, retención, purga y reintento de fotos. No se verificaron los logs, snapshots o retención del proveedor real. |
 | A07 · Exposición y abuso | Parcial | Revisión de configuración, límites de abuso de T28/T30, `pnpm audit --prod` y cabeceras nuevas. No se hizo SAST/DAST, pentest ni un recorrido completo de logs en el alojamiento real. |
 | A08 · Uso familiar | Parcial | El código y el acta T22 cubren navegación y contacto externo; la ayuda pública se inspeccionó en T29. No hubo prueba moderada con personas cuidadoras ni validación de comprensión. |
-| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro, fichas y rutas públicas; se corrigieron el salto de navegación, el foco de destino y el desplazamiento horizontal de la tabla. T31-06m inventarió medios temporales; T31-06n comprobó ampliación CSS y viewports equivalentes a 640/320 px; T31-06o recorrió seis rutas públicas y T31-06p cinco rutas de acceso/destinatario con Tab en producción; T31-06q inspeccionó nombres, descripciones y estados del árbol de Chromium en cinco rutas de cuenta; T31-06r midió contraste del texto en cinco rutas de cuenta a 1280 y 320 px CSS, con mínimo 4,97:1; T31-06s hizo lo mismo en seis rutas públicas, con mínimo 4,52:1. Ver evidencias y límites. La escucha con lector de pantalla, navegación inversa, estados autenticados, activación de controles, zoom nativo, reflow de otras familias, contraste de controles/iconos y contraste exhaustivo del resto del producto siguen pendientes. |
+| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro, fichas y rutas públicas; se corrigieron el salto de navegación, el foco de destino y el desplazamiento horizontal de la tabla. T31-06m inventarió medios temporales; T31-06n comprobó ampliación CSS y viewports equivalentes a 640/320 px; T31-06o recorrió seis rutas públicas y T31-06p cinco rutas de acceso/destinatario con Tab en producción; T31-06q inspeccionó nombres, descripciones y estados del árbol de Chromium en cinco rutas de cuenta; T31-06r midió contraste del texto en cinco rutas de cuenta a 1280 y 320 px CSS, con mínimo 4,97:1; T31-06s hizo lo mismo en seis rutas públicas, con mínimo 4,52:1; T31-06t midió foco visible en cinco rutas de cuenta en dos viewports, con mínimo 5,00:1. Ver evidencias y límites. La escucha con lector de pantalla, navegación inversa, estados autenticados, activación de controles, zoom nativo, reflow de otras familias, contraste de controles/iconos y contraste exhaustivo del resto del producto siguen pendientes. |
 | A10 · Operación | Bloqueado para publicación | [Acta T30](../t30/acta.md) verifica un ensayo de loopback. No hay VPS, dominio, TLS, firewall, proveedor real, política de logs ni inventario de copias del proveedor que auditar. |
 | A11 · Rendimiento | Pendiente de T32 | No se generó carga ni se midieron percentiles, recursos, errores o saturación. |
 

@@ -256,6 +256,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06s](../evidencia/t31/informe.md#actualizacion-t31-06s-contraste-de-texto-publico).
 
+### T31-06t · Medir contraste del foco en rutas de cuenta
+
+**Entrada.** T31-06/A09, criterios WCAG 1.4.11, 2.4.7 y 2.4.11; recorrido de teclado de acceso/recuperación del [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** En producción, recorrer con Tab `/acceso`, `/crear-cuenta`, `/recuperar`, `/restablecer` sin token y `/confirmar-correo` sin token a 1280 × 900 y 320 × 800 CSS px. Registrar paradas, estilo/color del indicador de foco y contraste contra el fondo adyacente. No activar ni enviar controles.
+
+**Aceptación.** Las paradas ensayadas mantienen `:focus-visible`; el indicador no se oculta y alcanza 3:1 contra su fondo adyacente. Registrar método y limitar el resultado a las rutas/estados recorridos.
+
+**Estado actual.** Hecha localmente sobre `main` `d0446a4`, build de producción de Next.js y Chromium DevTools. Se recorrieron 21 paradas (7, 5, 3, 4 y 2) en cada viewport; todas coincidieron con `:focus-visible`. Los campos y botones usan contorno sólido de 3 px en `#a65c13`, con 5,00:1 respecto a `#fffefa`; los enlaces usan el contorno nativo de 1 px `rgb(16, 16, 16)`, con 18,86:1. No se enviaron formularios. A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06t](../evidencia/t31/informe.md#actualizacion-t31-06t-contraste-del-foco-en-cuenta).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
