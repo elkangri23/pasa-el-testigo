@@ -400,6 +400,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07d](../evidencia/t31/informe.md#actualizacion-t31-07d-migracion-a-typescript-6).
 
+### T31-07e · Auditar el árbol completo de dependencias
+
+**Entrada.** T31-07 sigue abierto para revisión independiente. Las comprobaciones anteriores consultaron solo dependencias de producción; el monorepo también usa herramientas de desarrollo para compilar y generar la aplicación.
+
+**Entrega.** Ejecutar `pnpm audit` sobre el lockfile completo después de la migración a TypeScript 6 y registrar fecha, revisión, versión de pnpm, resultado y límites en el informe T31.
+
+**Aceptación.** El comando termina sin avisos conocidos o los avisos se registran con dependencias afectadas y mitigación. Dejar claro que el resultado depende de la base de avisos del registro al ejecutar y no reemplaza análisis de código, revisión ASVS, análisis dinámico o pentest independiente.
+
+**Estado actual.** Completada en `main` `b6172afdffaf5dd4ee9618d79b2b61726b3eb37e`: `pnpm audit` con pnpm 12.16.1 informó «No known vulnerabilities found» para el árbol completo, incluidas dependencias de desarrollo. No cierra T31-07 ni certifica que el código o la configuración operativa sean seguros.
+
+**Evidencia.** [Actualización T31-07e](../evidencia/t31/informe.md#actualizacion-t31-07e-auditoria-del-arbol-completo).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).

@@ -513,6 +513,14 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Integración.** PR [#121](https://github.com/elkangri23/pasa-el-testigo/pull/121), merge `665975c0e589ca3f5edfefa277749a603b6cb02e`; rama de trabajo eliminada tras integrar.
 
+## Actualización T31-07e · auditoría del árbol completo
+
+**Fecha y revisión.** 2026-12-01 · `main` `b6172afdffaf5dd4ee9618d79b2b61726b3eb37e`; pnpm 12.16.1.
+
+**Comprobación.** Se ejecutó `pnpm audit` sin `--prod`, sobre el lockfile completo. Resultado: «No known vulnerabilities found», código de salida 0. La consulta incluye dependencias de desarrollo del monorepo, como TypeScript y las herramientas de build.
+
+**Alcance y límites.** El resultado refleja los avisos conocidos por el registro consultado en la fecha de ejecución. No analiza código propio, configuración de contenedores, infraestructura, explotabilidad ni dependencias/servicios fuera del lockfile. No sustituye SAST/DAST, revisión independiente ASVS ni pentest. T31-07 permanece abierto hasta completar la revisión independiente de seguridad y autenticadores reales.
+
 ## Actualización T31-06aa · contraste de controles públicos
 
 **Fecha y revisión.** 2026-12-01 · fuente `main` `5803bc3a0634ce0dd0a02dd463f72311b061a5a5`; último cambio de la aplicación web `d8ebbd505a6b37ab7e2184ea512f6be6076ae33f`. Build local de producción, Next.js 16.4.6; recorrido anónimo en Chromium integrado, viewport de 1280 × 720 CSS px. No se usaron cuentas, fichas, tokens ni datos personales.
