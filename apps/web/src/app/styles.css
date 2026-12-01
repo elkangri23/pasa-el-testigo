@@ -51,6 +51,7 @@ body {
 .workspace-nav a[aria-current="page"] {
   background: #e9f1eb;
   color: #18312c;
+  box-shadow: inset 3px 0 0 #245548;
 }
 
 .page {
@@ -442,7 +443,7 @@ h1 {
   gap: 1rem;
   min-height: 5rem;
   padding: 1rem 1.2rem;
-  border: 1px solid #d6ded8;
+  border: 1px solid #74877f;
   border-radius: 0.8rem;
   background: #fffefa;
   color: #18312c;
@@ -551,7 +552,7 @@ h1 {
 .card-type-filter select {
   min-height: 2.75rem;
   padding: 0.5rem 0.7rem;
-  border: 1px solid #9aaca3;
+  border: 1px solid #74877f;
   border-radius: 0.45rem;
   background: #fffefa;
   color: #18312c;
@@ -776,7 +777,7 @@ h1 {
   gap: 0.8rem;
   min-height: 4.25rem;
   padding: 0.8rem;
-  border: 1px solid #d6ded8;
+  border: 1px solid #74877f;
   border-radius: 0.6rem;
   cursor: pointer;
 }
