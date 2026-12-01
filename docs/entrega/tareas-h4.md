@@ -364,6 +364,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ab](../evidencia/t31/informe.md#actualizacion-t31-06ab-teclado-y-reflow-en-cuenta-autenticada).
 
+### T31-06ac · Revisar reflow de cuenta a 640 px
+
+**Entrada.** T31-06/A09, criterios 1.4.4 y 1.4.10 de [accesibilidad](../auditoria/accesibilidad.md), y resultado a 320 px de [T31-06ab](../evidencia/t31/informe.md#actualizacion-t31-06ab-teclado-y-reflow-en-cuenta-autenticada).
+
+**Entrega.** Inspeccionar `/cuenta` con datos sintéticos en un viewport emulado de 640 × 800 CSS px, equivalente al ancho de disposición esperado si un viewport de 1280 px se reduce a la mitad. Registrar ancho y desplazamiento horizontal; no describirlo como zoom nativo.
+
+**Aceptación.** El documento no excede el ancho disponible ni requiere desplazamiento horizontal a 640 px. La evidencia distingue el reflow del viewport emulado de una prueba real de ampliación del navegador y mantiene los pendientes generales de A09.
+
+**Estado actual.** Comprobada localmente sobre el build de producción de `main` `c71996538e3ab1a6768895d5629aed657628cfb8`, con cuenta sintética, Chrome 158.0.0.0 y viewport emulado móvil 640 × 800 CSS px. `clientWidth` y `scrollWidth` midieron 640 px y `scrollX` quedó en 0. El atajo enviado para ampliar el navegador no alteró su zoom (`devicePixelRatio` siguió en 1), por lo que la ampliación nativa no se considera probada. T31-06ab recoge la medición independiente a 320 px. Se cerró sesión, se borró la cuenta y se retiró el mensaje de prueba. No se encontró un motivo para cambiar código.
+
+**Evidencia.** [Actualización T31-06ac](../evidencia/t31/informe.md#actualizacion-t31-06ac-reflow-de-cuenta-a-640-px).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
