@@ -113,6 +113,15 @@ async function getLinkToken(email, subject, route) {
   return url.searchParams.get("token") ?? new URLSearchParams(url.hash.slice(1)).get("token");
 }
 
+function getInvitationLinkToken(link) {
+  const url = new URL(link);
+  assert.equal(url.pathname, "/invitacion");
+  assert.equal(url.search, "");
+  const token = new URLSearchParams(url.hash.slice(1)).get("token");
+  assert.match(token ?? "", /^[A-Za-z0-9_-]{40,64}$/);
+  return token;
+}
+
 async function mailboxMessageCount() {
   const response = await fetch(mailpitBase + "/messages?start=0&limit=50");
   assert.equal(response.status, 200);
@@ -1125,7 +1134,7 @@ async function verifyCardArchiveAndDeletion(cookie, otherCookie) {
   assert.equal(upcoming.cardCount, 2);
   assert.equal(upcoming.recipientCount, 2);
   assert.equal(upcoming.pendingReceipts, 2);
-  const token = invitation.url.split("/").at(-1);
+  const token = getInvitationLinkToken(invitation.url);
   const challengeResponse = await requestInvitationChallenge(token);
   assert.equal(challengeResponse.status, 202);
   const challenge = await challengeResponse.json();
@@ -1142,7 +1151,7 @@ async function verifyCardArchiveAndDeletion(cookie, otherCookie) {
   const optInReminder = await invitationRequest("/invitation/reminder", "PUT", recipientCookie, { enabled: true });
   assert.equal(optInReminder.status, 200, await optInReminder.clone().text());
   assert.equal((await optInReminder.json()).enabled, true);
-  const optOutToken = optOutInvitation.url.split("/").at(-1);
+  const optOutToken = getInvitationLinkToken(optOutInvitation.url);
   const optOutChallenge = await requestInvitationChallenge(optOutToken);
   assert.equal(optOutChallenge.status, 202);
   const optOutChallengeBody = await optOutChallenge.json();
@@ -1504,8 +1513,7 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
     const email = inviteEmails[index];
     assert.equal(invite.recipientId, recipient.id);
     assert.equal(invite.recipientEmail, email);
-    assert.match(invite.url, /\/invitacion\/[A-Za-z0-9_-]{40,}$/);
-    const token = invite.url.split("/").at(-1);
+    const token = getInvitationLinkToken(invite.url);
     const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
     const stored = invitationRows.rows.find((row) => row.token_hash.trim() === tokenHash);
     assert.ok(stored);
@@ -1584,8 +1592,8 @@ async function verifyHandoffs(cookie, cardId, otherCookie, photoId) {
 
 async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffId, cardId, photoId) {
   const [first, second] = invitations;
-  const firstToken = first.url.split("/").at(-1);
-  const secondToken = second.url.split("/").at(-1);
+  const firstToken = getInvitationLinkToken(first.url);
+  const secondToken = getInvitationLinkToken(second.url);
   const generic = "Si el enlace es válido, enviaremos un código al buzón asociado. Revisa también la carpeta de correo no deseado.";
   const invalidLink = await requestInvitationChallenge(randomBytes(32).toString("base64url"));
   assert.equal(invalidLink.status, 202);
@@ -1594,6 +1602,8 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   const challengeResponse = await requestInvitationChallenge(firstToken, emails[1]);
   assert.equal(challengeResponse.status, 202);
   const challenge = await challengeResponse.json();
+  assert.deepEqual(Object.keys(challenge).sort(), ["challengeId", "message"]);
+  assert.equal(JSON.stringify(challenge).includes(firstToken), false);
   assert.equal(challenge.message, generic);
   const firstCode = await getLatestCode(emails[0], "Código para verificar una invitación");
   const firstMail = await getLatestMessage(emails[0], "Código para verificar una invitación");
@@ -1796,7 +1806,7 @@ async function verifyInvitationAccess(invitations, emails, ownerCookie, handoffI
   assert.equal((await fetch(apiBase + "/invitation/session", { headers: { Cookie: browserTwoCookie } })).status, 401);
   assert.equal((await invitationRequest("/invitation/view", "GET", browserTwoCookie)).status, 401);
 
-  const replacementToken = replacedFirst.url.split("/").at(-1);
+  const replacementToken = getInvitationLinkToken(replacedFirst.url);
   const replacementMail = await getLatestMessage(replacementEmail, "Tienes una invitación de cuidado");
   assert.ok(replacementMail.Text.includes(replacedFirst.url));
   assert.equal(replacementMail.Text.includes("Lilo"), false);

@@ -2,7 +2,7 @@
 import { userFacingError } from "../user-facing-error";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
 
@@ -15,21 +15,33 @@ function messageFrom(body: unknown, fallback: string): string {
   return fallback;
 }
 
-export function RecipientVerification({ token }: { token?: string }) {
+export function RecipientVerification({ token: legacyPathToken }: { token?: string }) {
+  const [token, setToken] = useState("");
+  const [initialized, setInitialized] = useState(false);
   const [challengeId, setChallengeId] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [sessionActive, setSessionActive] = useState(false);
+  const initializedRef = useRef(false);
 
   useEffect(() => {
-    if (!token) {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+    const fragmentToken = new URLSearchParams(window.location.hash.slice(1)).get("token");
+    const invitationToken = fragmentToken || legacyPathToken || "";
+    if (fragmentToken || legacyPathToken) {
+      window.history.replaceState(window.history.state, "", "/invitacion");
+    }
+    setToken(invitationToken);
+    setInitialized(true);
+    if (!invitationToken) {
       fetch(`${apiBase}/invitation/session`, { credentials: "include", cache: "no-store", referrerPolicy: "no-referrer" })
         .then((response) => setSessionActive(response.ok))
         .catch(() => setSessionActive(false));
     }
-  }, [token]);
+  }, [legacyPathToken]);
 
   async function requestCode() {
     if (!token || busy) return;
@@ -102,7 +114,10 @@ export function RecipientVerification({ token }: { token?: string }) {
       <section className="auth-card" aria-labelledby="page-title">
         <Link className="back-link" href="/">Pasa el Testigo</Link>
         <p className="eyebrow">Invitación de cuidado</p>
-        {token ? <>
+        {!initialized ? <>
+          <h1 id="page-title">Abre tu invitación</h1>
+          <p className="description">Preparando el acceso seguro…</p>
+        </> : token ? <>
           <h1 id="page-title">Verifica tu correo</h1>
           <p className="description">Enviaremos un código temporal al buzón al que se asignó esta invitación. No necesitas crear una cuenta.</p>
           {challengeId ? <form className="auth-form" onSubmit={verifyCode}>

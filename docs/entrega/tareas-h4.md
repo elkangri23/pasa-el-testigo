@@ -364,6 +364,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07b](../evidencia/t31/informe.md#actualizacion-t31-07b-autorizacion-previa-en-subida-de-fotos).
 
+### T31-10 · Auditar tokens de invitación y acceso a datos de salud
+
+**Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
+
+**Entrega.** Seguir datos de salud y tokens desde almacenamiento hasta proyección al destinatario. Revisar cifrado y contexto, generación/almacenamiento de tokens, verificación del correo, límites de intentos, cookies, logs, caché y exposición de URL. Retirar hallazgos de exposición evitable sin debilitar compatibilidad de enlaces activos.
+
+**Aceptación.** Enlaces nuevos llevan token en fragmento de URL, el navegador lo limpia antes de solicitar el código y se verifica el flujo integral; URL SSR antiguas no se indexan ni almacenan en caché; el API no refleja tokens/códigos en respuesta; `auth:verify` y `crypto:verify` funcionan con datos sintéticos. El informe separa fuga de base de datos, compromiso de host, fuga de enlace y riesgos del proveedor; nunca declara cifrado de extremo a extremo. Registrar límites que dependen de la instancia real.
+
+**Estado actual.** Criterio de aplicación completado en la rama `audit/tokens-datos-salud`, PR [#117](https://github.com/elkangri23/pasa-el-testigo/pull/117). `pnpm build`, `pnpm auth:verify` y `pnpm crypto:verify` finalizaron correctamente con servicios y datos efímeros. Chromium verificó fragmento nuevo, limpieza de barra para enlaces nuevos y antiguos, y respuesta con cabeceras `private, no-store`, `noindex, nofollow` y `no-referrer`. Los logs, TLS y custodia de claves del VPS real continúan como bloqueos operativos de T31-04/T31-05/T33.
+
+**Evidencia.** [Actualización T31-10](../evidencia/t31/informe.md#actualizacion-t31-10-proteger-tokens-de-invitacion-y-datos-de-salud).
+
 <a id="t32"></a>
 ## T32 · Medir rendimiento y capacidad
 
