@@ -280,6 +280,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06u](../evidencia/t31/informe.md#actualizacion-t31-06u-contraste-del-foco-en-rutas-publicas).
 
+### T31-06v · Recorrer en sentido inverso las rutas públicas
+
+**Entrada.** T31-06/A09, criterios WCAG 2.1.1, 2.1.2 y 2.4.3; orden de teclado de las rutas públicas en el [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** En producción, recorrer con Tab y Mayús+Tab `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad`, `/cookies` e `/invitacion` sin sesión en 1280 × 900 y 320 × 800 CSS px. Registrar paradas, orden inverso y cualquier trampa. No activar ni enviar controles.
+
+**Aceptación.** Mayús+Tab permite volver por cada parada en orden inverso al recorrido con Tab, sin saltos inesperados ni trampas en los estados ensayados. Registrar método, ruta y viewport; limitar el resultado a la muestra recorrida.
+
+**Estado actual.** Evidencia completada en `audit/t31-06v-tab-inverso-publico`; pendiente integrar. En la salida de producción local, Mayús+Tab reprodujo en orden inverso las mismas 42 paradas de Tab en seis rutas y dos viewports. No se observaron trampas ni saltos inesperados. A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06v](../evidencia/t31/informe.md#actualizacion-t31-06v-navegacion-inversa-en-rutas-publicas).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
