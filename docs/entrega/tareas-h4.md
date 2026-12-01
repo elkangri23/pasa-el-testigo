@@ -52,6 +52,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Protocolo vinculado desde A09 en `docs/auditoria/plan.md`.
 
+### T31-07a · Refrescar avisos conocidos de dependencias
+
+**Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
+
+**Entrega.** Consultar el registro de avisos para dependencias de producción en la revisión de `main` y dejar fecha, SHA, herramienta, comando, resultado y límites en el informe T31.
+
+**Aceptación.** El resultado se reproduce con el comando documentado, identifica exactamente la revisión y aclara que no sustituye SAST/DAST, revisión ASVS ni análisis de configuración/explotabilidad.
+
+**Estado actual.** Comprobación hecha localmente en `e9fd78453fab5d5a57e7bb10580d2baa8077315f` y registrada en el informe. No cierra el hallazgo de revisión independiente T31-07.
+
+**Evidencia.** [Actualización T31-07a](../evidencia/t31/informe.md#actualizacion-t31-07a-avisos-conocidos-de-dependencias): `pnpm audit --prod`, pnpm 12.16.1, «No known vulnerabilities found».
+
 <a id="t32"></a>
 ## T32 · Medir rendimiento y capacidad
 

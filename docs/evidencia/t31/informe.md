@@ -30,7 +30,14 @@ La prueba integral `pnpm auth:verify` corrió en una instancia Compose nueva, co
 | Error de red | Al desconectar deliberadamente el API sintético, el árbol expuso un mensaje genérico en español, no el texto del navegador. Se comprobaron también el salto y el foco en este estado. |
 | `git diff --check` | Sin errores. Las advertencias de conversión LF/CRLF de Windows no alteran el contenido. |
 
-El trabajo continúa en una rama temporal; el control GitGuardian se debe registrar al abrir la PR de T31. `.env` permanece ignorado y no se leyeron ni copiaron sus valores.
+La PR #57 se integró con GitGuardian correcto. `.env` permanece ignorado; la auditoría no leyó ni copió sus valores.
+
+## Actualización T31-07a · avisos conocidos de dependencias
+
+**Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.  
+**Comando:** `pnpm audit --prod`. **Resultado:** `No known vulnerabilities found`.
+
+El comando consultó avisos conocidos para las dependencias de producción declaradas en el lockfile de esa revisión. El resultado solo describe la base de avisos disponible al ejecutarlo y no verifica código propio, configuración de despliegue, paquetes de desarrollo, explotabilidad ni controles ASVS; T31-07 sigue abierto a revisión independiente SAST/DAST/ASVS y ejercicio de autenticadores reales.
 
 ## Estado de controles A01–A11
 
