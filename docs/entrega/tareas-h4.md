@@ -532,6 +532,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ap](../evidencia/t31/informe.md#actualizacion-t31-06ap-foco-y-visibilidad-del-espacio-autenticado).
 
+### T31-06aq · Verificar flujos esenciales con lector de pantalla
+
+**Entrada.** T31-06/A09 sigue parcial. El [protocolo WCAG](../auditoria/accesibilidad.md) exige verificar los anuncios reales de tecnología de apoyo; los snapshots del árbol accesible y Lighthouse no permiten inferirlos.
+
+**Entrega.** Con una versión local identificada y datos sintéticos, recorrer la landing y su navegación, validación y errores de cuenta, ficha/relevo autenticados y la vista de destinatario antes del inicio. Usar al menos un lector de pantalla de escritorio y el navegador de referencia instalado en el entorno de revisión. Registrar sistema operativo, navegador, lector/versión, viewport, escala, modo de navegación y texto efectivamente anunciado al enfocar, recorrer, provocar errores y recibir cambios de estado. Mailpit debe capturar cualquier correo de prueba; no publicar relevos ni usar datos reales.
+
+**Aceptación.** En cada ruta, títulos/encabezados, controles, etiquetas, instrucciones, nombres/roles/estados, mensajes de error y estados dinámicos se anuncian en orden comprensible y permiten completar o corregir el flujo sin trampas de teclado. Cada desviación incluye pasos, anuncio observado, resultado esperado y retest; no se marca «no aplica» sin justificarlo. Si el lector no está instalado o no se puede escuchar/observar su salida, registrar el bloqueo y no atribuir cumplimiento a partir del árbol de Chromium.
+
+**Estado actual.** Pendiente de ejecución con tecnología de apoyo. Una observación exploratoria de Chromium en la landing expuso título principal, enlace «Saltar al contenido», acciones y navegación con nombre; no se oyó ni registró salida de voz. Esta observación no satisface la aceptación.
+
+**Evidencia.** [Protocolo de accesibilidad](../auditoria/accesibilidad.md) · [Informe T31, alcance y método](../evidencia/t31/informe.md#alcance-y-metodo).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
