@@ -9,7 +9,7 @@ Pasa el Testigo ayuda a una familia a dejar instrucciones a quien se hace cargo 
 - Con la base disponible, las migraciones se ejecutan al iniciar Compose. También puedes aplicarlas desde el host con `pnpm db:migrate`. La API diferencia proceso vivo en `/api/v1/health/live` de base disponible en `/api/v1/health/ready`.
 - Para revisar el cifrado local, ejecuta `pnpm crypto:verify`. Para rotar las claves, `pnpm keys:add` añade una clave sin mostrarla; cambia `APP_ACTIVE_ENCRYPTION_KEY_ID` en `.env` al nuevo identificador y ejecuta `pnpm crypto:rotate`. Conserva las claves anteriores hasta que la rotación confirme que ya no quedan valores cifrados con ellas. No copies claves a tickets, logs o Git.
 - Con Compose en marcha, `pnpm auth:verify` ejecuta el recorrido sintético de registro, PIN, intentos, expiración, correo, sesión y revocación. Los correos de desarrollo se consultan en Mailpit; el PIN no aparece en la terminal ni en los logs.
-- Versiones fijadas en esta primera base: Node 24, pnpm 12.16.1, Next.js 16.4.6, React 19.3.1, NestJS 12.6.3 y TypeScript 5.9.3. El lockfile fija el árbol completo de dependencias.
+- Versiones fijadas en esta primera base: Node 24, pnpm 12.16.1, Next.js 16.4.6, React 19.3.1, NestJS 12.6.3 y TypeScript 6.0.3. El lockfile fija el árbol completo de dependencias.
 - Para crear una rama, escribir commits en español, subir cambios e integrarlos en `main`, seguir el [flujo de Git](CONTRIBUTING.md).
 - Las credenciales viven en `.env` local. La configuración Docker de producción queda fuera del repositorio. Consulta la [regla de seguridad y los ejemplos](docs/seguridad/secretos-y-configuracion.md).
 
