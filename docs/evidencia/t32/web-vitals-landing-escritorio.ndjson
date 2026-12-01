@@ -1,0 +1,21 @@
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":1,"lcpMs":125,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":2,"lcpMs":161,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":3,"lcpMs":160,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":4,"lcpMs":128,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":5,"lcpMs":158,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":6,"lcpMs":189,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":7,"lcpMs":161,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":8,"lcpMs":134,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":9,"lcpMs":115,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":10,"lcpMs":131,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":11,"lcpMs":124,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":12,"lcpMs":117,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":13,"lcpMs":139,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":14,"lcpMs":142,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":15,"lcpMs":137,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":16,"lcpMs":163,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":17,"lcpMs":128,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":18,"lcpMs":123,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":19,"lcpMs":124,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"escritorio 1365x768 DPR 1, CPU ×1, red sin limitación, caché HTTP desactivada","run":20,"lcpMs":118,"cls":0}
+{"kind":"summary","path":"/","repetitions":20,"lcpMs":{"min":115,"p50":131,"p75":158,"p95":163,"max":189},"cls":{"min":0,"max":0}}
