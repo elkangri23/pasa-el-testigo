@@ -340,6 +340,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07a](../evidencia/t31/informe.md#actualizacion-t31-07a-avisos-conocidos-de-dependencias): `pnpm audit --prod`, pnpm 12.16.1, «No known vulnerabilities found».
 
+### T31-07b · Autorizar antes de procesar fotos
+
+**Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos), endpoint `POST /api/v1/cards/:id/photo`.
+
+**Entrega.** Comprobar la sesión y el permiso de edición en un guard que se ejecute antes de `FileInterceptor`; limitar el multipart a un archivo, cero campos y una parte. Mantener la autorización dentro del servicio de subida para volver a comprobar el permiso antes de persistir.
+
+**Aceptación.** El flujo de Nest ejecuta el guard antes del interceptor, el parser rechaza partes adicionales, la API compila y la revisión documenta qué verificaciones de integración no se pudieron completar. No declarar cerrada la revisión independiente de T31-07.
+
+**Estado actual.** Implementado en `audit/t34-revision-seguridad`. `pnpm --filter @relevame/api build` terminó correctamente. `pnpm auth:verify` no produjo resultado tras más de 90 segundos y se interrumpió; el recorrido requiere API, PostgreSQL y Mailpit locales. La comprobación de orden se basa en el ciclo de vida documentado de NestJS v12.
+
+**Evidencia.** [Actualización T31-07b](../evidencia/t31/informe.md#actualizacion-t31-07b-autorizacion-previa-en-subida-de-fotos).
+
 <a id="t32"></a>
 ## T32 · Medir rendimiento y capacidad
 

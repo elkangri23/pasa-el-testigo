@@ -42,6 +42,11 @@ export class PhotoStorageService {
 
   constructor(private readonly database: DatabaseService, private readonly auth: AuthService) {}
 
+  async authorizeUpload(token: string | null, cardId: string): Promise<void> {
+    const account = await this.auth.getSession(token);
+    await this.assertCanEdit(account.id, cardId);
+  }
+
   async currentForCard(cardId: string): Promise<PhotoMetadata | null> {
     const result = await this.database.pool.query<PhotoMetadata>(
       `SELECT p.id, p.mime_type AS "mimeType", p.size_bytes AS "sizeBytes", p.width, p.height
