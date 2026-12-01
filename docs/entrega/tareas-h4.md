@@ -328,6 +328,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06y](../evidencia/t31/informe.md#actualizacion-t31-06y-landmark-del-pie-publico).
 
+### T31-06z · Auditar estados WCAG y corregir el aviso de selección
+
+**Entrada.** T31-06/A09, revisión de rutas sobre `main` `2c6bcd0`, criterios WCAG 3.3.1 y 4.1.3 y [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** Repetir Lighthouse móvil sobre build de producción para rutas públicas, de cuenta y de trabajo; revisar un flujo dinámico de relevo con error, corrección y éxito; solucionar hallazgos reproducibles; añadir evidencia y límites. Usar únicamente datos sintéticos y retirar la cuenta temporal al terminar.
+
+**Aceptación.** El build de producción compila; las rutas seleccionadas no presentan fallos Lighthouse de accesibilidad; un error corregido ya no permanece expuesto como alerta; el estado exitoso se anuncia sin mover el foco; la vista de relevo no produce desbordamiento horizontal a 320 px CSS; el informe identifica expresamente lo que no se ha probado y mantiene T31-06/A09 parcial.
+
+**Estado actual.** Aceptación completada en la rama `audit/t31-06z-auditoria-wcag`, PR [#116](https://github.com/elkangri23/pasa-el-testigo/pull/116). El build terminó correctamente, `git diff --check` no encontró errores y Lighthouse dio 100 en accesibilidad en las rutas seleccionadas y en la auditoría dinámica repetida. La evidencia mantiene explícitos los recorridos no realizados; esta subtarea no cierra T31-06/A09.
+
+**Evidencia.** [Actualización T31-06z](../evidencia/t31/informe.md#actualizacion-t31-06z-auditoria-wcag-sobre-main).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
