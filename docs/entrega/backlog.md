@@ -35,7 +35,7 @@ Este tablero es el único registro de estado. La prioridad sigue el hito y despu
 | [T29 · Redactar landing, ayuda y controles de cookies](tareas-h3.md#t29) | H3 | T12, T22 | Hecha | [PR #53](https://github.com/elkangri23/pasa-el-testigo/pull/53), merge `d3d923a`; GitGuardian correcto. [Acta T29](../evidencia/t29/acta.md). |
 | [T30 · Preparar operación y despliegue](tareas-h4.md#t30) | H4 | T03, T14, T27, T28 | Hecha | [PR #55](https://github.com/elkangri23/pasa-el-testigo/pull/55), merge `24eaca0`; GitGuardian correcto. [Acta T30](../evidencia/t30/acta.md). La topología y validación del VPS real quedan para T33. |
 | [T31 · Auditar producto, privacidad, seguridad y accesibilidad](tareas-h4.md#t31) | H4 | T12, T15, T16, T17, T18, T19, T20, T21, T22, T25, T26, T27, T28, T29, T30 | Hecha | [PR #57](https://github.com/elkangri23/pasa-el-testigo/pull/57), merge `f40e286`; [informe](../evidencia/t31/informe.md) y [acta](../evidencia/t31/acta.md). GitGuardian correcto. Pendientes de publicación registrados para T32/T33. |
-| [T32 · Medir rendimiento y capacidad](tareas-h4.md#t32) | H4 | T30 | En curso | Rama `feat/t32-rendimiento`; informe con línea base pública y perfil autenticado sobre 100 cuentas, 1.000 fichas y 500 borradores. Protocolo completo aún pendiente. |
+| [T32 · Medir rendimiento y capacidad](tareas-h4.md#t32) | H4 | T30 | En curso | Rama `feat/t32-rendimiento`; informe con línea base pública, perfil autenticado sostenido/pico y [muestra secuencial de publicación y primera recepción](../evidencia/t32/invitacion-smoke.ndjson) sobre fixtures sintéticos. Protocolo completo de rendimiento aún pendiente. |
 | [T33 · Resolver salida de la v1](tareas-h4.md#t33) | H4 | T31, T32 | Pendiente | — |
 
 ## Actualizar el tablero

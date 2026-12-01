@@ -55,6 +55,60 @@ async function verificationCode(email) {
   throw new Error("No llegó el código sintético de registro a Mailpit.");
 }
 
+async function invitationFlowSmoke(owner) {
+  const handoff = owner.handoffs[0];
+  const publishPreviews = [];
+  for (const recipient of handoff.recipients) {
+    const previewStarted = performance.now();
+    const preview = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/preview`, {
+      method: "POST",
+      cookie: owner.cookie,
+      body: { revision: handoff.revision, recipientId: recipient.id }
+    });
+    publishPreviews.push({ elapsedMs: Number((performance.now() - previewStarted).toFixed(2)), status: preview.response.status });
+  }
+
+  const publishStarted = performance.now();
+  const published = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/publish`, {
+    method: "POST",
+    cookie: owner.cookie,
+    headers: { "Idempotency-Key": randomUUID() },
+    body: { revision: handoff.revision }
+  });
+  const publishMs = Number((performance.now() - publishStarted).toFixed(2));
+  const invitation = published.data.invitations?.[0];
+  if (!invitation?.url) throw new Error("La publicación sintética no devolvió un enlace de invitación.");
+  const token = invitation.url.split("/").at(-1);
+
+  const challengeStarted = performance.now();
+  const challenge = await jsonRequest("/invitations/challenge", { method: "POST", body: { token } });
+  const challengeMs = Number((performance.now() - challengeStarted).toFixed(2));
+  const recipient = handoff.recipients.find((item) => item.id === invitation.recipientId) ?? handoff.recipients[0];
+  const code = await verificationCode(recipient.email);
+
+  const verifyStarted = performance.now();
+  const verified = await fetch(`${apiBase}/invitations/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, challengeId: challenge.data.challengeId, code }),
+    signal: AbortSignal.timeout(20_000)
+  });
+  const verifyMs = Number((performance.now() - verifyStarted).toFixed(2));
+  if (verified.status !== 204) throw new Error(`La verificación sintética devolvió ${verified.status}.`);
+  const cookie = verified.headers.getSetCookie().find((item) => item.startsWith("pasa_invitacion="))?.split(";")[0];
+  if (!cookie) throw new Error("La verificación no devolvió sesión de invitación.");
+
+  const receiptStarted = performance.now();
+  const receipt = await jsonRequest("/invitation/receipts", { method: "POST", cookie, body: { version: 1 } });
+  const receiptMs = Number((performance.now() - receiptStarted).toFixed(2));
+  process.stdout.write(JSON.stringify({ kind: "invitation-flow-smoke", publishPreviews, operations: [
+    { name: "POST /handoffs/:id/publish", status: published.response.status, elapsedMs: publishMs },
+    { name: "POST /invitations/challenge", status: challenge.response.status, elapsedMs: challengeMs },
+    { name: "POST /invitations/verify", status: verified.status, elapsedMs: verifyMs },
+    { name: "POST /invitation/receipts", status: receipt.response.status, elapsedMs: receiptMs }
+  ] }) + "\n");
+}
+
 async function createOwner(ownerIndex) {
   const email = `perf-${ownerIndex}-${randomUUID()}@example.invalid`;
   const password = `Perf-${randomBytes(36).toString("base64url")}!a1`;
@@ -323,3 +377,4 @@ if (rampSeconds > 0) {
 }
 
 if (process.env.PERF_PHOTO_SWEEP === "1") await photoSweep(fixture[0]);
+if (process.env.PERF_INVITATION_SMOKE === "1") await invitationFlowSmoke(fixture[0]);
