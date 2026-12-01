@@ -1,7 +1,7 @@
 # Protocolo de revisión de accesibilidad
 
-**Estado:** protocolo preparado; ejecución completa pendiente.  
-**Objetivo de revisión:** criterios WCAG 2.2 de nivel A y AA que resulten aplicables al producto.  
+**Estado:** protocolo preparado; ejecución completa pendiente.
+**Objetivo de revisión:** criterios WCAG 2.2 de nivel A y AA que resulten aplicables al producto.
 **Versión candidata:** anotar SHA de `main`, versión del navegador y fecha al iniciar cada revisión.
 
 Este documento convierte A09 y el hallazgo T31-06 en una sesión repetible. No es una declaración de conformidad ni sustituye una evaluación especializada. Un criterio solo se marca «no aplica» después de comprobar el inventario de pantallas y justificarlo con evidencia. La lista normativa y sus definiciones se mantienen en la [Recomendación WCAG 2.2 del W3C](https://www.w3.org/TR/WCAG22/) y su [Quick Reference](https://www.w3.org/WAI/WCAG22/quickref/).
