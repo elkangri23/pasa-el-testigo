@@ -36,9 +36,9 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Cada destinatario conserva un nombre accesible, el seleccionado se anuncia con `aria-pressed`, Tab y Mayús+Tab alcanzan los controles y todos los botones muestran un foco visible. La selección de campos y las vistas previas continúan asociadas al destinatario activo.
 
-**Estado actual.** Corregido en `feat/t31-06-accesibilidad-flujos`. La compilación de producción del paquete web terminó correctamente. La comprobación de código confirma que se usan botones HTML nativos (teclado Tab/Mayús+Tab y activación estándar), que el estado se comunica mediante `aria-pressed` y que ambos selectores tienen estilo `:focus-visible`. No cierra T31-06 ni acredita conformidad WCAG; queda pendiente la evaluación integral con tecnología de apoyo.
+**Estado actual.** Corregido en `feat/t31-06-accesibilidad-flujos`. La compilación de producción terminó correctamente. En Chromium, con una cuenta, ficha y dos destinatarios sintéticos, Tab alcanzó ambos botones; el árbol anunció el nombre y el estado «pulsado», y los estilos calculados mostraron un contorno de foco visible de 3 px. Al seleccionar el campo «Nombre» solo para el segundo destinatario y volver al primero, ese campo continuó desmarcado. No cierra T31-06 ni acredita conformidad WCAG; siguen pendientes lector de pantalla, ampliación/reflow, contraste exhaustivo y recorridos completos.
 
-**Evidencia.** Cambio en `wizard.tsx` y `styles.css`; `pnpm --filter @relevame/web build` correcto y `git diff --check` sin errores, 01-12-2026. La selección de destinatario sigue usando el mismo estado y los mismos manejadores de campo/vista previa.
+**Evidencia.** Cambio en `wizard.tsx` y `styles.css`; `pnpm --filter @relevame/web build` correcto, `git diff --check` sin errores y recorrido manual del flujo real en `http://127.0.0.1:3000/relevos/...?...paso=3`, 01-12-2026. Los datos se generaron en un stack Compose aislado y se eliminarán al terminar la sesión.
 
 <a id="t32"></a>
 ## T32 · Medir rendimiento y capacidad
