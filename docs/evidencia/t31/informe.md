@@ -150,6 +150,20 @@ La ficha técnica admite fotos JPEG, PNG y WebP. Para comprobar si una foto con 
 
 **Comprobaciones:** inventario fuente con `rg`; reproducción de transformación sintética con Sharp 0.35.6; compilación web de producción y `git diff --check` correctos.
 
+## Actualización T31-06n · ampliación de texto y reflow público
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` `62ef29a`. **Entorno:** Chromium DevTools sobre `http://127.0.0.1:3000`, viewport base 1280 × 900 CSS px.
+
+Se revisaron `/`, `/crear-cuenta`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad` y `/cookies`. Para la prueba de texto al 200 %, se duplicó mediante una modificación temporal en DevTools el `font-size` calculado en nodos con texto y controles de formulario, conservando el viewport de 1280 px. No se hallaron recortes por `overflow: hidden`, elipsis o límite de líneas; todos los controles visibles permanecieron dentro del viewport. Esta técnica comprueba si el contenido admite texto ampliado, pero no sustituye usar el control de texto o zoom del navegador.
+
+Como comprobación de reflow, se emularon viewports de 640 px CSS (equivalente de distribución a 200 % desde 1280 px) y 320 px CSS (equivalente a 400 %). En las seis rutas, `documentElement.scrollWidth` coincidió con `clientWidth` y no se detectaron controles fuera del viewport ni recortes. La cantidad de enlaces/controles visibles fue 7 en `/`, 5 en `/crear-cuenta`, 7 en `/ayuda`, 8 en `/preguntas-frecuentes`, 9 en `/privacidad` y 8 en `/cookies`.
+
+La tabla de cookies conserva intencionalmente sus 672 px de ancho dentro de la región desplazable con nombre «Inventario de cookies necesarias»: el ancho visible de la región fue 583 px a 640 CSS px y 271 px a 320 CSS px, con rangos de desplazamiento de 89 y 401 px, respectivamente. El resto del documento no desborda horizontalmente. La captura visual de `/cookies` a 320 CSS px confirmó que la tabla queda confinada a su región y no ensancha la página; la operabilidad por teclado se verificó previamente en T31-06l.
+
+**Límites:** se usó viewport emulado y escala tipográfica CSS, no zoom nativo de Chromium a 200/400 %; no se recorrió cada ruta con teclado en esta subtarea ni se usó lector de pantalla. Por ello, es evidencia de reflow y ampliación en las condiciones descritas, no una declaración completa sobre WCAG 1.4.4/1.4.10 ni sobre conformidad global. T31-06/A09 sigue parcial.
+
+**Comprobaciones:** Chromium DevTools; seis rutas × tres condiciones (texto CSS 200 %, viewport 640 CSS px y 320 CSS px); captura visual de `/cookies` a 320 CSS px.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
@@ -171,7 +185,7 @@ El comando consultó avisos conocidos para las dependencias de producción decla
 | A06 · Datos y borrado | Parcial | T26, T27 y `auth:verify` verifican exportación, supresión, retención, purga y reintento de fotos. No se verificaron los logs, snapshots o retención del proveedor real. |
 | A07 · Exposición y abuso | Parcial | Revisión de configuración, límites de abuso de T28/T30, `pnpm audit --prod` y cabeceras nuevas. No se hizo SAST/DAST, pentest ni un recorrido completo de logs en el alojamiento real. |
 | A08 · Uso familiar | Parcial | El código y el acta T22 cubren navegación y contacto externo; la ayuda pública se inspeccionó en T29. No hubo prueba moderada con personas cuidadoras ni validación de comprensión. |
-| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro, fichas y tabla de cookies; se corrigieron el salto de navegación, el foco de destino y el desplazamiento horizontal de la tabla. El inventario de T31-06m no encontró medios temporales ni animación en el alcance actual. Lector de pantalla, zoom/reflow, contraste exhaustivo y todos los flujos A–AA siguen pendientes. |
+| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro, fichas y tabla de cookies; se corrigieron el salto de navegación, el foco de destino y el desplazamiento horizontal de la tabla. T31-06m inventarió medios temporales y T31-06n comprobó ampliación CSS y viewports equivalentes a 640/320 px en rutas públicas, con los límites descritos. Lector de pantalla, zoom nativo, reflow de otras familias y contraste exhaustivo siguen pendientes. |
 | A10 · Operación | Bloqueado para publicación | [Acta T30](../t30/acta.md) verifica un ensayo de loopback. No hay VPS, dominio, TLS, firewall, proveedor real, política de logs ni inventario de copias del proveedor que auditar. |
 | A11 · Rendimiento | Pendiente de T32 | No se generó carga ni se midieron percentiles, recursos, errores o saturación. |
 
