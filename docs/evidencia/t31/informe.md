@@ -82,6 +82,16 @@ Lighthouse registró **96 en Buenas prácticas** por errores de consola: `/favic
 
 **Límites:** el 404 de favicon merece seguimiento de producto; revisar solo el HTML inicial no cubre todos los estados, tecnologías de apoyo ni rutas autenticadas. T31-06/A09 permanece parcial. Los informes detallados de Lighthouse se generaron en directorios temporales locales; esta tabla resume los resultados reproducibles de la sesión.
 
+## Actualización T31-06h · tamaño y separación de objetivos de cuenta
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` `2cc85d05f273ff1da22cbd2f12f1e82477e1e920`. **Entorno:** Chromium DevTools, viewport de 320 × 800 píxeles CSS, escala 1, estados iniciales sin sesión.
+
+Se midieron los rectángulos visibles de enlaces, botones e inputs en `/acceso`, `/crear-cuenta` y `/recuperar`, como muestra del criterio WCAG 2.2 2.5.8. En las tres rutas, inputs y botones principales midieron 222 × 48 px CSS. Los enlaces secundarios/retorno midieron entre 115 × 17 y 208 × 16 px en acceso, 115 × 17 px en registro y 124 × 17 px en recuperación; son menores de 24 px de alto, pero no se encontraron objetivos adyacentes dentro del umbral de separación. El espacio vertical entre los controles principales fue suficiente y no se observó solapamiento.
+
+Esta medición de cajas DOM no incluye todas las áreas de hit testing, gestos en dispositivos físicos, espaciado completo de texto, ni las otras rutas privadas. La excepción de separación se examinó solo en la muestra indicada. No sustituye una prueba táctil real ni acredita el criterio para el producto completo; T31-06/A09 sigue parcial.
+
+**Comprobaciones:** viewport 320 × 800 CSS en cada ruta; sin datos de usuario ni acciones de envío. La compilación no fue necesaria porque el cambio de esta tarea es documental.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
