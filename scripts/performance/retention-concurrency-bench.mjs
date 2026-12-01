@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
 import { performance } from "node:perf_hooks";
+import { randomBytes } from "node:crypto";
 
 const require = createRequire(resolve(process.cwd(), "apps/api/scripts/verify-registration.mjs"));
 const sharp = require("sharp");
@@ -10,6 +11,7 @@ const cookieFile = process.env.PERF_SESSION_FILE;
 const durationSeconds = Number(process.env.PERF_DURATION_SECONDS ?? 130);
 const ratePerSecond = Number(process.env.PERF_RATE_PER_SECOND ?? 50);
 const maxConcurrency = Number(process.env.PERF_MAX_CONCURRENCY ?? 20);
+const runNumber = Number(process.env.PERF_RUN_NUMBER ?? 1);
 if (!cookieFile || !Number.isFinite(durationSeconds) || durationSeconds < 60 || !Number.isFinite(ratePerSecond) || ratePerSecond < 1 || !Number.isFinite(maxConcurrency) || maxConcurrency < 1) {
   throw new Error("Configura PERF_SESSION_FILE y valores válidos de duración, tasa y concurrencia.");
 }
@@ -41,11 +43,13 @@ const drafts = await readJson("/handoffs");
 if (cards.length < 4 || drafts.length < 1) throw new Error("El fixture necesita cuatro fichas y un borrador.");
 const [activeCard, purgedCard, webpCard, noPhotoCard] = cards;
 const handoff = drafts[0];
-const svgBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#287860"/><circle cx="320" cy="240" r="120" fill="#f2c14e"/></svg>');
+const photoWidth = 512;
+const photoHeight = 384;
+const photoPixels = randomBytes(photoWidth * photoHeight * 3);
 
 async function upload(cardId, format) {
   const mimeType = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp" }[format];
-  const imageBytes = await sharp(svgBytes)[format]().toBuffer();
+  const imageBytes = await sharp(photoPixels, { raw: { width: photoWidth, height: photoHeight, channels: 3 } })[format]().toBuffer();
   const form = new FormData();
   form.append("photo", new Blob([imageBytes], { type: mimeType }), `synthetic.${format}`);
   const response = await request(`/cards/${cardId}/photo`, { method: "POST", body: form });
@@ -110,7 +114,7 @@ async function send(sample) {
   }
 }
 
-process.stdout.write(JSON.stringify({ kind: "ready", cardId: purgedCard.id, photoId: purgedPhoto.id, pdfPhotoSmoke, expectedExpiredRows: 500, durationSeconds, ratePerSecond }) + "\n");
+process.stdout.write(JSON.stringify({ kind: "ready", cardId: purgedCard.id, photoId: purgedPhoto.id, pdfPhotoSmoke, expectedExpiredRows: 500, durationSeconds, ratePerSecond, runNumber }) + "\n");
 const start = performance.now();
 const intervalMs = 1000 / ratePerSecond;
 for (let plannedAt = 0; plannedAt < durationSeconds * 1000; plannedAt += intervalMs) {
@@ -132,6 +136,7 @@ function percentile(values, ratio) {
 
 process.stdout.write(JSON.stringify({
   kind: "retention-export-concurrency",
+  runNumber,
   generator: `Node.js ${process.version} built-in fetch`,
   setup: { pdfPhotoSmoke },
   planned: { durationSeconds, ratePerSecond, maxConcurrency },

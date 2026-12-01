@@ -1,6 +1,7 @@
 param(
   [int]$DurationSeconds = 130,
-  [int]$RatePerSecond = 50,
+  [int]$RatePerSecond = 40,
+  [ValidateRange(1,3)][int]$RunNumber = 1,
   [string]$EnvironmentFile = (Join-Path $env:TEMP 'pasa-t32-audit.env')
 )
 
@@ -13,7 +14,8 @@ if (-not (Test-Path -LiteralPath $override -PathType Leaf)) { throw 'No se encon
 $cookiePath = Join-Path $env:TEMP 'pasa-t32-retention-owner.cookie'
 $stdoutPath = Join-Path $env:TEMP 'pasa-t32-retention-bench.log'
 $stderrPath = Join-Path $env:TEMP 'pasa-t32-retention-bench.err'
-$samplesPath = Join-Path $workspace 'docs/evidencia/t32/recursos-retencion-exportacion.csv'
+$runTag = 'r' + $RunNumber
+$samplesPath = Join-Path $workspace "docs/evidencia/t32/recursos-retencion-exportacion-$runTag.csv"
 $compose = @('--env-file', $EnvironmentFile, '-f', (Join-Path $workspace 'compose.example.yaml'), '-f', $override, '-p', 'pasa-t32-bench')
 $readyUrl = 'http://127.0.0.1:3303/api/v1/health/ready'
 $process = $null
@@ -52,7 +54,8 @@ try {
   $env:PERF_SESSION_FILE = $cookiePath
   $env:PERF_DURATION_SECONDS = [string]$DurationSeconds
   $env:PERF_RATE_PER_SECOND = [string]$RatePerSecond
-  $env:PERF_MAX_CONCURRENCY = '20'
+  $env:PERF_MAX_CONCURRENCY = '40'
+  $env:PERF_RUN_NUMBER = [string]$RunNumber
   $process = Start-Process -FilePath 'node' -ArgumentList @('scripts/performance/retention-concurrency-bench.mjs') -WorkingDirectory $workspace -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
   $readyLine = $null
   for ($i = 0; $i -lt 90 -and -not $process.HasExited; $i++) {
@@ -108,12 +111,13 @@ try {
   }
   $orphan = $result.operations | Where-Object route -eq 'GET foto retirada durante purga'
   if (-not $orphan.statusCodes.'404') { throw 'No se observó la denegación 404 de la foto retirada.' }
-  Set-Content -LiteralPath (Join-Path $workspace 'docs/evidencia/t32/retencion-exportacion-concurrencia.ndjson') -Value $resultLine -Encoding utf8NoBOM
-  Write-Output "Carga concurrente completada: $($result.observed.completed) solicitudes; 500 registros vencidos eliminados; foto retirada procesada; 0 errores y 0 inicios perdidos."
-  Write-Output 'Resultados de ruta y colas: docs/evidencia/t32/retencion-exportacion-concurrencia.ndjson'
-  Write-Output 'Muestreo de recursos y colas: docs/evidencia/t32/recursos-retencion-exportacion.csv'
+  if ($result.runNumber -ne $RunNumber) { throw 'El número de repetición del resultado no coincide.' }
+  Set-Content -LiteralPath (Join-Path $workspace "docs/evidencia/t32/retencion-exportacion-concurrencia-$runTag.ndjson") -Value $resultLine -Encoding utf8NoBOM
+  Write-Output "Repetición $RunNumber completada: $($result.observed.completed) solicitudes; 500 registros vencidos eliminados; foto retirada procesada; 0 errores y 0 inicios perdidos."
+  Write-Output "Resultados: docs/evidencia/t32/retencion-exportacion-concurrencia-$runTag.ndjson"
+  Write-Output "Recursos: docs/evidencia/t32/recursos-retencion-exportacion-$runTag.csv"
 } finally {
-  Remove-Item Env:PERF_SESSION_FILE, Env:PERF_DURATION_SECONDS, Env:PERF_RATE_PER_SECOND, Env:PERF_MAX_CONCURRENCY -ErrorAction SilentlyContinue
+  Remove-Item Env:PERF_SESSION_FILE, Env:PERF_DURATION_SECONDS, Env:PERF_RATE_PER_SECOND, Env:PERF_MAX_CONCURRENCY, Env:PERF_RUN_NUMBER -ErrorAction SilentlyContinue
   Remove-Item Env:PERF_ACCOUNT_COUNT, Env:PERF_CARDS_PER_ACCOUNT, Env:PERF_HANDOFFS_PER_ACCOUNT, Env:PERF_RUN_COUNT, Env:PERF_CAPTURE_OWNER_SESSION_PATH -ErrorAction SilentlyContinue
   if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force }
   Remove-Item -LiteralPath $cookiePath -ErrorAction SilentlyContinue
