@@ -264,7 +264,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Las paradas ensayadas mantienen `:focus-visible`; el indicador no se oculta y alcanza 3:1 contra su fondo adyacente. Registrar método y limitar el resultado a las rutas/estados recorridos.
 
-**Estado actual.** Hecha localmente sobre `main` `d0446a4`, build de producción de Next.js y Chromium DevTools. Se recorrieron 21 paradas (7, 5, 3, 4 y 2) en cada viewport; todas coincidieron con `:focus-visible`. Los campos y botones usan contorno sólido de 3 px en `#a65c13`, con 5,00:1 respecto a `#fffefa`; los enlaces usan el contorno nativo de 1 px `rgb(16, 16, 16)`, con 18,86:1. No se enviaron formularios. A09 permanece parcial.
+**Estado actual.** Hecha e integrada mediante PR [#100](https://github.com/elkangri23/pasa-el-testigo/pull/100), merge `f4c487b`. En `main` `d0446a4`, build de producción de Next.js y Chromium DevTools, se recorrieron 21 paradas (7, 5, 3, 4 y 2) en cada viewport; todas coincidieron con `:focus-visible`. Los campos y botones usan contorno sólido de 3 px en `#a65c13`, con 5,00:1 respecto a `#fffefa`; los enlaces usan el contorno nativo de 1 px `rgb(16, 16, 16)`, con 18,86:1. No se enviaron formularios. A09 permanece parcial.
 
 **Evidencia.** [Actualización T31-06t](../evidencia/t31/informe.md#actualizacion-t31-06t-contraste-del-foco-en-cuenta).
 
