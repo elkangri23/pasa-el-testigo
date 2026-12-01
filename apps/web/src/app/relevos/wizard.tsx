@@ -269,7 +269,11 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             setAssetDetails(draft.assetDetails ?? {});
             setRecipients(draft.recipients);
             setSelectedRecipientId(draft.recipients[0]?.id ?? "");
-            setSelections(Object.fromEntries(draft.selections.map((selection) => [selection.recipientId, selection.cards])));
+            const selectedCardIds = new Set(draft.cardIds);
+            setSelections(Object.fromEntries(draft.selections.map((selection) => [
+              selection.recipientId,
+              selection.cards.filter((card) => selectedCardIds.has(card.cardId))
+            ])));
             savedSnapshot.current = JSON.stringify({
               cardIds: draft.cardIds,
               startLocal: inputForZone(draft.startsAt, draft.timeZone),
@@ -448,7 +452,11 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     setRecipients(saved.recipients);
     setAssetDetails(saved.assetDetails ?? {});
     setSelectedRecipientId(saved.recipients[0]?.id ?? "");
-    setSelections(Object.fromEntries(saved.selections.map((selection) => [selection.recipientId, selection.cards])));
+    const selectedCardIds = new Set(saved.cardIds);
+    setSelections(Object.fromEntries(saved.selections.map((selection) => [
+      selection.recipientId,
+      selection.cards.filter((card) => selectedCardIds.has(card.cardId))
+    ])));
     setStep(3);
     router.replace(`/relevos/${savedId}?paso=3`);
   }
@@ -843,6 +851,11 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
     const removing = selectedCards.includes(cardId);
     setSelectedCards((current) => removing ? current.filter((id) => id !== cardId) : [...current, cardId]);
     if (removing) {
+      setSelections((current) => Object.fromEntries(Object.entries(current).map(([recipientId, selected]) => [
+        recipientId,
+        selected.filter((selection) => selection.cardId !== cardId)
+      ])));
+      setPreview(null);
       setExchange((current) => { const next = { ...current }; delete next[cardId]; return next; });
       setAssetDetails((current) => { const next = { ...current }; delete next[cardId]; return next; });
     } else {

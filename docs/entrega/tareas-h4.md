@@ -472,6 +472,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ak](../evidencia/t31/informe.md#actualizacion-t31-06ak-teclado-y-reflow-del-asistente-de-relevo).
 
+### T31-06al · Auditar invitación verificada antes del inicio
+
+**Entrada.** T31-06/A09, criterios WCAG 2.2 1.3.1, 1.4.10, 2.1.1, 2.4.3, 2.4.7 y 4.1.3; flujo de invitación verificada de [CU19](../producto/casos-de-uso.md#cu19), datos protegidos hasta el inicio de la v1.2 y estado de acceso de T31-10.
+
+**Entrega.** Con una ficha y una dirección `.invalid` sintéticas, revisar invitación, verificación por correo local, vista previa antes del inicio, confirmación de recepción y retirada de acceso. Comprobar el árbol accesible, reflow a 320 × 800 px CSS, teclado y Lighthouse móvil. No incluir tokens, códigos, direcciones personales ni valores de campos protegidos en el informe. Retirar el acceso de ensayo al terminar.
+
+**Aceptación.** El flujo no revela los valores protegidos antes de la hora configurada; anuncia sus etiquetas y disponibilidad. La recepción es voluntaria, tiene un estado accesible y no afirma que la persona haya completado instrucciones. La retirada impide reabrir el acceso. A 320 px CSS no hay overflow horizontal y Lighthouse registra los hallazgos sin presentarlo como certificación WCAG. Si la selección del relevo contiene referencias a fichas ya retiradas, el cliente no las reenvía al servidor.
+
+**Estado actual.** Completada el 2026-12-01 en Chromium 158 para Windows, build de producción local derivado de `main` `7cfb35a`, API y Mailpit locales, viewport móvil emulado de 320 × 800 px CSS y preferencia de movimiento reducido. Se encontró un `400` al generar la vista: el estado del cliente conservaba una selección de una ficha que ya no formaba parte del relevo. La carga, el paso de destinatarios y la retirada de ficha ahora filtran selecciones por `cardIds`; al retirar una ficha también se invalida la vista previa. El build web terminó correctamente. Se generó la vista de tres campos protegidos: antes del inicio solo mostró etiquetas y hora de disponibilidad. El destinatario `.invalid` verificó el correo localmente, confirmó voluntariamente la recepción y vio el estado actualizado. La retirada del acceso se confirmó desde el titular. Lighthouse móvil en la vista autenticada del destinatario: 100 en accesibilidad, mejores prácticas, SEO y navegación agéntica; 32 comprobaciones aprobadas, 0 fallidas. El ancho documentado fue 320 px, sin overflow ni desplazamiento horizontal. No se ejecutó suite automatizada ni se usó lector de pantalla o dispositivo físico. El relevo, las fichas y cuentas sintéticas permanecen en la base local; el enlace probado quedó revocado y no se envió correo externo. A09 continúa parcial.
+
+**Evidencia.** [Actualización T31-06al](../evidencia/t31/informe.md#actualizacion-t31-06al-invitacion-verificada-del-destinatario).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
