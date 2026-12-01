@@ -484,6 +484,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07i](../evidencia/t31/informe.md#actualizacion-t31-07i-validacion-de-compilacion-en-pr).
 
+### T31-07j · Auditar dependencias en CI
+
+**Entrada.** T31-07h/i. Dependabot programa actualizaciones de versión, pero sus alertas de seguridad no están habilitadas; el dependency graph tampoco extrae el lockfile pnpm 12 de dos documentos.
+
+**Entrega.** Añadir `pnpm audit` al workflow de calidad para cada PR hacia `main`, cada push a `main`, petición manual y ejecución semanal. Conservar pnpm 12.16.1 y el lockfile congelado del job; no aplicar cambios automáticos ni ignorar avisos sin una justificación registrada.
+
+**Aceptación.** El audit inspecciona el árbol de producción y desarrollo, termina con cero vulnerabilidades conocidas o falla el check y muestra el aviso que requiere triage. Registrar que depende del registro consultado, no sustituye CodeQL/revisión independiente y no crea PR de remediación. No requiere secretos ni permisos de escritura.
+
+**Estado actual.** Preparada en `ci/t31-07j-audit-dependencias`. La ejecución local de `pnpm audit` terminó con «No known vulnerabilities found»; pendiente validar el job de CI en GitHub.
+
+**Evidencia.** [Actualización T31-07j](../evidencia/t31/informe.md#actualizacion-t31-07j-auditoria-automatizada-de-dependencias).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
