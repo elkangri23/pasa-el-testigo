@@ -232,6 +232,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06q](../evidencia/t31/informe.md#actualizacion-t31-06q-arbol-accesible-de-cuenta).
 
+### T31-06r · Medir contraste de texto en formularios de cuenta
+
+**Entrada.** T31-06/A09, criterio WCAG 1.4.3 y estados públicos de autenticación del [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** En producción, medir el contraste de los textos visibles —incluidas etiquetas, instrucciones, acciones y alertas— en `/acceso`, `/crear-cuenta`, `/recuperar`, `/restablecer` sin token y `/confirmar-correo` sin token, en viewports 1280 × 900 y 320 × 800 CSS px. Registrar mínimo por ruta, umbral y excepciones.
+
+**Aceptación.** El texto normal alcanza 4,5:1 y el texto grande 3:1. Se informa el número de nodos recorridos, el método y los límites: esta tarea no mide bordes/indicadores de controles, foco, iconos, contenido generado ni estados autenticados.
+
+**Estado actual.** Hecha localmente sobre `main` `3ea2680`, build de producción de Next.js y estilos calculados de Chromium DevTools. Se recorrieron 39 nodos de texto visible entre las cinco rutas en ambos viewports. No hubo resultados por debajo de umbral; el mínimo fue 4,97:1 para «Cuenta del creador» / «Recuperación segura», texto normal de 14 px en `#54766d` sobre `#fffefa`. A 320 px CSS, `documentElement.scrollWidth` coincidió con 320 px en las cinco rutas. El tamaño 320 × 800 se configuró como viewport móvil emulado. No acredita contraste completo del producto ni cierra A09.
+
+**Evidencia.** [Actualización T31-06r](../evidencia/t31/informe.md#actualizacion-t31-06r-contraste-de-texto-en-cuenta).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
