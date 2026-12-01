@@ -804,6 +804,19 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Plan de preparación](../tecnica/plan-de-preparacion.md) · [transporte SMTP](../../apps/api/src/mail/smtp-transport.ts) · [ejemplo de entorno](../../.env.example) · [inventario de privacidad](../evidencia/t33/inventario-tecnico-datos.md).
 
+<a id="t33-05"></a>
+### T33-05 · Verificar la tabla cifrada heredada sin exponer su contenido
+
+**Entrada.** T33-03, migración `0002_sensitive_values`, [herramienta de rotación de claves](../../apps/api/scripts/rotate-sensitive-values.mjs) e inventario técnico de privacidad.
+
+**Entrega.** En la base de la instancia que se esté preparando, hacer una comprobación autorizada y de solo lectura que determine si `sensitive_values` contiene filas. Si las hay, resolver en un canal restringido para qué sirven y cuánto deben conservarse antes de migrar o eliminar cualquier dato.
+
+**Aceptación.** Ejecutar solo `SELECT count(*)` dentro de una transacción de solo lectura; no consultar ni descifrar valores o `field_key`, ni cambiar/eliminar filas. La persona responsable identifica la base y autoriza a quien opera. No exponer la URI de conexión, resultado exacto, contenido ni captura en Git, logs o chat. Si hay filas, la tarjeta no se cierra hasta aprobar su clasificación y retención; la evidencia pública solo dice «sin filas» o «revisión restringida pendiente».
+
+**Estado actual.** Preparado el procedimiento de solo lectura en el [inventario técnico](../evidencia/t33/inventario-tecnico-datos.md). Bloqueada hasta que exista una instancia identificada, autorización del responsable y acceso privado de solo lectura. No se consultó `.env`, ninguna base ni contenido almacenado.
+
+**Evidencia.** Registro operativo restringido; en el backlog público, solo resultado saneado y decisión de retención sin contar filas.
+
 ### T33-01 · Habilitar el canal privado de vulnerabilidades
 
 **Entrada.** T31-07 y la política del repositorio público.

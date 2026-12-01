@@ -47,6 +47,18 @@ La referencia de retención es [S5 · Datos, exportación y operación](../../sp
 - Redactar/revisar los avisos y la política de cookies para la instancia concreta con la persona adecuada; este inventario no determina bases jurídicas, cumplimiento ni si se requiere una evaluación formal.
 - Registrar evidencia restringida y depurada. No copiar `.env`, credenciales, correos reales, tokens, fotos ni contenido de fichas a este repositorio público.
 
+### Comprobación de `sensitive_values` sin leer contenido
+
+La tabla existe en el esquema y la herramienta de rotación la consulta, pero su ocupación en una instancia concreta es desconocida. Cuando la persona responsable autorice la revisión de la base seleccionada, una persona operadora puede ejecutar en una sesión privada:
+
+```sql
+BEGIN TRANSACTION READ ONLY;
+SELECT count(*) AS filas FROM sensitive_values;
+ROLLBACK;
+```
+
+La consulta devuelve solo el número de filas; no descifra ni muestra `field_key` o `encrypted_value`. Obtener la conexión por el mecanismo privado aprobado, sin poner la URI con credenciales en argumentos, historial, capturas, logs o chat. No ejecutar en una base no identificada. Si el resultado es mayor que cero, detener cualquier limpieza o rotación hasta que la persona responsable determine finalidad y retención mediante un procedimiento restringido. No publicar el número exacto ni exportar valores en este repositorio; basta con una evidencia operativa restringida que indique si hay filas.
+
 ## Fuentes de implementación revisadas
 
 - Esquema: [valores cifrados genéricos](../../../apps/api/migrations/0002_sensitive_values.sql), [cuentas/sesiones](../../../apps/api/migrations/0003_accounts.sql), [fichas](../../../apps/api/migrations/0004_cards.sql), [relevos](../../../apps/api/migrations/0005_handoff_drafts.sql), [publicación](../../../apps/api/migrations/0008_invitation_publication.sql), [verificación de invitaciones](../../../apps/api/migrations/0009_invitation_verification.sql), [fotos](../../../apps/api/migrations/0013_private_photos.sql), [recordatorios](../../../apps/api/migrations/0022_invitation_reminders.sql), [autenticadores](../../../apps/api/migrations/0023_account_authenticators.sql), [MFA](../../../apps/api/migrations/0024_totp_second_factor.sql), [cambios de correo](../../../apps/api/migrations/0025_account_recovery.sql) y [denuncias/bloqueos](../../../apps/api/migrations/0028_recipient_abuse_controls.sql).
