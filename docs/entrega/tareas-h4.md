@@ -112,6 +112,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06g](../evidencia/t31/informe.md#actualizacion-t31-06g-cribado-lighthouse-movil-de-rutas-de-cuenta).
 
+### T31-06h · Revisar tamaño y separación de objetivos en cuenta
+
+**Entrada.** Criterio 2.5.8 de la [matriz de accesibilidad](../auditoria/accesibilidad.md) y rutas de autenticación de T31-06.
+
+**Entrega.** Medir con viewport de 320 px CSS los botones, campos y enlaces de `/acceso`, `/crear-cuenta` y `/recuperar`. Anotar dimensiones y comprobar que cualquier objetivo inferior a 24 × 24 px CSS dispone de separación suficiente según la excepción normativa.
+
+**Aceptación.** Las mediciones corresponden a cajas visibles del DOM, incluyen el viewport y rutas, identifican objetivos pequeños y documentan la separación observada sin generalizar a rutas o dispositivos no revisados.
+
+**Estado actual.** En esta rama, inputs y botones midieron 222 × 48 px CSS. Enlaces secundarios de 16–17 px de alto quedaron aislados, sin otros objetivos dentro de la separación mínima; no se observó solapamiento. Solo es una muestra de tres rutas, no un dictamen global del criterio. La evidencia es de escritorio emulado, no de dispositivo táctil real.
+
+**Evidencia.** [Actualización T31-06h](../evidencia/t31/informe.md#actualizacion-t31-06h-tamano-y-separacion-de-objetivos-de-cuenta).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
