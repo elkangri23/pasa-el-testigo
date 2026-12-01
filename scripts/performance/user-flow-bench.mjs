@@ -7,7 +7,8 @@ import { performance } from "node:perf_hooks";
 const require = createRequire(resolve(process.cwd(), "apps/api/scripts/verify-registration.mjs"));
 const sharp = require("sharp");
 
-const apiBase = (process.env.PERF_BASE_URL ?? "http://127.0.0.1:3303/api/v1").replace(/\/$/, "");
+const workloadApiBase = (process.env.PERF_BASE_URL ?? "http://127.0.0.1:3303/api/v1").replace(/\/$/, "");
+let apiBase = (process.env.PERF_SETUP_BASE_URL ?? workloadApiBase).replace(/\/$/, "");
 const mailpitBase = (process.env.PERF_MAILPIT_URL ?? "http://127.0.0.1:3825/api/v1").replace(/\/$/, "");
 const accountCount = Number(process.env.PERF_ACCOUNT_COUNT ?? 100);
 const cardsPerAccount = Number(process.env.PERF_CARDS_PER_ACCOUNT ?? 10);
@@ -350,7 +351,6 @@ for (let ownerIndex = 0; ownerIndex < accountCount; ownerIndex++) {
   fixture.push(await createOwner(ownerIndex));
   if ((ownerIndex + 1) % 10 === 0 || ownerIndex + 1 === accountCount) process.stderr.write(`Cuentas preparadas: ${ownerIndex + 1}/${accountCount}.\n`);
 }
-
 if (process.env.PERF_CAPTURE_OWNER_SESSION_PATH) {
   const sessionPath = resolve(process.env.PERF_CAPTURE_OWNER_SESSION_PATH);
   const relativePath = relative(resolve(process.cwd()), sessionPath);
@@ -761,6 +761,7 @@ if (fullFlowMode) {
   }
   fullFlowFixtures = await prepareFullFlowFixtures(targetHandoffCount);
 }
+apiBase = workloadApiBase;
 for (let runNumber = 1; runNumber <= runCount; runNumber++) {
   if (warmupSeconds > 0) {
     if (fullFlowMode) await runFullFlowPhase({ seconds: warmupSeconds, capture: false, runNumber });
