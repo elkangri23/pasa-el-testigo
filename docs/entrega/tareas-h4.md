@@ -547,7 +547,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** Informe de rendimiento y tablas agregadas.
 
-**Bloqueo vigente.** La [PR #59](https://github.com/elkangri23/pasa-el-testigo/pull/59) contiene el ensayo local y una ficha de entorno, pero queda pendiente acordar una instancia representativa. Para continuar, la persona responsable debe aportar proveedor y plan, vCPU, RAM, tipo/tamaño de almacenamiento y topología prevista de API, base de datos y proxy. No se debe inferir representatividad a partir de Docker local ni incluir credenciales en la ficha pública.
+**Bloqueo vigente.** La [PR #59](https://github.com/elkangri23/pasa-el-testigo/pull/59) contiene el ensayo local y una ficha de entorno, pero queda pendiente acordar una instancia representativa. Se preparó una [comparativa de planes](../evidencia/t32/opciones-entorno.md) para facilitar la decisión. La persona responsable debe confirmar proveedor/plan, vCPU, RAM, almacenamiento, región y topología prevista de API, base de datos y proxy. No se debe inferir representatividad a partir de Docker local ni incluir credenciales en la ficha pública.
 
 ### T32-04 · Evitar consultas repetidas al autorizar fotos
 
