@@ -9,7 +9,7 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | [ADR-003](003-sin-copias.md) | Recogida en v1.2 §§9, 14, 17 con revisión pendiente para publicar | Operar la instancia oficial sin copias |
 | [ADR-004](004-claves.md) | Aceptada en T03 | Custodia y rotación de claves |
 | [ADR-005](005-fotos.md) | Aceptada · 30-11-2026 | Almacenamiento privado de fotos |
-| [ADR-006](006-calendario.md) | Aceptada para puntuales en T06; recurrencias pendientes T19 | Zona y límites temporales |
+| [ADR-006](006-calendario.md) | Aceptada para puntuales en T06 y recurrencias en T19 | Zona y límites temporales |
 | [ADR-007](007-verificacion.md) | Aceptada para T09; límites de origen para T31 | Desafíos y límites del destinatario |
 | [ADR-008](008-avisos.md) | Aceptada para T08; T20 amplía avisos | Publicación y reintento de correo |
 | [ADR-009](009-registro-y-sesion.md) | Aceptada en T04 | Registro del creador y sesión |
