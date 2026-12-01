@@ -448,6 +448,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07f](../evidencia/t31/informe.md#actualizacion-t31-07f-analisis-estatico-codeql).
 
+### T31-07g · Triage de hallazgos CodeQL iniciales
+
+**Entrada.** Primera corrida de CodeQL integrada en `main`, que registró `js/polynomial-redos` en la validación del correo de colaboración y `js/insufficient-password-hash` en el token de desafío MFA.
+
+**Entrega.** Sustituir la regex de validación por verificaciones lineales y acotar primero el tamaño del correo. Revisar la clasificación de SHA-256 para el token MFA con el generador, la vigencia y los intentos; conservar el esquema que corresponda a un token aleatorio y documentar por qué no es un password hash. Repetir build y verificación integral de autenticación; comprobar el nuevo análisis y registrar el estado de cada alerta.
+
+**Aceptación.** La regex vulnerable se elimina, correos inválidos y válidos mantienen respuesta coherente, `pnpm --filter @relevame/api build` y `pnpm auth:verify` pasan. El hallazgo MFA solo se marca como falso positivo si su entropía de 256 bits, caducidad de cinco minutos y límite de cinco intentos se verifican en el código; la justificación queda asociada al alert. El análisis nuevo no presenta hallazgos abiertos de código sin triage.
+
+**Estado actual.** En curso en `fix/t31-07g-codeql-alertas`. Se reemplazó el patrón vulnerable por validación acotada y lineal. La revisión de código confirma generación con `randomBytes(32)`, vigencia de cinco minutos y máximo de cinco intentos para el desafío MFA; se documentó por qué SHA-256 es adecuado para ese token de alta entropía. `pnpm --filter @relevame/api build` y `pnpm auth:verify` terminaron correctamente. Falta revisar el análisis CodeQL de la PR y registrar el triage de la alerta MFA.
+
+**Evidencia.** [Actualización T31-07g](../evidencia/t31/informe.md#actualizacion-t31-07g-triage-de-hallazgos-codeql).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
