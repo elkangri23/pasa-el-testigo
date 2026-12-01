@@ -312,7 +312,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** La revisión registra por página título, encabezados, roles, landmarks y nombres de enlaces; cualquier diferencia semántica observada queda descrita con una tarjeta de corrección. La tabla de cookies permanece en una región nombrada. La evidencia distingue el árbol de Chromium de la escucha con lector de pantalla y no afirma conformidad.
 
-**Estado actual.** Evidencia completada en `audit/t31-06x-arbol-publico`; pendiente integrar. Las seis páginas exponen título, encabezado de nivel 1 y `main`; se detectó que el pie global está dentro de `main` y Chromium lo expone como `sectionfooter`. La corrección semántica queda en T31-06y. No se usó lector de pantalla; A09 permanece parcial.
+**Estado actual.** Hecha e integrada mediante PR [#108](https://github.com/elkangri23/pasa-el-testigo/pull/108), merge `b81d9a7`. Las seis páginas exponen título, encabezado de nivel 1 y `main`; se detectó que el pie global está dentro de `main` y Chromium lo expone como `sectionfooter`. La corrección semántica queda en T31-06y. No se usó lector de pantalla; A09 permanece parcial.
 
 **Evidencia.** [Actualización T31-06x](../evidencia/t31/informe.md#actualizacion-t31-06x-arbol-accesible-publico).
 
