@@ -11,9 +11,9 @@ export const metadata: Metadata = {
 
 export default function CookiesPage() {
   return (
-    <main className="public-page">
+    <div className="public-page">
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-      <article className="public-content public-article" id="contenido" tabIndex={-1}>
+      <main className="public-content public-article" id="contenido" tabIndex={-1}>
         <Link className="back-link" href="/">Pasa el Testigo</Link>
         <p className="eyebrow">Cookies y almacenamiento</p>
         <h1 id="page-title">Solo usamos almacenamiento necesario</h1>
@@ -36,8 +36,8 @@ export default function CookiesPage() {
         <p>La aplicación guarda además una clave de idempotencia en <code>sessionStorage</code> durante la pestaña para evitar duplicar una operación de creación si se reintenta. No es una cookie; el navegador la elimina al cerrar esa pestaña y no se usa para seguimiento.</p>
         <p>Si la instancia incorpora en el futuro cookies no esenciales o tecnologías de seguimiento, esta página y los controles deberán actualizarse para permitir una elección clara antes de activarlas.</p>
         <p>Lee también la <Link href="/privacidad">política de privacidad</Link> o visita <Link href="/ayuda">Ayuda</Link>.</p>
-      </article>
+      </main>
       <PublicFooter />
-    </main>
+    </div>
   );
 }

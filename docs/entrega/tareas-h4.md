@@ -320,13 +320,13 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrada.** Hallazgo de landmarks de T31-06x y criterio WCAG 1.3.1.
 
-**Entrega.** Reestructurar las seis páginas públicas para que `PublicFooter` quede fuera del elemento `main` y se exponga como landmark de información del sitio (`contentinfo`) con nombre. Mantener el enlace «Saltar al contenido» como primera parada y preservar el diseño.
+**Entrega.** Reestructurar `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad` y `/cookies` para que `PublicFooter` quede fuera del elemento `main` y se exponga como landmark de información del sitio (`contentinfo`) con nombre. Mantener el enlace «Saltar al contenido» como primera parada y preservar el diseño. `/invitacion` queda fuera porque usa una página de destinatario con navegación propia.
 
-**Aceptación.** En el árbol de producción, cada página expone un `main` y un `contentinfo` con el nombre «Información del servicio»; el pie no está anidado en `main`. El enlace de salto enfoca el contenido principal y el siguiente Tab avanza dentro de este. Reflow a 320 px CSS sin desbordamiento; no se afirma conformidad completa.
+**Aceptación.** En el árbol de producción, las cinco páginas exponen un `main` y un `contentinfo` con el nombre «Información del servicio»; el pie no está anidado en `main`. El enlace de salto enfoca el contenido principal y el siguiente Tab avanza dentro de este. Reflow a 320 px CSS sin desbordamiento; no se afirma conformidad completa.
 
-**Estado actual.** Pendiente, derivada del hallazgo T31-06x.
+**Estado actual.** Implementada en `fix/t31-06y-pie-publico`; pendiente integrar. `PublicFooter` quedó fuera de `main` en las cinco rutas y el árbol de producción expuso `contentinfo` con el nombre esperado. El enlace de salto conservó el foco y el documento no excedió 320 px CSS. Build de Next.js correcto.
 
-**Evidencia.** Pendiente de implementar y verificar.
+**Evidencia.** [Actualización T31-06y](../evidencia/t31/informe.md#actualizacion-t31-06y-landmark-del-pie-publico).
 
 ### T31-07a · Refrescar avisos conocidos de dependencias
 

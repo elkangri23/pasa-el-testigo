@@ -10,9 +10,9 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="public-page">
+    <div className="public-page">
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-      <article className="public-content public-article" id="contenido" tabIndex={-1}>
+      <main className="public-content public-article" id="contenido" tabIndex={-1}>
         <Link className="back-link" href="/">Pasa el Testigo</Link>
         <p className="eyebrow">Primera capa de privacidad</p>
         <h1 id="page-title">Tu información en Pasa el Testigo</h1>
@@ -43,8 +43,8 @@ export default function PrivacyPage() {
 
         <h2>Más información</h2>
         <p>Consulta <Link href="/cookies">Cookies y almacenamiento local</Link>, las <Link href="/preguntas-frecuentes">preguntas frecuentes</Link> y la página de <Link href="/ayuda">ayuda</Link>. Esta información no certifica por sí misma el cumplimiento legal de una instalación concreta.</p>
-      </article>
+      </main>
       <PublicFooter />
-    </main>
+    </div>
   );
 }
