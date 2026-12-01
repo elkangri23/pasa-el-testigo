@@ -376,6 +376,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07b](../evidencia/t31/informe.md#actualizacion-t31-07b-autorizacion-previa-en-subida-de-fotos).
 
+### T31-07c · Actualizar parches directos y refrescar el inventario
+
+**Entrada.** T31-07 y la comprobación anterior de dependencias de [T31-07a](../evidencia/t31/informe.md#actualizacion-t31-07a-avisos-conocidos-de-dependencias).
+
+**Entrega.** Consultar `pnpm outdated -r`, actualizar solo los parches directos del API que no cambien la versión mayor, y revisar el lockfile, la compilación, la verificación integral de autenticación y `pnpm audit --prod`. Registrar por separado actualizaciones mayores y avisos de obsolescencia transitiva; no introducir overrides sin comprobar compatibilidad.
+
+**Aceptación.** Las dependencias directas de parche quedan al día; `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm auth:verify` y `pnpm audit --prod` terminan correctamente. Las dependencias mayores pendientes y las obsolescencias transitivas quedan identificadas sin presentarlas como vulnerabilidades.
+
+**Estado actual.** Completada en la rama `chore/actualiza-parches-dependencias`. `@types/express` pasó de 5.0.3 a 5.0.6 y `nodemailer` de 10.6.1 a 10.6.2. La imagen local de API se reconstruyó desde el código actual antes de repetir la verificación, que terminó correctamente. `pnpm build`, la instalación congelada de la imagen, `pnpm auth:verify` y `pnpm audit --prod` pasaron. TypeScript 5.9.3 → 7.0.2 es una actualización mayor separada. La instalación advierte que `node-domexception@1.0.0` es una dependencia transitiva obsoleta en la cadena de Google Auth; no se fuerza un override.
+
+**Evidencia.** [Actualización T31-07c](../evidencia/t31/informe.md#actualizacion-t31-07c-actualizacion-de-parches).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
