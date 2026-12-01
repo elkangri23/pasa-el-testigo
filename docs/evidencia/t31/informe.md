@@ -489,6 +489,16 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Riesgo residual.** Los enlaces antiguos todavía incluyen el token en el primer GET; su cliente lo quita al inicializar, demasiado tarde para impedir que el servidor receptor haya visto la ruta. El operador debe desactivar o redactar ese segmento en access logs/APM durante la vida de los enlaces existentes. El proveedor SMTP/correo y los logs de producción no se pudieron inspeccionar. La aplicación necesita descifrar el snapshot autorizado; protección de host, `.env`, claves y TLS en instancia real sigue bajo T31-04/T31-05/T33. Estas pruebas locales no sustituyen un pentest ni demuestran que los controles de la instancia real estén activos.
 
+## Actualización T31-07c · actualización de parches
+
+**Fecha y revisión.** 2026-12-01 · base `main` `866eced526387b6b9401f7d2db509bf270fa26db`; rama `chore/actualiza-parches-dependencias`. Auditoría de dependencias de producción en el checkout actualizado.
+
+**Cambio.** `pnpm outdated -r` identificó dos parches directos del API: `@types/express` 5.0.3 → 5.0.6 y `nodemailer` 10.6.1 → 10.6.2. Se actualizaron ambas dependencias y el lockfile. TypeScript 5.9.3 → 7.0.2 se dejó fuera por ser una actualización mayor, con alcance separado de migración y compatibilidad.
+
+**Verificación.** La imagen del API se reconstruyó desde el código actual mediante `docker compose -f compose.example.yaml build api`; la instalación dentro de la imagen usó `pnpm install --frozen-lockfile` y comprobó el lockfile de 321 entradas. `pnpm build` y `pnpm auth:verify` terminaron correctamente. El primer intento de `auth:verify` contra la imagen que ya estaba ejecutándose falló porque esta servía un enlace antiguo `/invitacion/{token}`; tras reconstruir y reiniciar solo el servicio API, el recorrido integral pasó. PostgreSQL y Mailpit conservaron sus contenedores/volúmenes. `pnpm audit --prod` informó «No known vulnerabilities found».
+
+**Deuda aún visible.** La instalación avisa que `node-domexception@1.0.0` está obsoleta. `pnpm why` la sitúa en la cadena transitiva `google-auth-library → gaxios → node-fetch/formdata-polyfill → fetch-blob`. No es un aviso de vulnerabilidad del audit. No se aplicó `pnpm.overrides`, porque no se validó que sustituirla sea compatible con las dependencias ascendentes. La actualización mayor de TypeScript también sigue pendiente de una tarea con migración y validación propias. La auditoría `pnpm audit --prod` no sustituye la revisión independiente de seguridad T31-07.
+
 ## Actualización T31-06aa · contraste de controles públicos
 
 **Fecha y revisión.** 2026-12-01 · fuente `main` `5803bc3a0634ce0dd0a02dd463f72311b061a5a5`; último cambio de la aplicación web `d8ebbd505a6b37ab7e2184ea512f6be6076ae33f`. Build local de producción, Next.js 16.4.6; recorrido anónimo en Chromium integrado, viewport de 1280 × 720 CSS px. No se usaron cuentas, fichas, tokens ni datos personales.
