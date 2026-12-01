@@ -894,8 +894,8 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             <input autoComplete="off" id="time-zone" maxLength={80} required value={timeZone} onChange={(event) => setTimeZone(event.target.value)} />
             <p className="field-help">Proponemos la zona de este dispositivo. Puedes cambiarla por una zona IANA, por ejemplo Europe/Madrid.</p>
             <div className="field-grid">
-              <label>Inicio<input required type="datetime-local" value={startLocal} onChange={(event) => setStartLocal(event.target.value)} /></label>
-              <label>Fin<input required type="datetime-local" value={endLocal} onChange={(event) => setEndLocal(event.target.value)} /></label>
+              <label className="datetime-field">Inicio<input required type="datetime-local" value={startLocal} onChange={(event) => setStartLocal(event.target.value)} /></label>
+              <label className="datetime-field">Fin<input required type="datetime-local" value={endLocal} onChange={(event) => setEndLocal(event.target.value)} /></label>
             </div>
             <label htmlFor="recurrence-frequency">Repetición</label>
             <select disabled={Boolean(seriesInfo)} id="recurrence-frequency" value={recurrenceFrequency} onChange={(event) => setRecurrenceFrequency(event.target.value as typeof recurrenceFrequency)}>
@@ -987,7 +987,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
             <h2>Periodo del relevo</h2>
             <p className="field-help">Del {displayTime(publication.startsAt, publication.timeZone)} al {displayTime(publication.endsAt, publication.timeZone)} ({publication.timeZone}).</p>
             {publication.invitations.some((invitation) => invitation.access.status === "active") ? <form onSubmit={(event) => void extendPublishedHandoff(event)}>
-              <label>Ampliar hasta<input required type="datetime-local" value={extensionEnd} onChange={(event) => setExtensionEnd(event.target.value)} /></label>
+              <label className="datetime-field">Ampliar hasta<input required type="datetime-local" value={extensionEnd} onChange={(event) => setExtensionEnd(event.target.value)} /></label>
               <p className="field-help">Solo se puede ampliar antes del vencimiento y el nuevo fin debe ser posterior al actual. La hora corresponde al lugar del relevo.</p>
               <button className="secondary-action" disabled={busy || !extensionEnd} type="submit">{busy ? "Guardando…" : "Ampliar plazo"}</button>
             </form> : null}

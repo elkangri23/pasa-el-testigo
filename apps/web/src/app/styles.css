@@ -199,6 +199,12 @@ h1 {
   outline-offset: 2px;
 }
 
+.workspace-page .datetime-field:focus-within {
+  outline: 3px solid #a65c13;
+  outline-offset: 3px;
+  border-radius: 0.2rem;
+}
+
 .auth-form .primary-action,
 .auth-card .secondary-action {
   width: 100%;
@@ -1276,6 +1282,10 @@ h1 {
 }
 
 @media (max-width: 36rem) {
+  :root:has(.workspace-nav) {
+    scroll-padding-bottom: 6rem;
+  }
+
   .public-page {
     padding-right: 1rem;
     padding-left: 1rem;

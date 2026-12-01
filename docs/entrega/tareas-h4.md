@@ -520,6 +520,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ao](../evidencia/t31/informe.md#actualizacion-t31-06ao-contraste-no-textual-autenticado).
 
+### T31-06ap · Verificar foco y visibilidad del espacio autenticado
+
+**Entrada.** T31-06/A09, WCAG 2.2 criterios 2.4.7 (foco visible), 2.4.11 (foco no oculto, mínimo) y 1.4.11 (contraste no textual del indicador). Complementa los recorridos de teclado previos y el cribado de contraste autenticado de [T31-06ao](../evidencia/t31/informe.md#actualizacion-t31-06ao-contraste-no-textual-autenticado).
+
+**Entrega.** En build de producción local, recorrer con Tab el espacio autenticado en `/inicio`, `/fichas`, `/fichas/nueva`, `/fichas/[id]`, `/relevos`, `/relevos/nuevo` y `/cuenta`, con 320 × 800 y 1280 × 900 px CSS. Comprobar el foco computado y la visibilidad de controles frente a la navegación fija inferior. Recorrer también los segmentos internos de los campos `datetime-local`, comprobar que el indicador permanece visible y que no hay desbordamiento horizontal. No enviar formularios ni alterar datos.
+
+**Aceptación.** Cada control visitado por teclado tiene indicador visible; el indicador de foco alcanza 3:1 frente a la superficie adyacente cuando es necesario identificar el estado; ningún control queda completamente oculto detrás de la navegación fija y no hay desplazamiento horizontal en la muestra. Registrar los tamaños, rutas, hallazgos y límites sin declarar conformidad WCAG completa.
+
+**Estado actual.** Corregido en `apps/web/src/app/styles.css` y `apps/web/src/app/relevos/wizard.tsx`: el contorno `#a65c13` de 3 px se dibuja en el `label` mediante `:focus-within`, para que el foco se mantenga visible al avanzar por los segmentos nativos de Inicio y Fin; el mismo patrón se aplica a «Ampliar hasta». En móvil se añadió `scroll-padding-bottom: 6rem` al documento que contiene la navegación fija. En Chromium, viewport emulado de 320 × 800 px, se recorrieron los segmentos de Inicio/Fin y el contorno permaneció activo; al enfocar controles no pertenecientes a la navegación en `/fichas` (12), `/fichas/[id]` (25) y `/relevos/nuevo` (9), ninguno quedó cubierto. No hubo overflow horizontal. `pnpm build` y `git diff --check` correctos. A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06ap](../evidencia/t31/informe.md#actualizacion-t31-06ap-foco-y-visibilidad-del-espacio-autenticado).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
