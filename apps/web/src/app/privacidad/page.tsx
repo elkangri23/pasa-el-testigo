@@ -12,7 +12,7 @@ export default function PrivacyPage() {
   return (
     <main className="public-page">
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-      <article className="public-content public-article" id="contenido">
+      <article className="public-content public-article" id="contenido" tabIndex={-1}>
         <Link className="back-link" href="/">Pasa el Testigo</Link>
         <p className="eyebrow">Primera capa de privacidad</p>
         <h1 id="page-title">Tu información en Pasa el Testigo</h1>

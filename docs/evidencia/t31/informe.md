@@ -112,6 +112,18 @@ Se cerró la sesión por la interfaz antes de retirar API, Mailpit, PostgreSQL, 
 
 **Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. T31-06/A09 permanece parcial.
 
+## Actualización T31-06k · enlace para saltar al contenido en rutas públicas
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` `7033624`. **Entorno:** Chromium DevTools, teclado Tab/Enter, viewport 320 × 800 píxeles CSS, servidor de producción local de Next.js; cinco rutas públicas sin datos de usuario.
+
+Antes de corregirlo, en `/ayuda` el primer Tab enfocaba «Saltar al contenido» y Enter cambiaba la URL a `#contenido`, pero `document.activeElement` quedaba en `body`; el siguiente Tab avanzaba al primer enlace de la página sin dejar el foco en el destino de salto. Se añadió `tabIndex={-1}` a los cinco destinos `#contenido` de `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad` y `/cookies`.
+
+Tras el cambio, en las cinco rutas Tab/Enter enfocó el elemento de contenido (div en la landing y article en las páginas informativas); el siguiente Tab avanzó a la primera acción o enlace dentro del contenido. `document.documentElement.scrollWidth` y `clientWidth` midieron ambos 305 px en el viewport de 320 px CSS y `scrollX` quedó en 0. La medición excluye la barra vertical del viewport. El build de producción completó compilación, TypeScript y generación estática.
+
+**Límites:** se comprobó navegación real por teclado y el destino del foco mediante Chromium, no el anuncio con lector de pantalla. No cubre las rutas autenticadas, ampliación al 200/400 %, contraste completo ni criterios WCAG restantes; T31-06/A09 sigue parcial.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `git diff --check` correcto.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
