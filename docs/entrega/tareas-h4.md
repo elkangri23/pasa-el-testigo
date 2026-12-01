@@ -376,6 +376,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ac](../evidencia/t31/informe.md#actualizacion-t31-06ac-reflow-de-cuenta-a-640-px).
 
+### T31-06ad · Nombrar el grupo de filtros de relevos
+
+**Entrada.** T31-06/A09, WCAG 2.2 criterios 1.3.1 y 4.1.2, y los controles de filtro de la ruta `/relevos`.
+
+**Entrega.** Exponer los filtros de estado como un grupo con nombre accesible, conservando el nombre visible y el estado seleccionado de cada botón.
+
+**Aceptación.** El contenedor usa semántica de grupo y el nombre «Filtrar relevos»; cada botón mantiene su etiqueta y estado `aria-pressed`. El cambio no se presenta como cierre de A09.
+
+**Estado actual.** Implementada en esta revisión: se añadió `role="group"` al contenedor que ya declaraba `aria-label`. `pnpm --filter @relevame/web build` finalizó correctamente. No se verificó el árbol accesible en una sesión autenticada ni con lector de pantalla; A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06ad](../evidencia/t31/informe.md#actualizacion-t31-06ad-grupo-de-filtros-de-relevos).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).

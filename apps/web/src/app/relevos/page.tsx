@@ -42,7 +42,7 @@ export default function HandoffsPage() {
     </header>
     <section className="workspace-content" aria-busy={loading}>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
-      <div className="handoff-tabs" aria-label="Filtrar relevos">
+      <div className="handoff-tabs" role="group" aria-label="Filtrar relevos">
         {tabs.map((item) => <button key={item.id} type="button" aria-pressed={tab === item.id} className={tab === item.id ? "primary-action" : "secondary-action"} onClick={() => setTab(item.id)}>
           {item.label}{item.id !== "all" ? ` (${count(item.id)})` : ` (${handoffs.length})`}
         </button>)}
