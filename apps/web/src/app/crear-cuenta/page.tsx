@@ -18,6 +18,7 @@ export default function CreateAccountPage() {
 
   async function requestCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setError("");
     setBusy(true);
     try {
@@ -41,6 +42,7 @@ export default function CreateAccountPage() {
 
   async function verifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setError("");
     setBusy(true);
     try {
@@ -63,6 +65,7 @@ export default function CreateAccountPage() {
   }
 
   async function resendCode() {
+    if (busy) return;
     setError("");
     setBusy(true);
     try {
@@ -115,7 +118,7 @@ export default function CreateAccountPage() {
               onChange={(event) => setPassword(event.target.value)}
             />
             <p className="field-help" id="password-help">Al menos 15 caracteres, con una letra, un número y un carácter especial. Puedes usar espacios y frases largas.</p>
-            <button className="primary-action" disabled={busy} type="submit">
+            <button className="primary-action" aria-disabled={busy} type="submit">
               {busy ? "Enviando…" : "Enviar código"}
             </button>
           </form>
@@ -136,13 +139,13 @@ export default function CreateAccountPage() {
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
             />
-            <button className="primary-action" disabled={busy} type="submit">
+            <button className="primary-action" aria-disabled={busy} type="submit">
               {busy ? "Verificando…" : "Verificar y crear cuenta"}
             </button>
-            <button className="text-action" disabled={busy} onClick={resendCode} type="button">
+            <button className="text-action" aria-disabled={busy} onClick={resendCode} type="button">
               Enviar otro código
             </button>
-            <button className="text-action" disabled={busy} onClick={() => setStep("details")} type="button">
+            <button className="text-action" aria-disabled={busy} onClick={() => { if (!busy) setStep("details"); }} type="button">
               Volver a los datos
             </button>
           </form>

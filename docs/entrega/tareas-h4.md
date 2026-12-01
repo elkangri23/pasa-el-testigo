@@ -124,6 +124,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06h](../evidencia/t31/informe.md#actualizacion-t31-06h-tamano-y-separacion-de-objetivos-de-cuenta).
 
+### T31-06i · Conservar el foco al solicitar el código de registro
+
+**Entrada.** T31-06/A09 y recorrido de registro en `/crear-cuenta`.
+
+**Entrega.** Enviar una solicitud sintética en un entorno donde la API no esté disponible; comprobar alerta, foco al finalizar y posibilidad de corregir/reintentar con teclado. Corregir la pérdida de foco durante la espera sin permitir una segunda solicitud o navegación mientras haya una operación pendiente.
+
+**Aceptación.** El error de transporte sigue anunciado en `role=alert` y el foco no cae a `body` cuando termina la solicitud. El control permanece en el orden de tabulación durante el estado ocupado y el manejador ignora nuevos envíos. No se contacta una API real ni se conserva credencial de prueba.
+
+**Estado actual.** Detectado y corregido en esta rama: `aria-disabled` conserva el foco del botón «Enviar código» y las guardas cubren los manejadores de solicitud, verificación y reenvío. Con API configurada a un puerto local no disponible, Chromium confirmó el foco en el botón y la alerta genérica tras Enter. El paso de verificación no pudo recorrerse sin el API; el build de producción y `git diff --check` terminaron correctamente.
+
+**Evidencia.** [Actualización T31-06i](../evidencia/t31/informe.md#actualizacion-t31-06i-conservar-foco-al-solicitar-el-codigo-de-registro).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
