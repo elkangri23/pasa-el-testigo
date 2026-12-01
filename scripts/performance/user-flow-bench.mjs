@@ -534,11 +534,17 @@ async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSec
     }
 
     const sentAt = performance.now();
+    const attributionPhase = (capture ? String(runNumber) : `calentamiento-${runNumber}`)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, "-")
+      .slice(0, 32);
     try {
       if (dependency && !(await dependency)) throw new Error("La publicación previa del ciclo no terminó correctamente.");
       const response = await fetch(`${apiBase}${path}`, {
         method,
-        headers: { Cookie: cookie, ...(body ? { "Content-Type": "application/json" } : {}) },
+        headers: { Cookie: cookie, "X-Performance-Phase": attributionPhase, ...(body ? { "Content-Type": "application/json" } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(10_000)
       });

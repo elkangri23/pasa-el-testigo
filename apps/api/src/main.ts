@@ -12,6 +12,7 @@ import { HandoffsModule } from "./handoffs/handoffs.module";
 import { InvitationsModule } from "./invitations/invitations.module";
 import { ExportsModule } from "./exports/exports.module";
 import { RetentionModule } from "./retention/retention.module";
+import { DatabaseQueryAttributionInterceptor } from "./database-query-attribution.interceptor";
 
 const localEnvironment = resolve(__dirname, "../../../.env");
 
@@ -57,6 +58,10 @@ class AppModule {}
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
+  if (process.env.DB_QUERY_ATTRIBUTION === "1") {
+    app.useGlobalInterceptors(new DatabaseQueryAttributionInterceptor());
+  }
   app.setGlobalPrefix("api/v1");
   const expressApp = app.getHttpAdapter().getInstance();
   expressApp.disable("x-powered-by");

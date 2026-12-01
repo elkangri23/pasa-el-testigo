@@ -1,15 +1,17 @@
 param(
+  [int]$AccountCount = 100,
   [int]$BaselineSeconds = 20,
   [int]$RampSeconds = 120,
   [int]$PeakRate = 30,
   [int]$PeakSeconds = 180,
   [int]$RecoverySeconds = 120,
+  [int]$WarmupSeconds = 120,
   [int]$HandoffsPerAccount = 15,
   [string]$EnvironmentFile = (Join-Path $env:TEMP 'pasa-t32-audit.env')
 )
 
 $ErrorActionPreference = 'Stop'
-if ($BaselineSeconds -lt 20 -or $BaselineSeconds % 2 -ne 0 -or $RampSeconds -lt 6 -or $RampSeconds % 6 -ne 0 -or $PeakRate -lt 11 -or $PeakSeconds -lt 1 -or $RecoverySeconds -lt 1 -or $HandoffsPerAccount -lt 10) {
+if ($AccountCount -lt 1 -or $BaselineSeconds -lt 20 -or $BaselineSeconds % 2 -ne 0 -or $RampSeconds -lt 6 -or $RampSeconds % 6 -ne 0 -or $PeakRate -lt 11 -or $PeakSeconds -lt 1 -or $RecoverySeconds -lt 1 -or $WarmupSeconds -lt 0 -or $HandoffsPerAccount -lt 10) {
   throw 'Parámetros de perfil completo/pico no válidos.'
 }
 if (-not (Test-Path -LiteralPath $EnvironmentFile -PathType Leaf)) { throw 'No se encontró el archivo sintético de variables Compose.' }
@@ -17,7 +19,7 @@ if (-not (Test-Path -LiteralPath $EnvironmentFile -PathType Leaf)) { throw 'No s
 $workspace = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $override = Join-Path $env:TEMP 'pasa-t32-compose.override.yaml'
 if (-not (Test-Path -LiteralPath $override -PathType Leaf)) { throw 'No se encontró el override temporal del ensayo aislado.' }
-$compose = @('--env-file', $EnvironmentFile, '-f', (Join-Path $workspace 'compose.example.yaml'), '-f', $override, '-p', 'pasa-t32-bench')
+$compose = @('--env-file', $EnvironmentFile, '-f', (Join-Path $workspace 'compose.example.yaml'), '-f', $override, '-f', (Join-Path $workspace 'compose.audit.example.yaml'), '-p', 'pasa-t32-bench')
 $apiUrl = 'http://127.0.0.1:3303/api/v1/health/ready'
 $probeSql = 'SELECT application_name, state, wait_event_type, wait_event, count(*), COALESCE(max(extract(epoch FROM clock_timestamp() - xact_start)),0), COALESCE(max(extract(epoch FROM clock_timestamp() - query_start)) FILTER (WHERE state = ''active''),0) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() GROUP BY application_name,state,wait_event_type,wait_event'
 $probeCommand = 'psql -XAt -F "," -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "' + $probeSql + '"'
@@ -25,17 +27,18 @@ $stdoutPath = Join-Path $env:TEMP 'pasa-t32-rich-peak.log'
 $stderrPath = Join-Path $env:TEMP 'pasa-t32-rich-peak.err'
 $resourcePath = Join-Path $workspace 'docs/evidencia/t32/recursos-auth-rich-peak.csv'
 $activityPath = Join-Path $workspace 'docs/evidencia/t32/esperas-db-rich-peak.csv'
+$attributionPath = Join-Path $workspace 'docs/evidencia/t32/db-query-attribution-fullflow-peak.json'
 $rawPath = Join-Path $workspace 'docs/evidencia/t32/pico-fullflow-autenticado.ndjson'
 $process = $null
 
 try {
   $env:PERF_FULL_FLOW = '1'
-  $env:PERF_ACCOUNT_COUNT = '100'
+  $env:PERF_ACCOUNT_COUNT = [string]$AccountCount
   $env:PERF_CARDS_PER_ACCOUNT = [string]($HandoffsPerAccount * 2)
   $env:PERF_HANDOFFS_PER_ACCOUNT = [string]$HandoffsPerAccount
   $env:PERF_RUN_COUNT = '1'
   $env:PERF_DURATION_SECONDS = [string]$BaselineSeconds
-  $env:PERF_WARMUP_SECONDS = '120'
+  $env:PERF_WARMUP_SECONDS = [string]$WarmupSeconds
   $env:PERF_RATE_PER_SECOND = '10'
   $env:PERF_MAX_CONCURRENCY = '50'
   $env:PERF_PEAK_RAMP_SECONDS = [string]$RampSeconds
@@ -45,7 +48,7 @@ try {
 
   docker compose @compose down -v | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'No se pudo retirar el stack aislado anterior.' }
-  docker compose @compose up -d db mailpit api
+  docker compose @compose up -d --build db mailpit api
   if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar el stack aislado.' }
   $ready = $false
   for ($i = 0; $i -lt 90; $i++) {
@@ -87,6 +90,13 @@ try {
       throw "La fase $($result.runNumber) no cumplió volumen, errores e inicios esperados. Fallos: $failedRoutes"
     }
   }
+  docker compose @compose stop api | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudo detener la API para recoger las métricas de atribución.' }
+  $attributionLine = docker compose @compose logs --no-color --no-log-prefix api | Where-Object { $_.Contains('"kind":"database-query-attribution"') } | Select-Object -Last 1
+  if (-not $attributionLine) { throw 'La API no emitió el resumen de atribución DB al cerrar.' }
+  $attribution = $attributionLine | ConvertFrom-Json
+  if ($attribution.kind -ne 'database-query-attribution' -or -not $attribution.operations) { throw 'El resumen de atribución DB no tiene el formato esperado.' }
+  Set-Content -LiteralPath $attributionPath -Value ($attribution | ConvertTo-Json -Depth 6) -Encoding utf8NoBOM
   Write-Output "Perfil completo de pico completado: $($phaseResults.Count) fases, $($peakPhases.Count) de rampa/pico/recuperación, cero errores e inicios perdidos."
 } finally {
   Remove-Item Env:PERF_FULL_FLOW, Env:PERF_ACCOUNT_COUNT, Env:PERF_CARDS_PER_ACCOUNT, Env:PERF_HANDOFFS_PER_ACCOUNT, Env:PERF_RUN_COUNT, Env:PERF_DURATION_SECONDS, Env:PERF_WARMUP_SECONDS, Env:PERF_RATE_PER_SECOND, Env:PERF_MAX_CONCURRENCY, Env:PERF_PEAK_RAMP_SECONDS, Env:PERF_PEAK_RATE_PER_SECOND, Env:PERF_PEAK_DURATION_SECONDS, Env:PERF_RECOVERY_SECONDS -ErrorAction SilentlyContinue
