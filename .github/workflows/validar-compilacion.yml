@@ -36,6 +36,9 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
+      - name: Probar publicación del grafo de dependencias
+        run: pnpm test:dependency-graph
+
       - name: Compilar contratos, web y API
         run: pnpm build
 

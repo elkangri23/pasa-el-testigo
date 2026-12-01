@@ -1,0 +1,87 @@
+name: Publicar grafo de dependencias
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '43 5 * * 2'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  generar:
+    if: github.ref == 'refs/heads/main'
+    name: Generar snapshot pnpm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      snapshot: ${{ steps.grafo.outputs.snapshot }}
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Instalar pnpm fijado por el proyecto
+        run: npm install --global pnpm@12.16.1
+
+      - name: Validar el grafo sin publicar
+        run: node scripts/submit-pnpm-dependency-graph.mjs --dry-run
+
+      - name: Preparar snapshot para el job aislado
+        id: grafo
+        run: node scripts/submit-pnpm-dependency-graph.mjs --github-output
+
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    name: Publicar snapshot en GitHub
+    needs: generar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Preparar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Publicar el snapshot en GitHub
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SNAPSHOT_JSON: ${{ needs.generar.outputs.snapshot }}
+        run: |
+          node --input-type=module <<'NODE'
+          const repository = process.env.GITHUB_REPOSITORY;
+          const token = process.env.GITHUB_TOKEN;
+          const snapshot = process.env.SNAPSHOT_JSON;
+          if (!repository || !token || !snapshot) throw new Error('Falta el contexto necesario para publicar.');
+
+          const response = await fetch(`https://api.github.com/repos/${repository}/dependency-graph/snapshots`, {
+            method: 'POST',
+            headers: {
+              accept: 'application/vnd.github+json',
+              authorization: `Bearer ${token}`,
+              'x-github-api-version': '2026-03-10',
+              'content-type': 'application/json',
+            },
+            body: snapshot,
+          });
+          if (response.status !== 201) {
+            throw new Error(`GitHub rechazó el snapshot (HTTP ${response.status}); no se imprimió la respuesta.`);
+          }
+          const parsed = JSON.parse(snapshot);
+          const packageCount = Object.keys(parsed.manifests['pnpm-lock.yaml'].resolved).length;
+          console.log(`GitHub aceptó el snapshot del commit ${parsed.sha}: ${packageCount} paquetes.`);
+          NODE
