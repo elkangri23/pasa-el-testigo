@@ -288,7 +288,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Mayús+Tab permite volver por cada parada en orden inverso al recorrido con Tab, sin saltos inesperados ni trampas en los estados ensayados. Registrar método, ruta y viewport; limitar el resultado a la muestra recorrida.
 
-**Estado actual.** Evidencia completada en `audit/t31-06v-tab-inverso-publico`; pendiente integrar. En la salida de producción local, Mayús+Tab reprodujo en orden inverso las mismas 42 paradas de Tab en seis rutas y dos viewports. No se observaron trampas ni saltos inesperados. A09 permanece parcial.
+**Estado actual.** Hecha e integrada mediante PR [#104](https://github.com/elkangri23/pasa-el-testigo/pull/104), merge `8272e3a`. En la salida de producción local, Mayús+Tab reprodujo en orden inverso las mismas 42 paradas de Tab en seis rutas y dos viewports. No se observaron trampas ni saltos inesperados. A09 permanece parcial.
 
 **Evidencia.** [Actualización T31-06v](../evidencia/t31/informe.md#actualizacion-t31-06v-navegacion-inversa-en-rutas-publicas).
 
