@@ -185,6 +185,26 @@ El foco se desplazó para mantener el objetivo visible mientras avanzaba por las
 
 **Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `pnpm start:web`; Tab secuencial en seis rutas en producción.
 
+## Actualización T31-06p · teclado en acceso y destinatario
+
+**Fecha:** 01-12-2026. **Revisión:** `main` `01ca5d4`. **Entorno:** build de producción de Next.js; Chromium DevTools; viewports 1280 × 900 y 320 × 800 CSS px.
+
+Se recorrieron con Tab, sin activar controles ni enviar datos, estas rutas y estados anónimos:
+
+| Ruta/estado | Orden de foco observado | Resultado a 320 px CSS |
+|---|---|---|
+| `/acceso` | Marca → Correo electrónico → Contraseña → Entrar → Entrar con passkey → ¿Has olvidado la contraseña? → Crea una cuenta | Sin desbordamiento; todas las paradas dentro del viewport. |
+| `/recuperar` | Volver al acceso → Correo electrónico → Enviar enlace | Sin desbordamiento; todas las paradas dentro del viewport. |
+| `/restablecer` sin token | Volver al acceso → Nueva contraseña → Repite la contraseña → Solicita otro | Sin desbordamiento; todas las paradas dentro del viewport. |
+| `/confirmar-correo` sin token | Volver al acceso → Ir al acceso | Sin desbordamiento; todas las paradas dentro del viewport. |
+| `/invitacion` sin sesión | Marca → Volver al inicio | Sin desbordamiento; todas las paradas dentro del viewport. |
+
+En los dos viewports, cada parada activa coincidió con `:focus-visible`. Los campos y botones mostraron un contorno sólido de 3 px (`#a65c13`); los enlaces usaron el contorno nativo del navegador (`1px auto`, color calculado `rgb(16, 16, 16)`). A 320 px CSS los objetivos de foco quedaron dentro del viewport; `documentElement.scrollWidth` fue igual a `clientWidth` (320 px) en todas las rutas. No se observó trampa ni pérdida de foco.
+
+**Límites:** `/restablecer` y `/confirmar-correo` se abrieron sin token; `/invitacion` sin sesión. No se probó autenticación real, MFA, envío, validación posterior al envío, navegación con Mayús+Tab, zoom nativo ni lector de pantalla. Estos resultados no sustituyen la revisión de estados autenticados y no implican conformidad WCAG; T31-06/A09 sigue parcial.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `pnpm start:web`; Tab secuencial en cinco rutas a dos viewports.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
@@ -206,7 +226,7 @@ El comando consultó avisos conocidos para las dependencias de producción decla
 | A06 · Datos y borrado | Parcial | T26, T27 y `auth:verify` verifican exportación, supresión, retención, purga y reintento de fotos. No se verificaron los logs, snapshots o retención del proveedor real. |
 | A07 · Exposición y abuso | Parcial | Revisión de configuración, límites de abuso de T28/T30, `pnpm audit --prod` y cabeceras nuevas. No se hizo SAST/DAST, pentest ni un recorrido completo de logs en el alojamiento real. |
 | A08 · Uso familiar | Parcial | El código y el acta T22 cubren navegación y contacto externo; la ayuda pública se inspeccionó en T29. No hubo prueba moderada con personas cuidadoras ni validación de comprensión. |
-| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro, fichas y rutas públicas; se corrigieron el salto de navegación, el foco de destino y el desplazamiento horizontal de la tabla. T31-06m inventarió medios temporales; T31-06n comprobó ampliación CSS y viewports equivalentes a 640/320 px; T31-06o recorrió con Tab seis rutas públicas en producción, con los límites descritos. Lector de pantalla, navegación inversa, activación de controles, zoom nativo, reflow de otras familias y contraste exhaustivo siguen pendientes. |
+| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro, fichas y rutas públicas; se corrigieron el salto de navegación, el foco de destino y el desplazamiento horizontal de la tabla. T31-06m inventarió medios temporales; T31-06n comprobó ampliación CSS y viewports equivalentes a 640/320 px; T31-06o recorrió seis rutas públicas y T31-06p cinco rutas de acceso/destinatario con Tab en producción, con los límites descritos. Lector de pantalla, navegación inversa, estados autenticados, activación de controles, zoom nativo, reflow de otras familias y contraste exhaustivo siguen pendientes. |
 | A10 · Operación | Bloqueado para publicación | [Acta T30](../t30/acta.md) verifica un ensayo de loopback. No hay VPS, dominio, TLS, firewall, proveedor real, política de logs ni inventario de copias del proveedor que auditar. |
 | A11 · Rendimiento | Pendiente de T32 | No se generó carga ni se midieron percentiles, recursos, errores o saturación. |
 
