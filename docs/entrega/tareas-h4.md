@@ -460,6 +460,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06aj](../evidencia/t31/informe.md#actualizacion-t31-06aj-permisos-y-arbol-accesible-del-detalle-de-ficha).
 
+### T31-06ak · Verificar teclado y reflow del asistente de relevo
+
+**Entrada.** T31-06/A09, criterios WCAG 2.2 1.3.1, 1.4.10, 2.1.1, 2.4.3, 2.4.7 y 4.1.3; pasos 1–3 de `/relevos/nuevo` y `/relevos/[id]`; selección independiente de T31-06a.
+
+**Entrega.** Con datos sintéticos, recorrer los tres pasos y su preview con teclado en viewport de 320 × 800 px CSS. Comprobar foco al cambiar de paso, activación de los controles de destinatario y momento de preview, selección distinta para cada persona, ancho del documento y Lighthouse móvil. No publicar ni enviar invitaciones.
+
+**Aceptación.** Tab alcanza los controles en orden comprensible; Enter permite avanzar y volver; cada transición lleva el foco al título visible del nuevo paso; Espacio cambia el momento de la preview y actualiza `aria-pressed`. Las elecciones de una persona no se trasladan a la otra. El documento no desborda horizontalmente a 320 px CSS. Registrar la evidencia automatizada y manual sin declarar conformidad WCAG global.
+
+**Estado actual.** Completada el 2026-12-01 sobre build de producción local, derivado de `main` `cc1b151`, Chromium 158 en Windows. En los pasos 1 y 2, el ancho fue 305 px para un viewport de 320 px CSS y `scrollX=0`. En el paso 3 con vista previa, se reprodujo un ancho de documento de 396 px y pérdida del foco a `body` al regresar al paso 2. Se corrigieron la columna implícita de `.card-editor`, el ajuste de línea de `.wizard-actions` y el foco de transición: ahora los botones se envuelven, y el encabezado del paso nuevo recibe un contorno de 3 px y `outline-offset` de 4 px. Tras el cambio, Tab recorrió los campos y acciones de destinatarios y el paso 3; Enter avanzó y volvió, dejando el foco visible en el encabezado del paso destino. Espacio cambió «Antes del inicio»/«Durante el relevo» y el estado `aria-pressed`. Las selecciones de «Nombre» y «Nombre preferido» permanecieron independientes entre dos destinatarios. Después de generar la vista, el documento midió 305 px (`clientWidth=305`, `scrollWidth=305`, `body.scrollWidth=305`, `scrollX=0`); a 1280 px CSS tampoco hubo overflow. Lighthouse móvil en el paso 3: accesibilidad, mejores prácticas, SEO y navegación agéntica 100; 34 comprobaciones aprobadas y 0 fallidas. `pnpm --filter @relevame/web build` y `git diff --check` correctos; no se ejecutó suite automatizada ni se usó lector de pantalla o dispositivo físico. El borrador y los destinatarios ficticios permanecen en la base local; no se publicó y no se enviaron invitaciones. A09 continúa parcial.
+
+**Evidencia.** [Actualización T31-06ak](../evidencia/t31/informe.md#actualizacion-t31-06ak-teclado-y-reflow-del-asistente-de-relevo).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
