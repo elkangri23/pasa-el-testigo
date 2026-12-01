@@ -96,7 +96,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Las instrucciones forman parte de la descripción accesible del campo de contraseña; los errores de restricción identifican y enfocan el campo que debe corregirse; el usuario puede completar la corrección sin ratón. La evidencia no debe enviar una cuenta real ni declarar que el árbol accesible equivale a lector de pantalla.
 
-**Estado actual.** Corregido en esta rama con `aria-describedby="password-help"`. Chromium expuso las instrucciones como descripción; Tab/Enter enfocó correo y contraseña en los errores respectivos y anunció la validación nativa. El formulario no se envió; a 320 px CSS no hubo desbordamiento. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 sigue parcial.
+**Estado actual.** Corregido en [PR #72](https://github.com/elkangri23/pasa-el-testigo/pull/72), merge `1b40843`, con `aria-describedby="password-help"`. Chromium expuso las instrucciones como descripción; Tab/Enter enfocó correo y contraseña en los errores respectivos y anunció la validación nativa. El formulario no se envió; a 320 px CSS no hubo desbordamiento. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 sigue parcial.
 
 **Evidencia.** [Actualización T31-06f](../evidencia/t31/informe.md#actualizacion-t31-06f-instrucciones-y-validacion-del-registro).
 
