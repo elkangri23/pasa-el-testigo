@@ -77,6 +77,8 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Informe de rendimiento y tablas agregadas.
 
+**Bloqueo vigente.** La [PR #59](https://github.com/elkangri23/pasa-el-testigo/pull/59) contiene el ensayo local y una ficha de entorno, pero queda pendiente acordar una instancia representativa. Para continuar, la persona responsable debe aportar proveedor y plan, vCPU, RAM, tipo/tamaño de almacenamiento y topología prevista de API, base de datos y proxy. No se debe inferir representatividad a partir de Docker local ni incluir credenciales en la ficha pública.
+
 <a id="t33"></a>
 ## T33 · Resolver salida de la v1
 
