@@ -508,6 +508,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06an](../evidencia/t31/informe.md#actualizacion-t31-06an-contraste-de-texto-autenticado).
 
+### T31-06ao · Contrastar controles no textuales autenticados
+
+**Entrada.** T31-06/A09, WCAG 2.2 criterio 1.4.11, controles del espacio autenticado y cribado público de [T31-06aa](../evidencia/t31/informe.md#actualizacion-t31-06aa-contraste-de-controles-publicos). Complementa el contraste de texto autenticado de [T31-06an](../evidencia/t31/informe.md#actualizacion-t31-06an-contraste-de-texto-autenticado).
+
+**Entrega.** En build de producción local, inspeccionar bordes, fondos y señales de estado de controles visibles en `/inicio`, `/fichas`, `/fichas/nueva`, `/fichas/[id]`, `/relevos`, `/relevos/nuevo` y `/cuenta`, con sesión sintética y viewports de 320 × 800 y 1280 × 900 px CSS. Medir combinaciones de superficie adyacente y estados visitados; aplicar 3:1 a información gráfica necesaria para identificar controles o estados. Comprobar foco visible, filtro pulsado, selección de casilla y hover representativos. Evitar envíos, publicación, cambios de cuenta y borrado.
+
+**Aceptación.** Las combinaciones gráficas medidas alcanzan 3:1 o se corrigen y retestean; el estado actual y el foco conservan una señal distinguible; no hay overflow horizontal. Registrar rutas, tamaños, estados, método y limitaciones, sin declarar conformidad WCAG completa.
+
+**Estado actual.** Se corrigieron cuatro combinaciones observadas en producción: `.workspace-nav a[aria-current="page"]` ahora añade una marca interna de 3 px; `.card-type-filter select`, `.card-link` y `.selection-option` usan borde `#74877f`. En el build nuevo el indicador activo contrasta 7,39:1 con su fondo; los tres bordes, 3,77:1. El foco de casilla (`#a65c13`) midió 5,00:1; el check activado (`#245548`), 7,68:1; el filtro seleccionado, 8,43:1. El borde hover existente de tarjeta midió 3,91:1. Siete rutas sin overflow en ambos viewports.
+
+**Evidencia.** [Actualización T31-06ao](../evidencia/t31/informe.md#actualizacion-t31-06ao-contraste-no-textual-autenticado).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
