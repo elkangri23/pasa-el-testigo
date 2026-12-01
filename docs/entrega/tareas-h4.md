@@ -324,7 +324,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** En el árbol de producción, las cinco páginas exponen un `main` y un `contentinfo` con el nombre «Información del servicio»; el pie no está anidado en `main`. El enlace de salto enfoca el contenido principal y el siguiente Tab avanza dentro de este. Reflow a 320 px CSS sin desbordamiento; no se afirma conformidad completa.
 
-**Estado actual.** Implementada en `fix/t31-06y-pie-publico`; pendiente integrar. `PublicFooter` quedó fuera de `main` en las cinco rutas y el árbol de producción expuso `contentinfo` con el nombre esperado. El enlace de salto conservó el foco y el documento no excedió 320 px CSS. Build de Next.js correcto.
+**Estado actual.** Hecha e integrada mediante PR [#110](https://github.com/elkangri23/pasa-el-testigo/pull/110), merge `806ac0b`. `PublicFooter` quedó fuera de `main` en las cinco rutas y el árbol de producción expuso `contentinfo` con el nombre esperado. El enlace de salto conservó el foco y el documento no excedió 320 px CSS. Build de Next.js correcto.
 
 **Evidencia.** [Actualización T31-06y](../evidencia/t31/informe.md#actualizacion-t31-06y-landmark-del-pie-publico).
 
