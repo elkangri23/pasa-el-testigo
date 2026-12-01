@@ -14,7 +14,7 @@ Para empezar una sesión de desarrollo, abre la guía de la IA y elige una sola 
 | Diseñar datos, estados y permisos | [Arquitectura](tecnica/plan-de-preparacion.md) · [Modelo de dominio](tecnica/dominio.md) · [Contratos de API](specs/contratos-api.md) |
 | Consultar una spec | [S1 · Cuentas](specs/cuentas.md) · [S2 · Fichas](specs/fichas.md) · [S3 · Preparación](specs/preparacion.md) · [S4 · Destinatario](specs/destinatario.md) · [S5 · Datos](specs/datos-y-operacion.md) · [S6 · Experiencia](specs/experiencia.md) |
 | Consultar o proponer una decisión técnica | [Índice ADR](adr/README.md) · [Plantilla ADR](adr/plantilla.md) |
-| Preparar y revisar una candidata | [Trazabilidad](entrega/trazabilidad.md) · [Plan de auditoría](auditoria/plan.md) · [Rendimiento](auditoria/rendimiento.md) · [Operación](auditoria/operacion.md) |
+| Preparar y revisar una candidata | [Trazabilidad](entrega/trazabilidad.md) · [Plan de auditoría](auditoria/plan.md) · [Rendimiento](auditoria/rendimiento.md) · [Ficha del entorno T32](evidencia/t32/plantilla-entorno-representativo.md) · [Acta de preparación T33](evidencia/t33/acta.md) · [Operación](auditoria/operacion.md) |
 | Abrir trabajo o registrar resultados | [Plantilla de tarea](entrega/plantilla-tarea.md) · [Plantilla de spec](specs/plantilla.md) · [Plantilla de informe](auditoria/plantilla-informe.md) |
 
 **Cómo interpretar los estados.** La v1.2 fija el producto. Los ADR indican cuándo una decisión viene de esa versión y cuándo es una propuesta. El roadmap y los presupuestos de rendimiento son propuestas de trabajo. El backlog refleja implementación y los informes de auditoría reflejarán únicamente comprobaciones ejecutadas.
