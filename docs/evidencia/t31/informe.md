@@ -581,7 +581,7 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Verificación.** En Windows, Node 24.22.1 y pnpm 12.16.1, `pnpm audit` terminó correctamente con «No known vulnerabilities found». El check de build + audit pasó en la PR [run #46669345699](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46669345699) y, tras integrar, en `main` [run #46669912666](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46669912666). CodeQL pasó en `main` [run #46669912682](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46669912682). El primer ciclo semanal todavía no ha llegado.
 
-**Límites.** El resultado depende del registro de avisos disponible al ejecutarse; no detecta defectos del código propio, no configura alertas persistentes ni abre PR de remediación. No sustituye CodeQL, revisión ASVS, DAST ni pentest. Las alertas de Dependabot y el ajuste de check requerido en protección de rama siguen pendientes de permisos administrativos.
+**Límites.** El resultado depende del registro de avisos disponible al ejecutarse; no detecta defectos del código propio, no configura alertas persistentes ni abre PR de remediación. No sustituye CodeQL, revisión ASVS, DAST ni pentest. En el momento de la PR #135 las alertas de Dependabot y el ajuste de check requerido seguían pendientes; se habilitaron después en T31-07k.
 
 ## Actualización T31-06aa · contraste de controles públicos
 
@@ -612,3 +612,13 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 **Resultado y limpieza.** `documentElement.clientWidth` y `scrollWidth` midieron 640 px; `body.scrollWidth` también fue 640 px y `scrollX` fue 0. No se observó desbordamiento horizontal en esta ruta y ancho. Se cerró sesión, se eliminó la cuenta sintética y se retiró su único mensaje de Mailpit. T31-06ab contiene la medición a 320 px de la misma página. No se halló un motivo para cambiar código.
 
 **Límites.** Esto solo comprueba reflow de `/cuenta` en un viewport emulado; no verifica ampliación nativa, 200 % de texto, lector de pantalla, estados internos tras interacción ni otras familias de páginas. No certifica WCAG y A09 continúa parcial.
+
+## Actualización T31-07k · alertas y checks obligatorios
+
+**Fecha y revisión.** 2026-12-01 · revisión del estado de GitHub sobre el commit `37a877f4516c2d0f989b15f7e7f2a45d2b50f456`, seguida de configuración administrativa del repositorio.
+
+**Cambio de plataforma.** Se activaron Dependabot vulnerability alerts y automated security fixes. Se protegió `main` con required status checks estrictos: `Analizar JavaScript y TypeScript` y `Instalar y compilar el monorepo`. La regla se aplica también a administradores; force-push y borrado de la rama están deshabilitados. No se impuso revisión humana obligatoria, para no hacer depender la integración de un número de revisores que no se ha acordado.
+
+**Verificación.** La API de GitHub confirmó `vulnerability-alerts: enabled`, `automated-security-fixes: enabled`, y la regla de protección con ambos contextos y `strict: true`. La PR #136 se integró después; los dos checks pasaron en `main`: CodeQL [run #46670717755](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46670717755) y compilación más `pnpm audit` [run #46670717782](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46670717782).
+
+**Alcance y límites.** La configuración habilita alertas y PR automatizadas para avisos que GitHub pueda asociar; no corrige todas las vulnerabilidades ni sustituye revisión humana de esas PR. Los checks no son pruebas de integración completas ni revisión independiente; la protección no establece un mínimo de revisores. La regla de rama no resuelve la limitación actual del grafo de dependencias con el lockfile pnpm de dos documentos, por lo que `pnpm audit` continúa en CI. T31-07 sigue abierto para revisión independiente, y T33 no queda autorizado para publicación.
