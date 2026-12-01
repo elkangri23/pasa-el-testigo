@@ -274,3 +274,34 @@ Scaleway muestra Dedibox VPS PRO-2-M con 4 vCPU, 8 GB RAM, 125 GB NVMe y 500 Mbi
 **Dictamen.** La comparativa ahora separa precios con/sin IVA y trata el descuento como promoción temporal, no como coste base. OVHcloud es más barato por precio publicado; Scaleway conserva la ventaja documental de una ubicación Madrid publicada y mayor almacenamiento, pero la disponibilidad regional del SKU requiere confirmación. No hay información suficiente para elegir sin confirmar la topología prevista y el total del pedido. T32-02 continúa bloqueada; esta consulta no acredita capacidad ni autoriza contratación.
 
 **Límites y siguiente acción.** Los precios y campañas pueden cambiar, los valores finales dependen de impuestos y pedido, y no se ha comprobado disponibilidad en consola. La persona responsable debe confirmar proveedor, SKU, región, topología, límites del host y coste total antes de completar la [ficha de entorno representativo](plantilla-entorno-representativo.md) y repetir las mediciones. No se incorporaron credenciales, datos de cuenta ni archivos de configuración de producción.
+
+## Actualización T32-06 · subida autorizada de fotos en laboratorio local
+
+**Fecha y revisión.** 2026-12-01 · código de `main` `5823a91`, que contiene T32-04. Esta actualización aporta una muestra posterior a la eliminación de las consultas repetidas; no cambia el dictamen de capacidad de T32-02.
+
+**Entorno y aislamiento.** Se levantó un proyecto Docker Compose desechable con API, PostgreSQL y Mailpit, en puertos locales separados del entorno habitual. La API escuchó en `127.0.0.1:3303`; las imágenes se guardaron en el volumen exclusivo `pasa-t32-upload-audit_t32-photo-data`, nunca en `.data/photos` ni en un directorio con datos del proyecto. La base de datos también pertenecía al proyecto Compose aislado. La prueba usó una cuenta, fichas y archivos sintéticos, sin correo externo ni contenido de personas. El cliente de medición fue Node.js v24.22.1 con sharp 0.35.6.
+
+**Procedimiento.** El benchmark `scripts/performance/user-flow-bench.mjs` creó el fixture sintético y realizó tres repeticiones por combinación de formato y tamaño (36 subidas válidas en total). Cada subida autenticada debía devolver HTTP 201 y su descarga autorizada HTTP 200; el script aborta ante cualquier resultado distinto. Se probaron JPEG, PNG y WebP con entradas de 100 KiB, 1 MiB, 4 MiB y 5 MiB menos 1 KiB. Las imágenes se decodificaron y redimensionaron a cuadrados de 512, 1024 o 2048 px. Una petición adicional de 5 MiB + 1 byte debía ser rechazada con HTTP 413 y lo fue. Los tiempos son de pared del ciclo del cliente en loopback; incluyen transporte local, consultas, procesado y persistencia de la API. Por la compresión fuerte de los patrones generados, los bytes guardados son mucho menores que el tamaño de entrada y no representan fotografías reales.
+
+**Resultados.** Cada celda resume tres muestras; se informa mediana y mínimo–máximo, no p95. Tiempos en milisegundos. `Entrada → almacenado` muestra el tamaño del archivo enviado y el resultado persistido por la API.
+
+| Formato | Entrada | Entrada → almacenado | Subida: mediana (mín.–máx.) | Descarga autorizada: mediana (mín.–máx.) |
+|---|---:|---:|---:|---:|
+| JPEG | 100 KiB | 100 KiB → 1,37 KiB | 39,29 (37,21–44,96) | 5,86 (5,69–7,58) |
+| JPEG | 1 MiB | 1 MiB → 4,36 KiB | 151,33 (133,73–177,99) | 6,98 (6,76–7,75) |
+| JPEG | 4 MiB | 4 MiB → 16,18 KiB | 362,70 (319,62–379,55) | 6,15 (6,01–6,30) |
+| JPEG | 5 MiB − 1 KiB | 5 MiB − 1 KiB → 16,18 KiB | 482,67 (370,88–498,89) | 6,01 (5,97–8,05) |
+| PNG | 100 KiB | 100 KiB → 5,06 KiB | 26,19 (25,16–31,06) | 7,74 (6,58–8,31) |
+| PNG | 1 MiB | 1 MiB → 21,26 KiB | 75,97 (64,71–79,57) | 7,01 (6,55–9,67) |
+| PNG | 4 MiB | 4 MiB → 91,01 KiB | 154,23 (124,91–187,43) | 8,98 (7,68–9,63) |
+| PNG | 5 MiB − 1 KiB | 5 MiB − 1 KiB → 91,01 KiB | 201,17 (161,43–275,68) | 9,70 (7,59–13,72) |
+| WebP | 100 KiB | 100 KiB → 0,82 KiB | 65,23 (64,51–71,49) | 6,97 (6,10–8,14) |
+| WebP | 1 MiB | 1 MiB → 3,00 KiB | 167,32 (162,26–185,18) | 6,40 (6,28–7,91) |
+| WebP | 4 MiB | 4 MiB → 11,59 KiB | 457,97 (453,45–472,53) | 6,24 (5,31–11,78) |
+| WebP | 5 MiB − 1 KiB | 5 MiB − 1 KiB → 11,59 KiB | 537,54 (523,94–588,64) | 6,84 (5,86–9,01) |
+
+La generación de imágenes alcanzó 146 MiB de RSS máximo observado en el proceso cliente (incremento de 80,4 MiB durante la medición). No es una medición de memoria de la API. El archivo sobre el límite (5.242.881 bytes) recibió HTTP 413 en 135,09 ms, con una respuesta de 73 bytes.
+
+**Dictamen y límites.** La ruta posterior a T32-04 funciona para las 36 subidas autenticadas y permite leer cada resultado por la ruta autorizada; el límite superior probado sigue respondiendo 413. Las cifras sirven como línea base de laboratorio para comparar cambios sobre el mismo host. Solo hay tres muestras por combinación, loopback, una secuencia sin concurrencia ni presión sostenida, imágenes muy compresibles y no se registró una serie temporal de CPU/RAM de API o PostgreSQL. No son percentiles estables ni acreditan la latencia de red, fotos reales, concurrencia, dimensionamiento, cuotas o capacidad del despliegue. T32-02 permanece bloqueada hasta que se confirme la instancia y topología representativas y se ejecuten allí las tres corridas previstas.
+
+**Limpieza.** El proyecto independiente `pasa-t32-upload-audit` se eliminó al terminar: contenedores, red y volúmenes nombrados propios. Se comprobó que ya no quedaran contenedores del proyecto; el stack de desarrollo habitual no se tocó.
