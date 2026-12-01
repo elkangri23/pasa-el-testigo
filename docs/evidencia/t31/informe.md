@@ -72,6 +72,16 @@ Con Tab/Enter se probaron el envío vacío, un correo mal formado y una contrase
 
 **Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. La evidencia proviene del árbol de Chromium y su validación nativa; no es una prueba con lector de pantalla. No cubre el paso del código, mensajes del servidor, zoom real, ni auditoría completa WCAG; T31-06/A09 permanece parcial.
 
+## Actualización T31-06g · cribado Lighthouse móvil de rutas de cuenta
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` `a026ccf86ad2e610a68944959e1473ed845a7709`. **Entorno:** build de producción local, Chromium/Lighthouse en modo móvil, viewport emulado de 320 × 800 píxeles CSS, sin iniciar sesión ni enviar formularios.
+
+Se revisaron `/crear-cuenta`, `/acceso`, `/recuperar`, `/restablecer`, `/confirmar-correo` e `/invitacion`. En las seis rutas Lighthouse asignó **100 a Accesibilidad** y no señaló auditorías de accesibilidad fallidas. El resultado es un cribado automatizado por ruta/estado inicial, no una evaluación WCAG completa ni un sustituto de teclado manual, lector de pantalla, zoom o inspección de contenido dinámico.
+
+Lighthouse registró **96 en Buenas prácticas** por errores de consola: `/favicon.ico` devuelve 404 en el entorno ensayado; `/invitacion` además genera 401 al consultar datos sin sesión, condición esperada en la ruta anónima. En `/invitacion`, SEO obtuvo 60 porque la pantalla establece `noindex, nofollow`; se conserva así por tratarse de una ruta de invitación privada. Estos diagnósticos no reducen la puntuación automática de accesibilidad y no se interpretan como conformidad general.
+
+**Límites:** el 404 de favicon merece seguimiento de producto; revisar solo el HTML inicial no cubre todos los estados, tecnologías de apoyo ni rutas autenticadas. T31-06/A09 permanece parcial. Los informes detallados de Lighthouse se generaron en directorios temporales locales; esta tabla resume los resultados reproducibles de la sesión.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
