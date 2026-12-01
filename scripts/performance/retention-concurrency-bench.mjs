@@ -38,32 +38,44 @@ async function readJson(path) {
 
 const cards = await readJson("/cards");
 const drafts = await readJson("/handoffs");
-if (cards.length < 3 || drafts.length < 1) throw new Error("El fixture necesita tres fichas y un borrador.");
-const [activeCard, purgedCard, exportCard] = cards;
+if (cards.length < 4 || drafts.length < 1) throw new Error("El fixture necesita cuatro fichas y un borrador.");
+const [activeCard, purgedCard, webpCard, noPhotoCard] = cards;
 const handoff = drafts[0];
-const imageBytes = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#287860"/><circle cx="320" cy="240" r="120" fill="#f2c14e"/></svg>')).jpeg({ quality: 82 }).toBuffer();
+const svgBytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#287860"/><circle cx="320" cy="240" r="120" fill="#f2c14e"/></svg>');
 
-async function upload(cardId) {
+async function upload(cardId, format) {
+  const mimeType = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp" }[format];
+  const imageBytes = await sharp(svgBytes)[format]().toBuffer();
   const form = new FormData();
-  form.append("photo", new Blob([imageBytes], { type: "image/jpeg" }), "synthetic.jpg");
+  form.append("photo", new Blob([imageBytes], { type: mimeType }), `synthetic.${format}`);
   const response = await request(`/cards/${cardId}/photo`, { method: "POST", body: form });
   if (response.status !== 201) throw new Error(`La carga sintética de foto devolvió ${response.status}.`);
   return response.json();
 }
 
-const activePhoto = await upload(activeCard.id);
-const purgedPhoto = await upload(purgedCard.id);
-for (const [card, photo] of [[activeCard, activePhoto], [purgedCard, purgedPhoto]]) {
+const activePhoto = await upload(activeCard.id, "jpeg");
+const purgedPhoto = await upload(purgedCard.id, "png");
+const webpPhoto = await upload(webpCard.id, "webp");
+for (const [card, photo] of [[activeCard, activePhoto], [purgedCard, purgedPhoto], [webpCard, webpPhoto]]) {
   const response = await request(`/cards/${card.id}/photo/${photo.id}`);
   await response.arrayBuffer();
   if (response.status !== 200) throw new Error(`La foto de control devolvió ${response.status}.`);
+}
+const pdfPhotoSmoke = [];
+for (const [card, format] of [[activeCard, "jpeg"], [purgedCard, "png"], [webpCard, "webp"], [noPhotoCard, "sin foto"]]) {
+  const response = await request(`/exports/cards/${card.id}.pdf`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (response.status !== 200 || response.headers.get("content-type") !== "application/pdf" || bytes.toString("ascii", 0, 4) !== "%PDF") {
+    throw new Error(`La exportación PDF de ficha (${format}) devolvió ${response.status}.`);
+  }
+  pdfPhotoSmoke.push({ format, status: response.status, bytes: bytes.length });
 }
 
 const routes = [
   { name: "GET /handoffs/summary", path: "/handoffs/summary", weight: 30 },
   { name: "GET /cards", path: "/cards", weight: 20 },
   { name: "GET /exports/account.json", path: "/exports/account.json", weight: 20 },
-  { name: "GET /exports/cards/:id.pdf", path: `/exports/cards/${exportCard.id}.pdf`, weight: 10 },
+  { name: "GET /exports/cards/:id.pdf", path: `/exports/cards/${activeCard.id}.pdf`, weight: 10 },
   { name: "GET /exports/handoffs/:id.pdf", path: `/exports/handoffs/${handoff.id}.pdf`, weight: 10 },
   { name: "GET foto activa", path: `/cards/${activeCard.id}/photo/${activePhoto.id}`, weight: 5 },
   { name: "GET foto retirada durante purga", path: `/cards/${purgedCard.id}/photo/${purgedPhoto.id}`, weight: 5, expected: new Set([200, 404]) }
@@ -98,7 +110,7 @@ async function send(sample) {
   }
 }
 
-process.stdout.write(JSON.stringify({ kind: "ready", cardId: purgedCard.id, photoId: purgedPhoto.id, expectedExpiredRows: 500, durationSeconds, ratePerSecond }) + "\n");
+process.stdout.write(JSON.stringify({ kind: "ready", cardId: purgedCard.id, photoId: purgedPhoto.id, pdfPhotoSmoke, expectedExpiredRows: 500, durationSeconds, ratePerSecond }) + "\n");
 const start = performance.now();
 const intervalMs = 1000 / ratePerSecond;
 for (let plannedAt = 0; plannedAt < durationSeconds * 1000; plannedAt += intervalMs) {
@@ -121,6 +133,7 @@ function percentile(values, ratio) {
 process.stdout.write(JSON.stringify({
   kind: "retention-export-concurrency",
   generator: `Node.js ${process.version} built-in fetch`,
+  setup: { pdfPhotoSmoke },
   planned: { durationSeconds, ratePerSecond, maxConcurrency },
   observed: { completed, missedStarts, maximumInFlight },
   operations: samples.map(({ route, latencies, statuses, errors }) => ({

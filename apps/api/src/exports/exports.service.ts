@@ -221,10 +221,12 @@ export class ExportsService {
       }
     }
     if (photo) {
-      const imageBytes = mimeType === "image/jpeg" || mimeType === "image/png"
-        ? photo
+      const isPng = mimeType === "image/png";
+      const normalizedImage = isPng
+        ? await sharp(photo).png().toBuffer()
         : await sharp(photo).jpeg({ quality: 84 }).toBuffer();
-      const image = mimeType === "image/png" ? await pdf.embedPng(imageBytes) : await pdf.embedJpg(imageBytes);
+      const imageBytes = new Uint8Array(normalizedImage);
+      const image = isPng ? await pdf.embedPng(imageBytes) : await pdf.embedJpg(imageBytes);
       page = pdf.addPage(pageSize);
       page.drawText("Fotografía de la ficha", { x: 40, y: pageSize[1] - 48, size: 14, font: bold, color: rgb(0.13, 0.32, 0.27) });
       const scale = Math.min(500 / image.width, 650 / image.height, 1);

@@ -28,7 +28,7 @@ function Invoke-BenchSql([string]$Sql) {
 try {
   docker compose @compose down -v | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'No se pudo retirar el stack aislado anterior.' }
-  docker compose @compose up -d db mailpit api
+  docker compose @compose up -d --build db mailpit api
   if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar el stack aislado.' }
   $ready = $false
   for ($i = 0; $i -lt 90; $i++) {
@@ -38,7 +38,7 @@ try {
   if (-not $ready) { docker compose @compose logs --tail 80 api; throw 'La API del stack aislado no quedó lista.' }
 
   $env:PERF_ACCOUNT_COUNT = '1'
-  $env:PERF_CARDS_PER_ACCOUNT = '3'
+  $env:PERF_CARDS_PER_ACCOUNT = '4'
   $env:PERF_HANDOFFS_PER_ACCOUNT = '1'
   $env:PERF_DURATION_SECONDS = '1'
   $env:PERF_RATE_PER_SECOND = '1'
