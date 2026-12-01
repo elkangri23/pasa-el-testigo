@@ -468,9 +468,21 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** La configuración es YAML válido, identifica el directorio raíz de cada ecosistema, limita los PR abiertos y establece calendario Europe/Madrid. Documentar la diferencia entre actualizaciones de versiones (configuradas por archivo) y alertas/PR de seguridad (ajuste independiente de GitHub), además de comprobar la compatibilidad del lockfile pnpm con el grafo de dependencias. Tras integrar en la rama predeterminada, observar y registrar el primer ciclo o indicar explícitamente que aún no ha ocurrido. No afirmar que las alertas estén activas sin comprobarlo en GitHub.
 
-**Estado actual.** Integrada en `main` mediante PR [#130](https://github.com/elkangri23/pasa-el-testigo/pull/130), merge `2faa01d`. Los ciclos iniciales de npm/pnpm y GitHub Actions finalizaron correctamente. Dependabot leyó el workspace y abrió la PR mayor [#131](https://github.com/elkangri23/pasa-el-testigo/pull/131) de TypeScript 7; debe seguirse el flujo normal de revisión y comprobaciones antes de decidir si integrar. Esta configuración no habilita alertas de seguridad. El lockfile está escrito en dos documentos YAML; GitHub documenta que el dependency graph no detecta dependencias en este formato, aunque no impidió el ciclo de actualización de versiones. Estudiar una alternativa sin afectar `pnpm install --frozen-lockfile`.
+**Estado actual.** Integrada en `main` mediante PR [#130](https://github.com/elkangri23/pasa-el-testigo/pull/130), merge `2faa01d`. Los ciclos iniciales de npm/pnpm y GitHub Actions finalizaron correctamente. Dependabot abrió la PR mayor [#131](https://github.com/elkangri23/pasa-el-testigo/pull/131) de TypeScript 7. Se reprodujo el fallo de `pnpm build` en Nest CLI, por lo que la PR se cerró y T31-07i añade compilación automática en PR. Esta configuración no habilita alertas de seguridad. El lockfile está escrito en dos documentos YAML; GitHub documenta que el dependency graph no detecta dependencias en este formato, aunque no impidió el ciclo de actualización de versiones. Estudiar una alternativa sin afectar `pnpm install --frozen-lockfile`.
 
 **Evidencia.** [Actualización T31-07h](../evidencia/t31/informe.md#actualizacion-t31-07h-actualizaciones-programadas-dependabot).
+
+### T31-07i · Validar compilación en cada PR
+
+**Entrada.** T31-07h y revisión de la actualización mayor generada por Dependabot: la PR [#131](https://github.com/elkangri23/pasa-el-testigo/pull/131) pasó CodeQL, pero el repositorio no ejecuta compilación automática en PR; `pnpm build` reveló una incompatibilidad de TypeScript 7 con Nest CLI.
+
+**Entrega.** Añadir un workflow que se ejecute en PR hacia `main`, push a `main` y bajo petición manual. Fijar checkout y Node setup a SHA completos, preparar Node 24 y pnpm 12.16.1, instalar con lockfile congelado y compilar contratos, web y API. No usar secretos ni permisos de escritura.
+
+**Aceptación.** En GitHub debe ejecutarse un check de compilación en cada PR dirigida a `main` y en cada push a `main`, y debe terminar correctamente para el código vigente. El pipeline debe fallar ante una incompatibilidad como TypeScript 7, limitar permisos a lectura, deshabilitar persistencia de credenciales de checkout y registrar resultados sin afirmar que compilar equivale a pasar pruebas funcionales. Marcar el check como requisito de protección de rama depende de permisos administrativos y queda fuera de esta tarjeta.
+
+**Estado actual.** Workflow preparado en la rama `ci/t31-07i-validar-build-pr`; pendiente de ejecución en la PR y en `main`.
+
+**Evidencia.** [Actualización T31-07i](../evidencia/t31/informe.md#actualizacion-t31-07i-validacion-de-compilacion-en-pr).
 
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
