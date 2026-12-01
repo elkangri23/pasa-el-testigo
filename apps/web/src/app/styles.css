@@ -265,6 +265,25 @@ h1 {
 
 .passkey-name {
   flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+}
+
+.passkey-name input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #74877f;
+  border-radius: 0.45rem;
+  background: white;
+  color: #18312c;
+  font: inherit;
+}
+
+.passkey-name input:focus-visible {
+  outline: 3px solid #a65c13;
+  outline-offset: 2px;
 }
 
 .account-security {

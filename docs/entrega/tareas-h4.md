@@ -484,6 +484,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06al](../evidencia/t31/informe.md#actualizacion-t31-06al-invitacion-verificada-del-destinatario).
 
+### T31-06am · Medir objetivos táctiles del espacio autenticado
+
+**Entrada.** T31-06/A09, WCAG 2.2 2.5.8; controles de `/inicio`, `/fichas`, `/fichas/nueva`, `/fichas/[id]`, `/relevos`, `/relevos/nuevo` y `/cuenta`. Complementa T31-06h (solo acceso/registro/recuperación) y T31-06w (solo páginas públicas).
+
+**Entrega.** En el build de producción local, con sesión sintética y viewport móvil emulado de 320 × 800 px CSS, medir controles renderizados de estas rutas y el área real del `label` en casillas/radios. Para objetivos inferiores a 24 × 24 px CSS, comprobar y registrar la excepción aplicable y el espacio respecto a objetivos vecinos. Verificar el reflow del documento y el foco del control que se corrija. No activar cambios de cuenta, compartir ni borrar fichas.
+
+**Aceptación.** Cada objetivo no inline mide al menos 24 × 24 px CSS o cumple una excepción aplicable demostrada; ningún estado crea desbordamiento horizontal. La medición identifica ruta, dimensiones y método sin equiparar el viewport emulado con un dispositivo físico. Se corrigen las cajas submínimas que no necesiten conservar su tamaño y se limita el resultado a las rutas recorridas.
+
+**Estado actual.** Completada el 2026-12-01 sobre build de producción local derivado de `main` `6f26815`, Chromium 158 en Windows, sesión sintética, viewport móvil/táctil emulado de 320 × 800 px CSS y movimiento reducido. Se midieron 85 controles en seis rutas autenticadas y 21 en `/cuenta`, 106 en total. Los controles no inline cumplen el umbral de 24 × 24 px o son mayores; los botones de gestión de ficha miden 64,9 × 27,6 y 79,1 × 27,6 px. El campo «Nombre de esta passkey» medía 177 × 21 px; aunque estaba separado del botón siguiente (la circunferencia de 24 px centrada en el campo no lo intersectaba), se amplió a 222 × 48 px, con foco sólido de 3 px y separación de 2 px. En `/cuenta` solo quedó por debajo del umbral un enlace inline de marca, excluido por la excepción de WCAG 2.5.8 para enlaces dentro de texto. En todas las rutas `clientWidth` y `scrollWidth` fueron 320 px y `scrollX=0`. Lighthouse móvil sobre `/cuenta`: 100 en accesibilidad, mejores prácticas, SEO y navegación agéntica; 34 aprobadas, 0 fallidas. `pnpm --filter @relevame/web build` y `git diff --check` correctos; no se ejecutó suite automatizada ni se usó lector de pantalla o dispositivo físico. No se modificaron datos de cuenta ni fichas. A09 continúa parcial.
+
+**Evidencia.** [Actualización T31-06am](../evidencia/t31/informe.md#actualizacion-t31-06am-objetivos-tactiles-autenticados).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
