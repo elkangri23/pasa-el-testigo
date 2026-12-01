@@ -480,7 +480,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** En GitHub debe ejecutarse un check de compilación en cada PR dirigida a `main` y en cada push a `main`, y debe terminar correctamente para el código vigente. El pipeline debe fallar ante una incompatibilidad como TypeScript 7, limitar permisos a lectura, deshabilitar persistencia de credenciales de checkout y registrar resultados sin afirmar que compilar equivale a pasar pruebas funcionales. Marcar el check como requisito de protección de rama depende de permisos administrativos y queda fuera de esta tarjeta.
 
-**Estado actual.** Workflow preparado en la rama `ci/t31-07i-validar-build-pr`; pendiente de ejecución en la PR y en `main`.
+**Estado actual.** Integrado mediante PR [#133](https://github.com/elkangri23/pasa-el-testigo/pull/133), merge `e66ccfb`. El check pasó en la PR y volvió a pasar en `main`. El check se ejecuta automáticamente, pero no se pudo marcar como obligatorio en la protección de rama, que requiere permisos administrativos.
 
 **Evidencia.** [Actualización T31-07i](../evidencia/t31/informe.md#actualizacion-t31-07i-validacion-de-compilacion-en-pr).
 

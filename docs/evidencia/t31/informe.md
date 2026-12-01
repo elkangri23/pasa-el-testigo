@@ -567,9 +567,9 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Cambio preparado.** `.github/workflows/validar-compilacion.yml` añade un check de instalación congelada y `pnpm build` para PR hacia `main`, push a `main` y ejecución manual. Usa Node 24, pnpm 12.16.1, acciones fijadas por SHA, permisos de solo lectura, `persist-credentials: false` y sin caché/secretos.
 
-**Verificación.** En el workspace vigente, Windows, Node 24.22.1 y pnpm 12.16.1: `pnpm install --frozen-lockfile` y `pnpm build` terminaron correctamente para contratos, web y API. El fallo de TypeScript 7 quedó reproducido localmente antes de añadir el workflow. Pendiente comprobar la ejecución del propio workflow en la PR y en `main`; esta compilación local no sustituye esa validación en Linux.
+**Verificación.** En el workspace vigente, Windows, Node 24.22.1 y pnpm 12.16.1: `pnpm install --frozen-lockfile` y `pnpm build` terminaron correctamente para contratos, web y API. En GitHub también pasó en la PR [#133 run #46666755337](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46666755337) y en `main` tras el merge [run #46667192881](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46667192881). La PR superó CodeQL y GitGuardian. El fallo de TypeScript 7 quedó reproducido localmente en un worktree limpio: la instalación congelada pasó, contratos y web compilaron, y el build de la API falló en `nest build`.
 
-**Alcance.** Este check garantiza compilación, no pruebas funcionales, integración con servicios, seguridad independiente ni comportamiento en producción. `pnpm build` no sustituye `auth:verify`, `crypto:verify` ni las comprobaciones de cada tarea.
+**Alcance y pendiente.** Este check garantiza compilación, no pruebas funcionales, integración con servicios, seguridad independiente ni comportamiento en producción. `pnpm build` no sustituye `auth:verify`, `crypto:verify` ni las comprobaciones de cada tarea. El workflow se ejecuta en cada PR, pero aún no se ha configurado como check requerido en las reglas de protección de `main`; hace falta permiso administrativo para ese ajuste.
 
 ## Actualización T31-06aa · contraste de controles públicos
 
