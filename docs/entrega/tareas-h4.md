@@ -496,6 +496,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07j](../evidencia/t31/informe.md#actualizacion-t31-07j-auditoria-automatizada-de-dependencias).
 
+### T31-07k · Activar alertas y exigir checks de seguridad en `main`
+
+**Entrada.** T31-07f–j. CodeQL, build y audit ya se ejecutan en GitHub, pero las alertas de Dependabot y sus actualizaciones de seguridad estaban deshabilitadas y `main` no exigía checks aprobados.
+
+**Entrega.** Activar las alertas de vulnerabilidades y las actualizaciones de seguridad de Dependabot; proteger `main` para requerir CodeQL y la instalación/build congelados antes de integrar, sin permitir force-push ni borrado de la rama.
+
+**Aceptación.** La API de GitHub confirma ambas funciones de Dependabot habilitadas; la protección de `main` aplica estrictamente los checks con sus nombres reales, también a administradores; una PR integrada posterior pasa ambos checks. Registrar las reglas configuradas y no declarar revisión de código humano, DAST, pentest o conformidad por este cambio.
+
+**Estado actual.** Completada el 2026-12-01. La API confirmó `vulnerability-alerts: enabled`, `automated-security-fixes: enabled` y protección estricta de `main` con los checks `Analizar JavaScript y TypeScript` y `Instalar y compilar el monorepo`; no se permite force-push ni borrado y la regla aplica a administradores. Después se integró la PR [#136](https://github.com/elkangri23/pasa-el-testigo/pull/136) y ambos checks terminaron correctamente en `main` (runs [#46670717755](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46670717755) y [#46670717782](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46670717782)). Las alertas no sustituyen triage ni revisión independiente; la protección no exige aprobación humana.
+
+**Evidencia.** [Actualización T31-07k](../evidencia/t31/informe.md#actualizacion-t31-07k-alertas-y-checks-obligatorios).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
