@@ -52,6 +52,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Protocolo vinculado desde A09 en `docs/auditoria/plan.md`.
 
+### T31-06c · Mejorar contraste del foco y revisar reflow público
+
+**Entrada.** Hallazgo T31-06 y criterios 1.4.10/1.4.11 de [accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** Inspeccionar rutas públicas con datos ficticios a 320 px CSS, registrar desbordamientos y medir contraste de texto y foco. Corregir cualquier indicador de foco por debajo de 3:1 en las superficies revisadas.
+
+**Aceptación.** Las rutas revisadas no causan desbordamiento de página; el contenido tabular que necesite anchura conserva un contenedor desplazable, enfocable y con nombre; el foco visible alcanza al menos 3:1 frente a su color adyacente. El informe acota claramente lo que no se midió.
+
+**Estado actual.** Se corrigió el indicador de foco de `#d38b38` (2,52:1 frente al fondo de la landing) a `#a65c13` (4,55:1). El build de producción y la comprobación de formato pasaron; la revisión de las seis rutas y sus límites está registrada. No cierra T31-06 ni la auditoría WCAG integral.
+
+**Evidencia.** [Actualización T31-06c](../evidencia/t31/informe.md#actualizacion-t31-06c-foco-y-reflow-en-rutas-publicas).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
