@@ -3,7 +3,7 @@ import type { Request } from "express";
 import { readSessionCookie } from "../auth/session-cookie";
 import { PhotoStorageService } from "../photos/photo-storage.service";
 
-type CardPhotoRequest = Request & { params: { id: string } };
+export type CardPhotoRequest = Request & { params: { id: string }; photoUploadAccountId?: string };
 
 @Injectable()
 export class CardPhotoUploadGuard implements CanActivate {
@@ -11,7 +11,10 @@ export class CardPhotoUploadGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<CardPhotoRequest>();
-    await this.photos.authorizeUpload(readSessionCookie(request.headers.cookie), request.params.id);
+    request.photoUploadAccountId = await this.photos.authorizeUpload(
+      readSessionCookie(request.headers.cookie),
+      request.params.id
+    );
     return true;
   }
 }
