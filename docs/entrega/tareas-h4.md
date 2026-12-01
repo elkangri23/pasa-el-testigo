@@ -300,7 +300,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Cada objetivo de puntero medido cumple 24 × 24 CSS px o tiene una excepción aplicable y demostrada; no se interpreta la mera separación visual como cumplimiento. Limitar el resultado a las rutas/estados recorridos.
 
-**Estado actual.** Evidencia completada en `audit/t31-06w-objetivos-publicos`; pendiente integrar. En la salida de producción local, a 320 × 800 CSS px, no se hallaron objetivos pequeños sin excepción aplicable: los enlaces dentro de texto son inline y los enlaces pequeños del pie/encabezado superaron la comprobación de separación de 24 px. A09 permanece parcial.
+**Estado actual.** Hecha e integrada mediante PR [#106](https://github.com/elkangri23/pasa-el-testigo/pull/106), merge `dfed078`. En la salida de producción local, a 320 × 800 CSS px, no se hallaron objetivos pequeños sin excepción aplicable: los enlaces dentro de texto son inline y los enlaces pequeños del pie/encabezado superaron la comprobación de separación de 24 px. A09 permanece parcial.
 
 **Evidencia.** [Actualización T31-06w](../evidencia/t31/informe.md#actualizacion-t31-06w-objetivos-tactiles-en-rutas-publicas).
 
