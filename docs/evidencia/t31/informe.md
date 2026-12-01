@@ -529,7 +529,9 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Cambio preparado.** `.github/workflows/analisis-codeql.yml` ejecuta CodeQL para JavaScript/TypeScript al abrir/actualizar PR dirigida a `main`, al cambiar `main`, semanalmente (lunes 04:31 UTC) y bajo petición manual. Las acciones `checkout` v7.0.1 y CodeQL v4 están fijadas a SHA completos; `checkout` no conserva sus credenciales. Los permisos globales están vacíos y el job concede `contents: read`, `actions: read` y `security-events: write`. La configuración usa `build-mode: none`, que analiza JS/TS sin compilar. El workflow no lee secretos ni publica artefactos.
 
-**Verificación y límites.** Aún no se ha integrado el workflow, por lo que GitHub no lo ha ejecutado y no existe resultado CodeQL que reportar. Tras integrar se debe comprobar la primera corrida en `main` y registrar el enlace y su resultado. CodeQL aporta análisis estático; no sustituye DAST, revisión independiente ASVS, pentest, configuración operativa ni la activación de alertas/actualizaciones de Dependabot. T31-07 permanece abierto.
+**Verificación.** La primera ejecución real se disparó en la PR [#126](https://github.com/elkangri23/pasa-el-testigo/pull/126) y terminó correctamente el 01-12-2026 en 1 min 7 s: [run de GitHub Actions](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46653339558). El endpoint de alertas de CodeQL devolvió una lista vacía (0 alertas) después del análisis. La comprobación de GitGuardian también pasó.
+
+**Límites y pendientes.** El resultado describe únicamente los hallazgos que las consultas configuradas por CodeQL identifican en esta revisión; cero alertas no equivale a ausencia de vulnerabilidades. CodeQL no sustituye DAST, revisión independiente ASVS, pentest ni revisión de la configuración operativa. Dependabot sigue desactivado y requiere permisos administrativos para habilitar sus alertas/actualizaciones. T31-07 permanece abierto para revisión independiente y validación de la instancia real.
 
 ## Actualización T31-06aa · contraste de controles públicos
 

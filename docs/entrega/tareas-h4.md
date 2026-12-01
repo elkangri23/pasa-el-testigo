@@ -444,7 +444,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El workflow es válido, no usa secretos ni construye/publica artefactos, ejecuta CodeQL con `build-mode: none` para JavaScript/TypeScript y sube SARIF solo con permiso `security-events: write`. La primera ejecución en GitHub termina correctamente y su resultado (hallazgos o ausencia de hallazgos) se registra sin presentar CodeQL como pentest, DAST, ASVS o revisión independiente. El estado de Dependabot y la limitación de permisos quedan documentados.
 
-**Estado actual.** Workflow preparado y fijado a las versiones `actions/checkout` v7.0.1 y `github/codeql-action` v4. La verificación en GitHub está pendiente de integrar el workflow en `main`; la API no mostraba análisis previo. La API confirma que las alertas de Dependabot están desactivadas. No se pudo activar esa opción porque el token conectado carece del permiso administrativo requerido.
+**Estado actual.** Completada en la PR [#126](https://github.com/elkangri23/pasa-el-testigo/pull/126). La primera ejecución real del workflow terminó correctamente en 1 min 7 s y publicó resultados. La API de análisis de código devolvió 0 alertas tras esa ejecución. La API confirma que las alertas de Dependabot están desactivadas; no se pudieron activar porque el token conectado carece del permiso administrativo requerido.
 
 **Evidencia.** [Actualización T31-07f](../evidencia/t31/informe.md#actualizacion-t31-07f-analisis-estatico-codeql).
 
