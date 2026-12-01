@@ -120,7 +120,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Las mediciones corresponden a cajas visibles del DOM, incluyen el viewport y rutas, identifican objetivos pequeños y documentan la separación observada sin generalizar a rutas o dispositivos no revisados.
 
-**Estado actual.** En esta rama, inputs y botones midieron 222 × 48 px CSS. Enlaces secundarios de 16–17 px de alto quedaron aislados, sin otros objetivos dentro de la separación mínima; no se observó solapamiento. Solo es una muestra de tres rutas, no un dictamen global del criterio. La evidencia es de escritorio emulado, no de dispositivo táctil real.
+**Estado actual.** Integrado en [PR #76](https://github.com/elkangri23/pasa-el-testigo/pull/76), merge `f8817bb`. Inputs y botones midieron 222 × 48 px CSS. Enlaces secundarios de 16–17 px de alto quedaron aislados, sin otros objetivos dentro de la separación mínima; no se observó solapamiento. Solo es una muestra de tres rutas, no un dictamen global del criterio. La evidencia es de escritorio emulado, no de dispositivo táctil real.
 
 **Evidencia.** [Actualización T31-06h](../evidencia/t31/informe.md#actualizacion-t31-06h-tamano-y-separacion-de-objetivos-de-cuenta).
 
