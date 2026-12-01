@@ -240,7 +240,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El texto normal alcanza 4,5:1 y el texto grande 3:1. Se informa el número de nodos recorridos, el método y los límites: esta tarea no mide bordes/indicadores de controles, foco, iconos, contenido generado ni estados autenticados.
 
-**Estado actual.** Hecha localmente sobre `main` `3ea2680`, build de producción de Next.js y estilos calculados de Chromium DevTools. Se recorrieron 39 nodos de texto visible entre las cinco rutas en ambos viewports. No hubo resultados por debajo de umbral; el mínimo fue 4,97:1 para «Cuenta del creador» / «Recuperación segura», texto normal de 14 px en `#54766d` sobre `#fffefa`. A 320 px CSS, `documentElement.scrollWidth` coincidió con 320 px en las cinco rutas. El tamaño 320 × 800 se configuró como viewport móvil emulado. No acredita contraste completo del producto ni cierra A09.
+**Estado actual.** Hecha e integrada mediante PR [#96](https://github.com/elkangri23/pasa-el-testigo/pull/96), merge `9ae25be`. En `main` `3ea2680`, build de producción de Next.js y Chromium DevTools, se recorrieron 39 nodos de texto visible entre las cinco rutas en ambos viewports. No hubo resultados por debajo de umbral; el mínimo fue 4,97:1 para «Cuenta del creador» / «Recuperación segura», texto normal de 14 px en `#54766d` sobre `#fffefa`. A 320 px CSS, `documentElement.scrollWidth` coincidió con 320 px en las cinco rutas. El tamaño 320 × 800 se configuró como viewport móvil emulado. No acredita contraste completo del producto ni cierra A09.
 
 **Evidencia.** [Actualización T31-06r](../evidencia/t31/informe.md#actualizacion-t31-06r-contraste-de-texto-en-cuenta).
 
