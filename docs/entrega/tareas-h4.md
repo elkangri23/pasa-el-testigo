@@ -340,6 +340,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06z](../evidencia/t31/informe.md#actualizacion-t31-06z-auditoria-wcag-sobre-main).
 
+### T31-06aa · Revisar el contraste de controles públicos
+
+**Entrada.** T31-06/A09, criterio WCAG 1.4.11 y contraste de texto de [T31-06s](../evidencia/t31/informe.md#actualizacion-t31-06s-contraste-de-texto-publico).
+
+**Entrega.** En el build de producción local, revisar las páginas públicas sin sesión. Cribar una muestra de elementos semánticos de texto con el cálculo WCAG 2.x y medir el contraste entre fondo/borde y superficie para los enlaces que se presentan visualmente como acciones. Registrar rutas, viewport, estado y limitaciones. No deducir cumplimiento para iconos, componentes privados o estados que no se hayan recorrido.
+
+**Aceptación.** Las seis rutas públicas tienen un resultado documentado del cribado de texto; las acciones con contorno/fondo visibles cumplen 3:1 contra su superficie adyacente o se abre una corrección. La evidencia distingue cribado por estilos computados de revisión visual completa y deja pendientes explícitos.
+
+**Estado actual.** Verificada en la rama `audit/t31-06aa-contraste-no-textual`, con build de producción completado. En las seis rutas públicas no se detectó texto por debajo del umbral aplicable; el mínimo observado fue 4,52:1. En las acciones contorneadas de la landing y de la invitación anónima, el borde/fondo frente a la superficie obtuvo 7,68:1. No se hallaron motivos para cambiar el código en este alcance. La tarea no revisa iconos ni estados privados y no cierra T31-06/A09.
+
+**Evidencia.** [Actualización T31-06aa](../evidencia/t31/informe.md#actualizacion-t31-06aa-contraste-de-controles-publicos).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
