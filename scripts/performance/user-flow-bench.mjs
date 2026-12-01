@@ -100,7 +100,7 @@ async function invitationFlowSmoke(owner) {
   const cookie = verified.headers.getSetCookie().find((item) => item.startsWith("pasa_invitacion="))?.split(";")[0];
   if (!cookie) throw new Error("La verificación no devolvió sesión de invitación.");
 
-  const photoRevocation = [];
+  const photoHistoryAndRevocation = [];
   if (process.env.PERF_PHOTO_REVOKE_SMOKE === "1") {
     const invitationView = await jsonRequest("/invitation/view", { cookie });
     const photoId = invitationView.data.cards?.[0]?.payload?.photo?.id;
@@ -108,9 +108,37 @@ async function invitationFlowSmoke(owner) {
     const photoPath = `/invitation/photos/${encodeURIComponent(photoId)}`;
     const beforeStarted = performance.now();
     const before = await fetch(`${apiBase}${photoPath}`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(20_000) });
-    await before.arrayBuffer();
-    photoRevocation.push({ name: "GET /invitation/photos/:photoId antes de retirar acceso", status: before.status, elapsedMs: Number((performance.now() - beforeStarted).toFixed(2)) });
+    const originalBytes = await before.arrayBuffer();
+    photoHistoryAndRevocation.push({ name: "GET foto compartida en v1", status: before.status, elapsedMs: Number((performance.now() - beforeStarted).toFixed(2)), bytes: originalBytes.byteLength });
     if (before.status !== 200) throw new Error(`La lectura autorizada de la foto devolvió ${before.status}.`);
+
+    const card = owner.cards[handoff.firstCardIndex];
+    const replacementBytes = await createPhotoInput(100 * 1024, 512, "jpeg");
+    const replacementForm = new FormData();
+    replacementForm.append("photo", new Blob([replacementBytes], { type: "image/jpeg" }), "synthetic-history-replacement.jpg");
+    const replaceStarted = performance.now();
+    const replacementResponse = await fetch(`${apiBase}/cards/${encodeURIComponent(card.id)}/photo`, {
+      method: "POST", headers: { Cookie: owner.cookie }, body: replacementForm, signal: AbortSignal.timeout(20_000)
+    });
+    const replacement = replacementResponse.ok ? await replacementResponse.json() : null;
+    photoHistoryAndRevocation.push({ name: "POST reemplazar foto de la ficha fuente", status: replacementResponse.status, elapsedMs: Number((performance.now() - replaceStarted).toFixed(2)) });
+    if (replacementResponse.status !== 201 || !replacement?.id || replacement.id === photoId) throw new Error(`La sustitución sintética de foto devolvió ${replacementResponse.status}.`);
+
+    const historicalView = await jsonRequest("/invitation/view", { cookie });
+    if (historicalView.data.version !== 1 || historicalView.data.cards?.[0]?.payload?.photo?.id !== photoId) {
+      throw new Error("La vista de invitación dejó de apuntar a la foto histórica de v1.");
+    }
+    const historicalStarted = performance.now();
+    const historicalRead = await fetch(`${apiBase}${photoPath}`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(20_000) });
+    const historicalBytes = await historicalRead.arrayBuffer();
+    photoHistoryAndRevocation.push({ name: "GET foto histórica de v1 tras actualizar ficha fuente", status: historicalRead.status, elapsedMs: Number((performance.now() - historicalStarted).toFixed(2)), bytes: historicalBytes.byteLength });
+    if (historicalRead.status !== 200 || historicalBytes.byteLength !== originalBytes.byteLength) throw new Error(`La foto histórica de v1 dejó de estar disponible (${historicalRead.status}).`);
+
+    const replacementPath = `/invitation/photos/${encodeURIComponent(replacement.id)}`;
+    const replacementRead = await fetch(`${apiBase}${replacementPath}`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(20_000) });
+    await replacementRead.arrayBuffer();
+    photoHistoryAndRevocation.push({ name: "GET foto nueva aún no compartida", status: replacementRead.status });
+    if (replacementRead.status !== 401) throw new Error(`La nueva foto no compartida devolvió ${replacementRead.status}, no 401.`);
 
     const invitationId = published.data.invitations.find((item) => item.recipientId === recipient.id)?.id;
     if (!invitationId) throw new Error("No se encontró la invitación publicada para el receptor de la foto.");
@@ -118,13 +146,13 @@ async function invitationFlowSmoke(owner) {
     const revoked = await fetch(`${apiBase}/handoffs/${encodeURIComponent(handoff.id)}/invitations/${encodeURIComponent(invitationId)}/revoke`, {
       method: "POST", headers: { Cookie: owner.cookie }, signal: AbortSignal.timeout(20_000)
     });
-    photoRevocation.push({ name: "POST /handoffs/:id/invitations/:invitationId/revoke", status: revoked.status, elapsedMs: Number((performance.now() - revokeStarted).toFixed(2)) });
+    photoHistoryAndRevocation.push({ name: "POST retirar acceso a la invitación", status: revoked.status, elapsedMs: Number((performance.now() - revokeStarted).toFixed(2)) });
     if (revoked.status !== 204) throw new Error(`La revocación sintética devolvió ${revoked.status}.`);
 
     const afterStarted = performance.now();
     const after = await fetch(`${apiBase}${photoPath}`, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(20_000) });
     await after.arrayBuffer();
-    photoRevocation.push({ name: "GET /invitation/photos/:photoId tras retirar acceso", status: after.status, elapsedMs: Number((performance.now() - afterStarted).toFixed(2)) });
+    photoHistoryAndRevocation.push({ name: "GET foto histórica tras retirar acceso", status: after.status, elapsedMs: Number((performance.now() - afterStarted).toFixed(2)) });
     if (after.status !== 401) throw new Error(`La lectura de foto después de revocar devolvió ${after.status}, no 401.`);
   }
 
@@ -133,11 +161,11 @@ async function invitationFlowSmoke(owner) {
     ? null
     : await jsonRequest("/invitation/receipts", { method: "POST", cookie, body: { version: 1 } });
   const receiptMs = Number((performance.now() - receiptStarted).toFixed(2));
-  process.stdout.write(JSON.stringify({ kind: process.env.PERF_PHOTO_REVOKE_SMOKE === "1" ? "photo-revocation-smoke" : "invitation-flow-smoke", publishPreviews, operations: [
+  process.stdout.write(JSON.stringify({ kind: process.env.PERF_PHOTO_REVOKE_SMOKE === "1" ? "photo-history-revocation-smoke" : "invitation-flow-smoke", publishPreviews, operations: [
     { name: "POST /handoffs/:id/publish", status: published.response.status, elapsedMs: publishMs },
     { name: "POST /invitations/challenge", status: challenge.response.status, elapsedMs: challengeMs },
     { name: "POST /invitations/verify", status: verified.status, elapsedMs: verifyMs },
-    ...photoRevocation,
+    ...photoHistoryAndRevocation,
     ...(receipt ? [{ name: "POST /invitation/receipts", status: receipt.response.status, elapsedMs: receiptMs }] : [])
   ] }) + "\n");
 }
