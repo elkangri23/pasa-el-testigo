@@ -108,7 +108,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Las seis rutas tienen resultado documentado. Cada hallazgo se clasifica como problema real, condición esperada por privacidad o limitación del entorno; no se afirma conformidad WCAG a partir de Lighthouse.
 
-**Estado actual.** Chromium/Lighthouse asignó 100 en accesibilidad a cada ruta y ninguna auditoría de accesibilidad falló. Anotados el 404 de favicon, el 401 esperado en invitación anónima y el `noindex` esperado de esa ruta. T31-06/A09 permanece parcial.
+**Estado actual.** Integrado en [PR #74](https://github.com/elkangri23/pasa-el-testigo/pull/74), merge `b7dcfe9`. Chromium/Lighthouse asignó 100 en accesibilidad a cada ruta y ninguna auditoría de accesibilidad falló. Anotados el 404 de favicon, el 401 esperado en invitación anónima y el `noindex` esperado de esa ruta. T31-06/A09 permanece parcial.
 
 **Evidencia.** [Actualización T31-06g](../evidencia/t31/informe.md#actualizacion-t31-06g-cribado-lighthouse-movil-de-rutas-de-cuenta).
 
