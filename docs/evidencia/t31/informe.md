@@ -784,3 +784,13 @@ En los campos nativos `datetime-local`, Chromium puede enfocar subsegmentos inte
 **Comprobaciones.** Después del cambio se ejecutó `pnpm build` (contratos, web y API, código de salida 0) y se reinició el servidor de producción local. La inspección computada confirmó el contorno sólido de 3 px en cada segmento recorrido de Inicio y Fin, también cuando el `input` no coincidía con `:focus`. `git diff --check` no detectó errores. No se ejecutó suite automatizada ni se enviaron formularios o alteraron fichas/relevos.
 
 **Límites.** Se usaron viewports emulados y estilos/hit testing de Chromium, no un dispositivo físico ni colores forzados. Esta pasada no sustituye pruebas con lector de pantalla, ampliación nativa ni revisión completa de todos los criterios WCAG y estados de interacción. T31-06/A09 continúa parcial; el resultado solo cubre las rutas, tamaños y estados descritos.
+
+## Actualización T31-06aq · bloqueo de observación de Narrador
+
+**Fecha y revisión.** 2026-12-01 · build de desarrollo local ejecutado desde `main` `a306acb` · Windows · navegador integrado de la sesión de revisión. La versión exacta de Windows, del navegador y de Narrador no quedó expuesta y no se infiere.
+
+**Comprobación de disponibilidad y límite.** El inventario del equipo encontró Narrador en `C:\Windows\System32\Narrator.exe`; se lanzó mediante su entrada de aplicación de Windows y quedó en ejecución. La inspección de la ventana devolvió que su nivel de integridad es superior al del asistente de computer use y no permitió leer su árbol de controles. No se cambió ese límite ni se intentó ejecutarlo con más privilegios.
+
+**Observación del sitio.** Se abrió `http://127.0.0.1:3000/` en una pestaña IAB temporal. El árbol de Chromium expuso el título principal, el enlace «Saltar al contenido», las acciones principales y navegación informativa. La pulsación de Tab movió el foco al enlace de salto. El envío del atajo de Speech Recap no se completó desde el navegador integrado y no se obtuvo texto de voz/transcripción. El servidor local y la pestaña temporal se cerraron al terminar; no se enviaron formularios ni se usaron datos personales.
+
+**Estado y siguiente paso.** T31-06aq queda **bloqueada en este entorno**, no aprobada: no se observó salida hablada ni se recorrieron los flujos de cuenta, espacio autenticado e invitación. Retomar en una sesión/equipo de revisión que permita observar la transcripción del lector, o pedir a un revisor humano que registre sistema, navegador, lector/versión, viewport y anuncios efectivamente escuchados. No reducir protecciones de integridad para sortear el bloqueo. A09 sigue parcial y ningún criterio WCAG se marca como cumplido por esta observación.
