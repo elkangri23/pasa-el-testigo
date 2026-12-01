@@ -173,6 +173,8 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const [assetDetails, setAssetDetails] = useState<AssetDetails>({});
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [step, setStep] = useState<1 | 2 | 3>(initialStep);
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const previousStepRef = useRef(step);
   const [fieldCards, setFieldCards] = useState<FieldCard[]>([]);
   const [selections, setSelections] = useState<Record<string, SelectionCard[]>>({});
   const [selectedRecipientId, setSelectedRecipientId] = useState("");
@@ -206,6 +208,12 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   const saveLatest = useRef<() => Promise<boolean>>(async () => false);
   draftPayload.current = { cardIds: selectedCards, startLocal, endLocal, timeZone, note, recipients, exchange, assetDetails, recurrence };
   const currentOccurrenceNumber = seriesInfo?.occurrences.find((occurrence) => occurrence.id === id)?.number ?? 1;
+
+  useEffect(() => {
+    if (previousStepRef.current === step) return;
+    previousStepRef.current = step;
+    stepHeadingRef.current?.focus();
+  }, [step]);
 
   useEffect(() => {
     if (publication) setExtensionEnd(inputForZone(publication.endsAt, publication.timeZone));
@@ -849,7 +857,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
       <header className="workspace-header">
         <Link className="back-link" href={id ? "/relevos" : "/fichas"}>← {id ? "Mis borradores" : "Mis fichas"}</Link>
         <p className="eyebrow">Relevo puntual · Paso {step} de 3</p>
-        <h1>{step === 1 ? "¿Qué hay que cuidar y cuándo?" : step === 2 ? "¿Quién recibirá el relevo?" : "¿Qué verá cada persona?"}</h1>
+        <h1 ref={stepHeadingRef} tabIndex={-1}>{step === 1 ? "¿Qué hay que cuidar y cuándo?" : step === 2 ? "¿Quién recibirá el relevo?" : "¿Qué verá cada persona?"}</h1>
         <p className="description">{step === 1 ? "Elige fichas, horario del lugar y una nota para esta ocasión." : step === 2 ? "Cada persona tendrá selección e invitación independientes." : "Elige los campos para cada destinatario y comprueba sus dos vistas."}</p>
         {id ? <a className="secondary-action" href={`${apiBase}/exports/handoffs/${encodeURIComponent(id)}.pdf`} rel="noreferrer" target="_blank">Descargar relevo (PDF)</a> : null}
       </header>

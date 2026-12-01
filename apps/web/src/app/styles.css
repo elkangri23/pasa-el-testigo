@@ -379,6 +379,12 @@ h1 {
   font-size: clamp(2.2rem, 7vw, 3.75rem);
 }
 
+.workspace-header h1:focus {
+  outline: 3px solid #a65c13;
+  outline-offset: 4px;
+  border-radius: 0.2rem;
+}
+
 .workspace-content {
   display: grid;
   gap: 1.25rem;
@@ -609,6 +615,7 @@ h1 {
 
 .card-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -774,6 +781,7 @@ h1 {
 
 .wizard-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.8rem;
 }
