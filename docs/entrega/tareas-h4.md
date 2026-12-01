@@ -156,7 +156,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** En cada ruta, Tab enfoca primero el enlace de salto; Enter coloca el foco en `#contenido`; el siguiente Tab avanza al primer control dentro de ese contenido. Registrar las rutas, el viewport, el comportamiento previo/posterior y las limitaciones sin presentar esta revisión como evaluación integral WCAG.
 
-**Estado actual.** Corregido en esta rama añadiendo `tabIndex={-1}` a los destinos `#contenido` de las cinco rutas. Chromium confirmó el destino enfocado y la continuación de Tab dentro del contenido en las cinco rutas; el ancho de documento coincidió con el área visible a 320 px CSS. Build de producción y `git diff --check` correctos. No se usó lector de pantalla; T31-06/A09 sigue parcial.
+**Estado actual.** Corregido e integrado mediante PR [#82](https://github.com/elkangri23/pasa-el-testigo/pull/82), merge `f855255`, añadiendo `tabIndex={-1}` a los destinos `#contenido` de las cinco rutas. Chromium confirmó el destino enfocado y la continuación de Tab dentro del contenido en las cinco rutas; el ancho de documento coincidió con el área visible a 320 px CSS. Build de producción y `git diff --check` correctos; no hubo checks CI asociados a la PR. No se usó lector de pantalla; T31-06/A09 sigue parcial.
 
 **Evidencia.** [Actualización T31-06k](../evidencia/t31/informe.md#actualizacion-t31-06k-enlace-para-saltar-al-contenido-en-rutas-publicas).
 
