@@ -450,7 +450,7 @@ El comando consultó avisos conocidos para las dependencias de producción decla
 
 **Verificación.** `pnpm --filter @relevame/api build`: correcto. `pnpm audit --prod`: «No known vulnerabilities found». `pnpm auth:verify`: correcto tras reconstruir y reiniciar la API con PostgreSQL y Mailpit locales; la ejecución inicial, hecha durante el reinicio, falló y la segunda completó el recorrido. Una subida multipart sintética sin cookie de sesión a una ficha UUID sintética recibió HTTP 401. El orden guard/interceptor se apoya también en el ciclo de vida documentado de NestJS 12.6.3. `git diff --check`: correcto. La verificación no afirma una prueba de carga concurrente ni sustituye SAST/DAST o revisión independiente.
 
-**Estado y límites.** Mitigación implementada y verificada localmente; pendiente de integrar. T31-07 continúa abierto para análisis independiente SAST/DAST/ASVS y ejercicio de autenticadores reales. Esta revisión tampoco evalúa la configuración de un VPS real, TLS, firewall, logs ni la autorización de publicación.
+**Estado y límites.** Mitigación implementada y verificada localmente; integrada mediante [PR #112](https://github.com/elkangri23/pasa-el-testigo/pull/112), merge `1441275`. T31-07 continúa abierto para análisis independiente SAST/DAST/ASVS y ejercicio de autenticadores reales. Esta revisión tampoco evalúa la configuración de un VPS real, TLS, firewall, logs ni la autorización de publicación.
 
 ## Decisión y acciones para salida
 
