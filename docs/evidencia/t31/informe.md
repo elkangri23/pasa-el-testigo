@@ -328,6 +328,27 @@ En cada ruta, las paradas de Mayús+Tab fueron exactamente el orden inverso de l
 
 **Comprobaciones:** salida local de producción y Chromium DevTools; seis rutas × dos viewports; 42 paradas por viewport recorridas hacia delante y atrás; el orden inverso coincidió en las doce combinaciones; cero trampas o saltos inesperados.
 
+## Actualización T31-06w · objetivos táctiles en rutas públicas
+
+**Fecha:** 01-12-2026. **Revisión del código:** `main` `cf950e5` (sin cambios de interfaz desde `f4c487b`). **Entorno:** salida de producción local de Next.js (`apps/web/.next`); Chromium DevTools con viewport móvil emulado de 320 × 800 CSS px.
+
+Se midieron las cajas de enlaces y controles de `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad`, `/cookies` e `/invitacion` sin sesión. Las cajas de menos de 24 × 24 px quedaron en dos grupos: enlaces inline dentro de texto y enlaces pequeños independientes (marca o pie de página). En estos últimos se comprobó la excepción de espaciado de WCAG 2.5.8: el círculo de 24 px de diámetro centrado en cada objetivo pequeño no intersectó otro objetivo ni otro círculo de excepción.
+
+| Ruta/estado | Objetivos medidos | Bajo 24 × 24 px | Excepción observada | Objetivos pequeños sin excepción |
+|---|---:|---:|---|---:|
+| `/` | 7 | 4 | Espaciado del pie de página | 0 |
+| `/ayuda` | 7 | 6 | Enlace de marca y pie por espaciado; enlace en párrafo inline | 0 |
+| `/preguntas-frecuentes` | 8 | 7 | Enlace de marca y pie por espaciado; dos enlaces inline | 0 |
+| `/privacidad` | 9 | 7 | Enlace de marca y pie por espaciado; dos enlaces inline | 0 |
+| `/cookies` | 8 | 7 | Enlace de marca y pie por espaciado; dos enlaces inline | 0 |
+| `/invitacion` sin sesión | 2 | 1 | Enlace de marca por espaciado | 0 |
+
+Los botones principales de la landing midieron 288 × 48 px; el enlace «Saltar al contenido» midió 175,1 × 42 px. En el resto, se registraron los cuadros DOM calculados, su contexto inline y la separación respecto a los demás objetivos del mismo viewport. No se hallaron objetivos pequeños sin una excepción identificable en esta muestra.
+
+**Límites:** inspección geométrica de objetivos DOM en seis rutas públicas, solo estado anónimo y viewport de 320 px CSS. No cubre controles que aparezcan tras interacción, pantallas autenticadas, gestos táctiles reales ni toda la aplicación. La comprobación no equivale a evaluación completa de WCAG; A09 permanece parcial.
+
+**Comprobaciones:** salida local de producción y Chromium DevTools; seis rutas × un viewport; 41 objetivos DOM medidos; 32 cajas menores de 24 × 24 px revisadas, todas con excepción inline o de espaciado; cero casos pequeños sin excepción.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
