@@ -424,7 +424,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El borrador diferencia evidencia local de validación real, no inventa responsables ni decisiones y dice explícitamente que no autoriza publicar. T33 permanece abierta hasta completar bloqueos y registrar la decisión del responsable.
 
-**Estado actual.** Borrador preparado; no aprobado para publicación.
+**Estado actual.** Borrador actualizado en la PR [#118](https://github.com/elkangri23/pasa-el-testigo/pull/118) para incorporar la evidencia de accesibilidad de la PR #116 y la auditoría de seguridad de tokens/datos de salud de la PR #117. Continúa sin aprobar para publicación; no se han inventado responsables, decisiones ni evidencias del VPS.
 
 **Evidencia.** [Acta de preparación T33](../evidencia/t33/acta.md).
 
