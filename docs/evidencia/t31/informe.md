@@ -499,6 +499,18 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Deuda aún visible.** La instalación avisa que `node-domexception@1.0.0` está obsoleta. `pnpm why` la sitúa en la cadena transitiva `google-auth-library → gaxios → node-fetch/formdata-polyfill → fetch-blob`. No es un aviso de vulnerabilidad del audit. No se aplicó `pnpm.overrides`, porque no se validó que sustituirla sea compatible con las dependencias ascendentes. La actualización mayor de TypeScript también sigue pendiente de una tarea con migración y validación propias. La auditoría `pnpm audit --prod` no sustituye la revisión independiente de seguridad T31-07.
 
+## Actualización T31-07d · migración a TypeScript 6
+
+**Fecha y revisión.** 2026-12-01 · base `main` `209f90cb94b67b63967bd28e44ba6572a28077c8`; rama de trabajo `chore/actualiza-typescript-6`.
+
+**Cambio.** TypeScript se actualizó de 5.9.3 a 6.0.3 en API, web y contratos, con lockfile congelado. La web conserva `moduleResolution: bundler` y declara `types: ["node"]`. Contratos utiliza `module`/`moduleResolution` `Node16`. La API mantiene CommonJS, declara `rootDir: ./src` y los tipos de Node, y elimina el `baseUrl` no utilizado. TypeScript 6 depreca `node10`; Nest CLI 12.0.15 todavía compila la API como CommonJS sin errores bajo este resolver cuando `ignoreDeprecations: "6.0"` está configurado.
+
+**Compatibilidad evaluada.** TypeScript 7.0.2 se probó antes del cambio final: los contratos y la web compilaron, pero `nest build` falló porque TS 7.0 no ofrece la API programática que Nest CLI necesita (el propio error recomienda TypeScript 6 hasta que esa API vuelva). Cambiar también la API a `Node16` con TS 6 produjo incompatibilidades ESM en Nest y una incompatibilidad de tipos de Sharp; por eso no se cambió su formato de módulos. No se alteró la salida de ejecución del API.
+
+**Verificación.** `pnpm install --frozen-lockfile` terminó correctamente. `pnpm build` pasó en contratos, Next.js y Nest. `pnpm auth:verify` completó el recorrido sintético integral de autenticación y relevos con Compose local. `pnpm crypto:verify` confirmó cifrado, vinculación de campos, almacenamiento en base y rotación reanudable. `pnpm audit --prod` informó «No known vulnerabilities found».
+
+**Deuda aún visible.** `pnpm outdated -r` muestra TypeScript 7.0.2 como versión más reciente, pero no es instalable sin romper el build de Nest. La resolución `node10` de la API está deprecada y se mantiene con una supresión temporal de TS 6; eliminarla requiere validar una versión compatible de Nest CLI, una estrategia de módulos para dependencias ESM y el arranque en la imagen de producción. `pnpm audit --prod` no cubre vulnerabilidades en dependencias de desarrollo ni sustituye SAST/DAST/ASVS o la revisión independiente T31-07. Esta actualización no cambia el estado de `node-domexception` transitivo ni lo convierte en vulnerabilidad conocida.
+
 ## Actualización T31-06aa · contraste de controles públicos
 
 **Fecha y revisión.** 2026-12-01 · fuente `main` `5803bc3a0634ce0dd0a02dd463f72311b061a5a5`; último cambio de la aplicación web `d8ebbd505a6b37ab7e2184ea512f6be6076ae33f`. Build local de producción, Next.js 16.4.6; recorrido anónimo en Chromium integrado, viewport de 1280 × 720 CSS px. No se usaron cuentas, fichas, tokens ni datos personales.

@@ -388,6 +388,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-07c](../evidencia/t31/informe.md#actualizacion-t31-07c-actualizacion-de-parches).
 
+### T31-07d · Migrar el monorepo a TypeScript 6
+
+**Entrada.** T31-07c dejó TypeScript 5.9.3 como actualización mayor pendiente. El monorepo compila API NestJS, web Next.js y contratos compartidos.
+
+**Entrega.** Actualizar TypeScript de forma unificada en los tres paquetes, adaptar las opciones de configuración retiradas/deprecadas, mantener la API CommonJS y documentar las restricciones de compatibilidad que impidan una migración posterior.
+
+**Aceptación.** `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm auth:verify`, `pnpm crypto:verify` y `pnpm audit --prod` terminan correctamente. README, backlog e informe T31 indican la versión; la tarea no presenta la migración como cierre de la revisión de seguridad independiente.
+
+**Estado actual.** Completada localmente en la rama `chore/actualiza-typescript-6`, pendiente de integrar. TypeScript 6.0.3 está fijado mediante `^6.0.0` en API, web y contratos. API mantiene CommonJS y fija `rootDir` y los tipos de Node; web declara los tipos de Node explícitamente y conserva `bundler`; contratos cambia a resolución `Node16`. TypeScript 7.0.2 no es compatible con la API programática que necesita Nest CLI 12.0.15. En TypeScript 6, la API aún usa la resolución `node10` con `ignoreDeprecations: "6.0"`: se difiere su sustitución hasta validar una combinación compatible de Nest, dependencias ESM y salida de producción.
+
+**Evidencia.** [Actualización T31-07d](../evidencia/t31/informe.md#actualizacion-t31-07d-migracion-a-typescript-6).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
