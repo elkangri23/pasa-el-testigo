@@ -5,6 +5,8 @@ on:
     branches: [main]
   push:
     branches: [main]
+  schedule:
+    - cron: '13 5 * * 2'
   workflow_dispatch:
 
 permissions: {}
@@ -36,3 +38,6 @@ jobs:
 
       - name: Compilar contratos, web y API
         run: pnpm build
+
+      - name: Auditar todas las dependencias
+        run: pnpm audit
