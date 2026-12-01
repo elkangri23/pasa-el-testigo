@@ -582,7 +582,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Aceptación.** El borrador diferencia evidencia local de validación real, no inventa responsables ni decisiones y dice explícitamente que no autoriza publicar. T33 permanece abierta hasta completar bloqueos y registrar la decisión del responsable.
 
-**Estado actual.** Borrador actualizado en la PR [#129](https://github.com/elkangri23/pasa-el-testigo/pull/129) para incorporar la evidencia de accesibilidad (#116), tokens/datos de salud (#117) y CodeQL/triage (#126/#127). Continúa sin aprobar para publicación; no se han inventado responsables, decisiones ni evidencias del VPS. Los bloqueos de T32, instancia real, revisión independiente, privacidad, licencia/autoría e identidad permanecen.
+**Estado actual.** Borrador actualizado en la PR [#129](https://github.com/elkangri23/pasa-el-testigo/pull/129) para incorporar la evidencia de accesibilidad (#116), tokens/datos de salud (#117) y CodeQL/triage (#126/#127). El acta enlaza la [comparativa de planes para T32](../evidencia/t32/opciones-entorno.md), integrada en la PR #146, sin tratarla como una decisión de contratación. Continúa sin aprobar para publicación; no se han inventado responsables, decisiones ni evidencias del VPS. Los bloqueos de T32, instancia real, revisión independiente, privacidad, licencia/autoría e identidad permanecen.
 
 **Evidencia.** [Acta de preparación T33](../evidencia/t33/acta.md).
 
