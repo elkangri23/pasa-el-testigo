@@ -1,0 +1,22 @@
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":1,"lcpMs":132,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":2,"lcpMs":139,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":3,"lcpMs":187,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":4,"lcpMs":137,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":5,"lcpMs":114,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":6,"lcpMs":130,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":7,"lcpMs":152,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":8,"lcpMs":137,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":9,"lcpMs":153,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":10,"lcpMs":151,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":11,"lcpMs":128,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":12,"lcpMs":121,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":13,"lcpMs":129,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":14,"lcpMs":128,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":15,"lcpMs":124,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":16,"lcpMs":133,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":17,"lcpMs":137,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":18,"lcpMs":137,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":19,"lcpMs":113,"cls":0}
+{"kind":"cold-navigation","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, sin limitación, caché HTTP desactivada","fixture":"cuenta y borrador sintéticos","run":20,"lcpMs":117,"cls":0}
+{"kind":"summary","path":"/relevos","repetitions":20,"lcpMs":{"min":113,"p50":132,"p75":137,"p95":153,"max":187},"cls":{"min":0,"max":0}}
+{"kind":"interaction","path":"/relevos","profile":"escritorio 1365x768, CPU ×1, red sin limitación","interaction":"clic filtro Próximos (0)","inpMs":44,"cls":0,"repetitions":1}

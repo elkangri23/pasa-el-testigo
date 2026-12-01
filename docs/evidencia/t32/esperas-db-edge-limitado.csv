@@ -1,0 +1,29 @@
+timestamp_utc,application_name,state,wait_event_type,wait_event,connections,max_xact_age_seconds,max_query_age_seconds
+2026-12-01T05:40:52.2486328Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:40:52.2486328Z,,idle in transaction,Client,ClientRead,1,0.109803,0
+2026-12-01T05:41:00.9666332Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:41:00.9666332Z,,idle in transaction,Client,ClientRead,1,0.160606,0
+2026-12-01T05:41:09.8466442Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:41:09.8466442Z,,idle in transaction,Client,ClientRead,1,0.204761,0
+2026-12-01T05:41:18.5250426Z,,idle,Client,ClientRead,3,0,0
+2026-12-01T05:41:27.4126706Z,,active,,,1,0.013766,0.000184
+2026-12-01T05:41:27.4126706Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:41:36.1683536Z,,idle,Client,ClientRead,3,0,0
+2026-12-01T05:41:44.9031644Z,,idle,Client,ClientRead,1,0,0
+2026-12-01T05:41:44.9031644Z,,idle in transaction,Client,ClientRead,1,0.006314,0
+2026-12-01T05:41:53.6313617Z,,idle,Client,ClientRead,3,0,0
+2026-12-01T05:42:02.3354344Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:42:10.8181846Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:42:19.3701298Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:42:27.8384159Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:42:36.4549458Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:42:45.2219107Z,,idle,Client,ClientRead,3,0,0
+2026-12-01T05:42:53.9091899Z,,active,,,1,0.002783,0.000288
+2026-12-01T05:42:53.9091899Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:43:02.4922352Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:43:11.0682492Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:43:19.6742269Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:43:28.2778602Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:43:36.8177758Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:43:45.4162624Z,,idle,Client,ClientRead,2,0,0
+2026-12-01T05:43:54.0687930Z,,idle,Client,ClientRead,3,0,0

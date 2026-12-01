@@ -1,0 +1,53 @@
+{
+  "generator": "Node.js v24.22.1 built-in fetch",
+  "baseUrl": "http://127.0.0.1:3303/api/v1",
+  "planned": {
+    "durationSeconds": 15,
+    "ratePerSecond": 10,
+    "maxConcurrency": 50
+  },
+  "observed": {
+    "elapsedSeconds": 14.92,
+    "completed": 150,
+    "requestsPerSecond": 10.06,
+    "missedStarts": 0,
+    "maximumInFlight": 1,
+    "maxRssMiB": 59.1,
+    "cpuMs": 624
+  },
+  "operations": [
+    {
+      "route": "GET /health/live",
+      "requests": 110,
+      "p50Ms": 3.17,
+      "p95Ms": 5.16,
+      "p99Ms": 5.85,
+      "errors": 0,
+      "statusCodes": {
+        "200": 110
+      }
+    },
+    {
+      "route": "GET /health/ready",
+      "requests": 25,
+      "p50Ms": 3.59,
+      "p95Ms": 4.26,
+      "p99Ms": 4.5,
+      "errors": 0,
+      "statusCodes": {
+        "200": 25
+      }
+    },
+    {
+      "route": "GET /accounts/google/availability",
+      "requests": 15,
+      "p50Ms": 2.95,
+      "p95Ms": 4.62,
+      "p99Ms": 4.62,
+      "errors": 0,
+      "statusCodes": {
+        "200": 15
+      }
+    }
+  ]
+}

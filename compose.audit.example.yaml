@@ -1,0 +1,6 @@
+# Overlay de auditoría local. La atribución de consultas queda desactivada en los entornos normales.
+services:
+  api:
+    environment:
+      DB_QUERY_ATTRIBUTION: "1"
+    command: ["sh", "-c", "pnpm --filter @relevame/api migrate && pnpm --filter @relevame/api build && exec node apps/api/dist/main.js"]

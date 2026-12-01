@@ -1,0 +1,22 @@
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":1,"lcpMs":1672,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":2,"lcpMs":1737,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":3,"lcpMs":1663,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":4,"lcpMs":1646,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":5,"lcpMs":1684,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":6,"lcpMs":1701,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":7,"lcpMs":1635,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":8,"lcpMs":1723,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":9,"lcpMs":1703,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":10,"lcpMs":1686,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":11,"lcpMs":1817,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":12,"lcpMs":1674,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":13,"lcpMs":1650,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":14,"lcpMs":1671,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":15,"lcpMs":1713,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":16,"lcpMs":1661,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":17,"lcpMs":1689,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":18,"lcpMs":1684,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":19,"lcpMs":1661,"cls":0}
+{"kind":"cold-navigation","path":"/","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G, caché HTTP desactivada","run":20,"lcpMs":1790,"cls":0}
+{"kind":"summary","path":"/","repetitions":20,"lcpMs":{"min":1635,"p50":{"run":5,"lcpMs":1684,"cls":0,"viewport":"390x844","cpu":4,"network":"Slow 4G"},"p75":{"run":9,"lcpMs":1703,"cls":0,"viewport":"390x844","cpu":4,"network":"Slow 4G"},"p95":{"run":20,"lcpMs":1790,"cls":0,"viewport":"390x844","cpu":4,"network":"Slow 4G"},"max":1817},"cls":{"min":0,"max":0}}
+{"kind":"interaction","path":"/ → /crear-cuenta","interaction":"clic en «Preparar mi primer relevo»","profile":"móvil 390x844 DPR 2, CPU ×4, Slow 4G","inpMs":112,"cls":0,"destinationLcpMs":415,"repetitions":1}

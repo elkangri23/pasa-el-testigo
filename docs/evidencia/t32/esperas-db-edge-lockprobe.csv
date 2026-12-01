@@ -1,0 +1,17 @@
+timestamp_utc,application_name,operation,state,wait_event_type,wait_event,connections,max_xact_age_seconds,max_query_age_seconds
+2026-12-01T06:01:25.3920435Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T06:01:25.3920435Z,,no_aplica,idle in transaction,Client,ClientRead,1,0.333921,0
+2026-12-01T06:01:34.0923174Z,,no_aplica,idle,Client,ClientRead,3,0,0
+2026-12-01T06:01:43.0337592Z,,no_aplica,idle,Client,ClientRead,3,0,0
+2026-12-01T06:01:51.8446474Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T06:02:00.6637036Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T06:02:09.2206668Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T06:02:17.7329422Z,,HandoffsController.publishChanges@pico-rampa-1,active,IO,WalSync,1,0.013019,0.000956
+2026-12-01T06:02:17.7329422Z,,no_aplica,idle,Client,ClientRead,1,0,0
+2026-12-01T06:02:26.2542875Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T06:02:35.0624944Z,,InvitationsController.confirmReceipt@pico-sostenido,active,IO,WalSync,1,0.005919,0.000777
+2026-12-01T06:02:35.0624944Z,,no_aplica,idle,Client,ClientRead,4,0,0
+2026-12-01T06:02:43.6866939Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T06:02:52.2414308Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T06:03:00.8000590Z,,no_aplica,idle,Client,ClientRead,3,0,0
+2026-12-01T06:03:09.3997787Z,,no_aplica,idle,Client,ClientRead,3,0,0

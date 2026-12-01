@@ -1,0 +1,16 @@
+# Límites sintéticos para ensayos locales. No representan una oferta de VPS concreta.
+services:
+  api:
+    cpus: 1.0
+    mem_limit: 512m
+  db:
+    cpus: 1.0
+    mem_limit: 512m
+  edge:
+    cpus: 0.25
+    mem_limit: 128m
+    volumes:
+      - ./nginx.performance.example.conf:/etc/nginx/conf.d/default.conf:ro
+  mailpit:
+    cpus: 0.25
+    mem_limit: 128m

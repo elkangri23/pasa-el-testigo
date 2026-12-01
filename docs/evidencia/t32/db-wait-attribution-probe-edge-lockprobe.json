@@ -1,0 +1,14 @@
+{
+  "kind": "database-wait-attribution-probe",
+  "wait": "Timeout/PgSleep",
+  "sampleIntervalMs": 50,
+  "sampleCount": 41,
+  "waitEvents": [
+    {
+      "operation": "T32WaitProbe.run@controlled",
+      "waitEventType": "Timeout",
+      "waitEvent": "PgSleep",
+      "samples": 41
+    }
+  ]
+}
