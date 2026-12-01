@@ -349,6 +349,18 @@ Los botones principales de la landing midieron 288 × 48 px; el enlace «Saltar 
 
 **Comprobaciones:** salida local de producción y Chromium DevTools; seis rutas × un viewport; 41 objetivos DOM medidos; 32 cajas menores de 24 × 24 px revisadas, todas con excepción inline o de espaciado; cero casos pequeños sin excepción.
 
+## Actualización T31-06x · árbol accesible público
+
+**Fecha:** 01-12-2026. **Revisión:** `main` `bc1f8a5`. **Entorno:** salida de producción local de Next.js (`apps/web/.next`); snapshots verbose del árbol accesible de Chromium DevTools; rutas públicas sin sesión.
+
+Las seis páginas expusieron título de documento, un encabezado de nivel 1, jerarquía de encabezados descendente y un landmark `main`. Los enlaces observados tenían nombres legibles; el enlace «Saltar al contenido» aparece primero en las páginas informativas. La página de privacidad incluye el complemento nombrado «Información de esta instancia». En `/cookies`, Chromium expuso la región «Inventario de cookies necesarias», una tabla con caption descriptivo, cuatro encabezados de columna y tres encabezados de fila. `/invitacion` anónima mostró el encabezado «Abre tu invitación» y la región con el mismo nombre tras resolver el estado de sesión.
+
+Se encontró una diferencia semántica para corregir: `PublicFooter` está anidado dentro de `main` en las cinco páginas informativas. Chromium lo expone como `sectionfooter` con nombre «Información del servicio», no como landmark global `contentinfo`. La [T31-06y](../../entrega/tareas-h4.md#t31-06y) separa el pie y requiere confirmar el árbol tras el cambio. El árbol también contiene una región `alert` global vacía; no se infirió cómo la anunciaría una combinación real de navegador y lector.
+
+**Límites:** inspección del árbol de Chromium, no escucha ni navegación con lector de pantalla. No cubre anuncios reales, orden hablado, estados tras interacción ni vistas autenticadas. No se activaron controles ni se enviaron datos. A09 permanece parcial.
+
+**Comprobaciones:** seis snapshots de producción; seis títulos y seis encabezados de nivel 1; seis landmarks `main`; tabla de cookies con estructura de encabezados expuesta; se registró un follow-up semántico para el landmark del pie.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.

@@ -304,6 +304,30 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06w](../evidencia/t31/informe.md#actualizacion-t31-06w-objetivos-tactiles-en-rutas-publicas).
 
+### T31-06x · Inspeccionar el árbol accesible de páginas públicas
+
+**Entrada.** T31-06/A09, criterios WCAG 1.3.1, 2.4.2, 2.4.6 y 4.1.2; páginas públicas del [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** Inspeccionar el árbol de accesibilidad de producción en `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad`, `/cookies` e `/invitacion` sin sesión. Registrar títulos, encabezados, landmarks, nombres de enlaces, estado de invitación y región nombrada de desplazamiento de cookies. No activar ni enviar datos.
+
+**Aceptación.** La revisión registra por página título, encabezados, roles, landmarks y nombres de enlaces; cualquier diferencia semántica observada queda descrita con una tarjeta de corrección. La tabla de cookies permanece en una región nombrada. La evidencia distingue el árbol de Chromium de la escucha con lector de pantalla y no afirma conformidad.
+
+**Estado actual.** Evidencia completada en `audit/t31-06x-arbol-publico`; pendiente integrar. Las seis páginas exponen título, encabezado de nivel 1 y `main`; se detectó que el pie global está dentro de `main` y Chromium lo expone como `sectionfooter`. La corrección semántica queda en T31-06y. No se usó lector de pantalla; A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06x](../evidencia/t31/informe.md#actualizacion-t31-06x-arbol-accesible-publico).
+
+### T31-06y · Exponer el pie público como información del sitio
+
+**Entrada.** Hallazgo de landmarks de T31-06x y criterio WCAG 1.3.1.
+
+**Entrega.** Reestructurar las seis páginas públicas para que `PublicFooter` quede fuera del elemento `main` y se exponga como landmark de información del sitio (`contentinfo`) con nombre. Mantener el enlace «Saltar al contenido» como primera parada y preservar el diseño.
+
+**Aceptación.** En el árbol de producción, cada página expone un `main` y un `contentinfo` con el nombre «Información del servicio»; el pie no está anidado en `main`. El enlace de salto enfoca el contenido principal y el siguiente Tab avanza dentro de este. Reflow a 320 px CSS sin desbordamiento; no se afirma conformidad completa.
+
+**Estado actual.** Pendiente, derivada del hallazgo T31-06x.
+
+**Evidencia.** Pendiente de implementar y verificar.
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
