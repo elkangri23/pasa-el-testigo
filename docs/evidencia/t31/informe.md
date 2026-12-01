@@ -102,6 +102,16 @@ El mismo patrón con guardas se aplicó al envío y reenvío del código y al re
 
 **Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. T31-06/A09 permanece parcial.
 
+## Actualización T31-06j · solicitud, error y reenvío del código de registro
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` `71552809252da86a9d9e732f385a6196fc3a8caf`. **Entorno:** Chromium DevTools a 320 × 800 píxeles CSS, red Slow 3G; Next local y Compose aislado `pasa-t31-06j` con API/PostgreSQL/Mailpit en puertos de loopback. **Datos:** buzón `.test`, contraseña y códigos generados para esta prueba; no se usó correo externo.
+
+El registro solicitó el código desde teclado y abrió la fase «Verifica tu correo». Un PIN incorrecto produjo «El código no es válido o ha caducado. Solicita uno nuevo.» en `role=alert`; el foco permaneció en «Verificar y crear cuenta». Al reenvío, la interfaz vació el código previo, conservó el foco en «Enviar otro código» y reemplazó el PIN. El mensaje de reenvío ahora aparece como `role=status`/`aria-live=polite`, relación que faltaba antes del cambio. El PIN nuevo verificado completó el registro y abrió `/cuenta` con sesión sintética.
+
+Se cerró la sesión por la interfaz antes de retirar API, Mailpit, PostgreSQL, volumen y red del proyecto Compose de prueba. La contraseña y los PIN no se guardaron en la evidencia ni en el repositorio. La ruta comprobada incluyó un fallo y la recuperación por reenvío; no constituye prueba con lector de pantalla ni validación integral WCAG.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. T31-06/A09 permanece parcial.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
