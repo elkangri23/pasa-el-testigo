@@ -47,6 +47,8 @@ export class InvitationMailer {
     if (base.protocol !== "https:" && base.hostname !== "127.0.0.1" && base.hostname !== "localhost") {
       throw new Error("PUBLIC_APP_URL must use HTTPS outside local development.");
     }
-    return new URL(`/invitacion/${encodeURIComponent(token)}`, base).toString();
+    const url = new URL("/invitacion", base);
+    url.hash = `token=${encodeURIComponent(token)}`;
+    return url.toString();
   }
 }

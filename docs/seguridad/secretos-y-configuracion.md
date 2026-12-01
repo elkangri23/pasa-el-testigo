@@ -25,6 +25,8 @@ Compose inicia Mailpit solo para desarrollo y enlaza su SMTP y su bandeja web a 
 - No cargar el contenido de `.env` en un ticket, PR, captura o log. Compartir el nombre de una variable y la causa del fallo, con su valor redactado.
 - La configuración Docker versionada es únicamente de ejemplo. No insertar credenciales de producción en argumentos de build, variables, etiquetas o capas de imágenes. Los Dockerfiles de producción viven fuera de Git.
 - Antes de cada commit revisar `git status --short`, `git diff --cached --name-only` y `git diff --cached`. Comprobar también archivos nuevos, ignorados forzadamente y renombrados.
+- Los tokens de sesión, verificación, recuperación e invitación son credenciales: no incluirlos en logs, capturas, analítica, URLs de referencia, métricas ni informes. Los tokens nuevos de invitación van en el fragmento `#token=…`, que el navegador no envía al servidor web; la aplicación debe quitarlo de la barra de direcciones antes de iniciar la verificación. Los logs de proxy/APM deben excluir o redactar rutas antiguas `/invitacion/{token}` y cuerpos de las peticiones de desafío/verificación.
+- Los datos de salud cifrados con AES-256-GCM protegen ante la exposición aislada de la base de datos. No constituyen cifrado de extremo a extremo: el proceso de la aplicación los descifra para titulares y destinatarios autorizados, por lo que también hay que proteger el host, `.env`, claves, TLS, procesos de soporte y acceso operativo.
 
 ## Si aparece un secreto en Git
 

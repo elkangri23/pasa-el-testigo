@@ -25,3 +25,4 @@ Los acuerdos recogidos en v1.2 remiten al texto aprobado. Una propuesta permite 
 | [ADR-019](019-cierre-y-retencion.md) | Aceptada para T27 | Cierre cancelable, supresión inmediata y purga en lotes |
 | [ADR-020](020-denuncias-bloqueo-y-limites.md) | Aceptada para T28 | Privacidad de reportes, bloqueo por buzón y límites distribuidos configurables |
 | [ADR-021](021-limites-en-proxy-de-borde.md) | Propuesta de ensayo T30; topología real pendiente | Límite por IP en el proxy y rechazo de cabeceras reenviadas no confiables |
+| [ADR-022](022-token-invitacion-fragmento.md) | Aceptada · 01-12-2026 | Evitar exposición del token de invitación en la petición HTTP inicial |
