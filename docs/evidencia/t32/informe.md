@@ -249,7 +249,7 @@ El perfil normal completo de T32 ya tiene tres repeticiones con semilla restable
 
 ## Actualización T32-04 · consultas repetidas en subida de fotos
 
-**Fecha y revisión.** 2026-12-01 · revisión de `main` `1ab9bff` y mitigación T31-07b; rama de trabajo `perf/t32-revision-actual`.
+**Fecha y revisión.** 2026-12-01 · revisión de `main` `1ab9bff` y mitigación T31-07b; integrado mediante [PR #114](https://github.com/elkangri23/pasa-el-testigo/pull/114), merge `b7f485b`.
 
 **Hallazgo.** El guard que protege `FileInterceptor` autentica la sesión y consulta el permiso de edición antes de parsear el multipart. Después de ese cambio, `uploadForCard` repetía ambas consultas antes de transformar la foto; la transacción volvía a consultar y bloquear la ficha justo antes de guardar. Para una subida autorizada, eran cinco consultas secuenciales de autorización: dos en el guard, dos duplicadas en el servicio y una comprobación transaccional.
 

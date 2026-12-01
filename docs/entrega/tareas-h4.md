@@ -375,7 +375,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Las peticiones anónimas siguen rechazándose antes de parsear; el servicio sigue comprobando el permiso vigente dentro de la transacción; la API compila y el recorrido integral de autorización/fotos pasa. Registrar el número de consultas de autorización removidas como análisis estático, sin atribuir porcentaje ni latencia no medidos.
 
-**Estado actual.** Implementado en `perf/t32-revision-actual`. Se conservan las comprobaciones del guard y del bloqueo transaccional. `pnpm --filter @relevame/api build` y `pnpm auth:verify` finalizaron correctamente. La ejecución local no sustituye las tres corridas de rendimiento en un VPS representativo requeridas por T32.
+**Estado actual.** Completada en [PR #114](https://github.com/elkangri23/pasa-el-testigo/pull/114), merge `b7f485b`. Se conservan las comprobaciones del guard y del bloqueo transaccional. `pnpm --filter @relevame/api build` y `pnpm auth:verify` finalizaron correctamente. La ejecución local no sustituye las tres corridas de rendimiento en un VPS representativo requeridas por T32.
 
 **Evidencia.** [Actualización T32-04](../evidencia/t32/informe.md#actualizacion-t32-04-consultas-repetidas-en-subida-de-fotos).
 
