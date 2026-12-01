@@ -346,9 +346,9 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Entrega.** Comprobar la sesión y el permiso de edición en un guard que se ejecute antes de `FileInterceptor`; limitar el multipart a un archivo, cero campos y una parte. Mantener la autorización dentro del servicio de subida para volver a comprobar el permiso antes de persistir.
 
-**Aceptación.** El flujo de Nest ejecuta el guard antes del interceptor, el parser rechaza partes adicionales, la API compila y la revisión documenta qué verificaciones de integración no se pudieron completar. No declarar cerrada la revisión independiente de T31-07.
+**Aceptación.** El flujo de Nest ejecuta el guard antes del interceptor, el parser rechaza partes adicionales, la API compila y el recorrido integral de autorización termina correctamente. Registrar expresamente que no se ha hecho una prueba de carga concurrente. No declarar cerrada la revisión independiente de T31-07.
 
-**Estado actual.** Implementado en `audit/t34-revision-seguridad`. `pnpm --filter @relevame/api build` terminó correctamente. `pnpm auth:verify` no produjo resultado tras más de 90 segundos y se interrumpió; el recorrido requiere API, PostgreSQL y Mailpit locales. La comprobación de orden se basa en el ciclo de vida documentado de NestJS v12.
+**Estado actual.** Implementado en `audit/t34-revision-seguridad`. `pnpm --filter @relevame/api build` y `pnpm auth:verify` terminaron correctamente con los servicios locales activos. Una subida multipart sintética sin cookie de sesión recibió HTTP 401. La primera ejecución de `auth:verify`, hecha durante el reinicio de la API, falló; la segunda finalizó correctamente. La comprobación de orden se apoya además en el ciclo de vida documentado de NestJS v12.
 
 **Evidencia.** [Actualización T31-07b](../evidencia/t31/informe.md#actualizacion-t31-07b-autorizacion-previa-en-subida-de-fotos).
 
