@@ -10,6 +10,8 @@ type MfaChallengeRow = { id: string; account_id: string; attempts: number; expir
 const stepMs = 30_000;
 const factorContext = (id: string) => `account_totp_factors:${id}:secret`;
 
+// Este es un token aleatorio de 256 bits y solo vive cinco minutos; SHA-256 evita guardar el bearer en claro.
+// No es una contraseña humana de baja entropía que requiera un KDF costoso como Argon2id.
 function tokenHash(token: string): string { return createHash("sha256").update(token, "utf8").digest("hex"); }
 function normalizedCode(value: unknown): string { return typeof value === "string" ? value.replace(/[\s-]/g, "").toUpperCase() : ""; }
 

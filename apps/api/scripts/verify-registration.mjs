@@ -546,6 +546,20 @@ async function verifyCards(cookie) {
   }
   const [editorCookie, readerCookie] = collaboratorCookies;
   const collaborationPath = (id) => "/cards/" + encodeURIComponent(id) + "/collaborators";
+  for (const invalidEmail of [
+    "sin-arroba",
+    "persona@@example.invalid",
+    "persona@ejemplo",
+    "persona@.invalid",
+    "persona@ejemplo.\ninvalid",
+    "persona@" + "a".repeat(10_000) + ".invalid"
+  ]) {
+    const invalidGrant = await fetch(apiBase + collaborationPath(initial.id), {
+      method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ email: invalidEmail, permission: "edit" })
+    });
+    assert.equal(invalidGrant.status, 400, "Invalid collaborator email should be rejected.");
+  }
   const ownerGrantEditor = await fetch(apiBase + collaborationPath(initial.id), {
     method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie },
     body: JSON.stringify({ email: collaboratorEmails[0], permission: "edit" })

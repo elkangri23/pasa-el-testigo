@@ -1,13 +1,12 @@
 import { Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import * as sharpModule from "sharp";
 import { AuthService } from "../auth/auth.service";
 import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
 import { PhotoStorageService } from "../photos/photo-storage.service";
 import { projectSnapshot } from "../handoffs/handoff-projection";
 
-const sharp = sharpModule as unknown as typeof import("sharp").default;
+const sharp = require("sharp") as typeof import("sharp").default;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function safePdfText(value: string): string {

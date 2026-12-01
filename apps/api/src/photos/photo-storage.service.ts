@@ -8,7 +8,6 @@ import {
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import * as sharpModule from "sharp";
 import { AuthService } from "../auth/auth.service";
 import { FieldEncryption } from "../crypto/field-encryption";
 import { DatabaseService } from "../database.service";
@@ -16,7 +15,7 @@ import { DatabaseService } from "../database.service";
 const maximumBytes = 5 * 1024 * 1024;
 const maximumPixels = 40_000_000;
 const maximumDimension = 2048;
-const sharp = sharpModule as unknown as typeof import("sharp").default;
+const sharp = require("sharp") as typeof import("sharp").default;
 function storageDirectory(): string {
   return resolve(__dirname, "../../../../", process.env.PHOTO_STORAGE_PATH ?? ".data/photos");
 }

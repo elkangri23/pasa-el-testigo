@@ -814,7 +814,16 @@ export class CardsService {
   async addCollaborator(token: string | null, cardId: string, input: CollaboratorInput) {
     const account = await this.requireAccount(token);
     const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    const atIndex = email.indexOf("@");
+    const domainDotIndex = email.lastIndexOf(".");
+    if (
+      email.length > 254
+      || /\s/.test(email)
+      || atIndex <= 0
+      || atIndex !== email.lastIndexOf("@")
+      || domainDotIndex <= atIndex + 1
+      || domainDotIndex === email.length - 1
+    ) {
       throw new BadRequestException("Escribe un correo electrónico válido.");
     }
     const permission = this.permission(input.permission);
