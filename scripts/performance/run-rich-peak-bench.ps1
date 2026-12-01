@@ -8,6 +8,7 @@ param(
   [int]$WarmupSeconds = 120,
   [int]$HandoffsPerAccount = 15,
   [switch]$ThroughEdge,
+  [switch]$VerifyWaitAttribution,
   [string]$ArtifactTag = '',
   [string]$EnvironmentFile = (Join-Path $env:TEMP 'pasa-t32-audit.env')
 )
@@ -42,6 +43,7 @@ $resourcePath = Join-Path $workspace "docs/evidencia/t32/recursos-auth-$profileT
 $activityPath = Join-Path $workspace "docs/evidencia/t32/esperas-db-$profileTag.csv"
 $attributionPath = Join-Path $workspace "docs/evidencia/t32/db-query-attribution-$profileTag.json"
 $rawPath = Join-Path $workspace "docs/evidencia/t32/pico-fullflow-$profileTag.ndjson"
+$waitProbePath = Join-Path $workspace "docs/evidencia/t32/db-wait-attribution-probe-$profileTag.json"
 $process = $null
 
 try {
@@ -80,6 +82,17 @@ try {
       Start-Sleep -Seconds 2
     }
     if (-not $edgeReady) { docker compose @compose logs --tail 80 edge; throw 'El proxy Nginx del ensayo aislado no quedó listo.' }
+  }
+  if ($VerifyWaitAttribution) {
+    $probeOutput = docker compose @compose exec -T api node scripts/performance/verify-db-wait-attribution.mjs
+    if ($LASTEXITCODE -ne 0) { $probeOutput; throw 'La sonda local no pudo asociar la espera PostgreSQL con la operación controlada.' }
+    $probeLine = $probeOutput | Where-Object { $_.StartsWith('{"kind":"database-wait-attribution-probe"') } | Select-Object -Last 1
+    if (-not $probeLine) { $probeOutput; throw 'La sonda local no emitió su resultado agregado.' }
+    $probeResult = $probeLine | ConvertFrom-Json
+    if (-not ($probeResult.waitEvents | Where-Object { $_.operation -eq 'T32WaitProbe.run@controlled' -and $_.waitEventType -eq 'Timeout' -and $_.waitEvent -eq 'PgSleep' })) {
+      throw 'La etiqueta de operación no coincidió con el evento Timeout/PgSleep esperado.'
+    }
+    Set-Content -LiteralPath $waitProbePath -Value ($probeResult | ConvertTo-Json -Depth 5) -Encoding utf8NoBOM
   }
 
   Set-Content -LiteralPath $resourcePath -Value 'timestamp_utc,container,cpu,memory' -Encoding utf8NoBOM
@@ -121,6 +134,9 @@ try {
   if (-not $attributionLine) { throw 'La API no emitió el resumen de atribución DB al cerrar.' }
   $attribution = $attributionLine | ConvertFrom-Json
   if ($attribution.kind -ne 'database-query-attribution' -or -not $attribution.operations) { throw 'El resumen de atribución DB no tiene el formato esperado.' }
+  if ($VerifyWaitAttribution) {
+    $attribution.operations = @($attribution.operations | Where-Object { $_.operation -ne 'T32WaitProbe.run@controlled' })
+  }
   Set-Content -LiteralPath $attributionPath -Value ($attribution | ConvertTo-Json -Depth 6) -Encoding utf8NoBOM
   Write-Output "Perfil completo de pico completado: $($phaseResults.Count) fases, $($peakPhases.Count) de rampa/pico/recuperación, cero errores e inicios perdidos."
 } finally {
