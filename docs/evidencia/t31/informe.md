@@ -92,6 +92,16 @@ Esta medición de cajas DOM no incluye todas las áreas de hit testing, gestos e
 
 **Comprobaciones:** viewport 320 × 800 CSS en cada ruta; sin datos de usuario ni acciones de envío. La compilación no fue necesaria porque el cambio de esta tarea es documental.
 
+## Actualización T31-06i · conservar foco al solicitar el código de registro
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` `5584697506206e7248aad73a6b8131007636fc87`. **Entorno:** Chromium DevTools, `/crear-cuenta`, viewport 320 × 800 píxeles CSS, red Slow 3G y API configurada a un puerto local no disponible. **Datos:** correo `t31-06i@example.test` y contraseña sintética; no se alcanzó ninguna API ni se creó cuenta.
+
+Antes de la corrección, Tab/Enter inició la petición y, al fallar la conexión, la alerta «No se ha podido conectar…» apareció con el foco activo en `body`: el botón `disabled` había salido del orden de foco. Se cambió el control a `aria-disabled` con guardas de ocupado; tras repetir Enter, la alerta seguía expuesta mediante `role=alert` y el foco permanecía en «Enviar código».
+
+El mismo patrón con guardas se aplicó al envío y reenvío del código y al retorno al formulario mientras está ocupado. Como el API local no estaba disponible, no se pudo abrir la fase de verificación para probarla de extremo a extremo. No se midió una doble solicitud concurrente ni se usó lector de pantalla; esos controles siguen pendientes de retest en la fase con código.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. T31-06/A09 permanece parcial.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
