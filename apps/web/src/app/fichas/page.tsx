@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
 type CardSummary = { id: string; category: "pet" | "person" | "space" | "item"; name: string; subtype: string; revision: number; updatedAt: string; permission: "owner" | "read" | "edit"; archivedAt: string | null };
 type DeletionImpact = { id: string; revision: number; handoffs: number; activeInvitations: number; hasPhoto: boolean; impactToken: string };
+type FocusAfterArchive = { kind: "card"; id: string } | { kind: "type-filter" };
 
 export default function CardsPage() {
   const [cards, setCards] = useState<CardSummary[]>([]);
@@ -17,6 +18,7 @@ export default function CardsPage() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [pendingDelete, setPendingDelete] = useState<DeletionImpact | null>(null);
   const [busyCard, setBusyCard] = useState("");
+  const [focusAfterArchive, setFocusAfterArchive] = useState<FocusAfterArchive | null>(null);
 
   async function loadCards() {
     const response = await fetch(`${apiBase}/cards?includeArchived=true`, { credentials: "include", cache: "no-store" });
@@ -34,13 +36,25 @@ export default function CardsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  async function changeArchiveState(card: CardSummary) {
+  useEffect(() => {
+    if (!focusAfterArchive) return;
+    const target = focusAfterArchive.kind === "type-filter"
+      ? document.getElementById("card-type-filter")
+      : document.getElementById(`card-row-${focusAfterArchive.id}`)?.querySelector<HTMLElement>("a.card-link, .card-management button");
+    (target ?? document.getElementById("card-type-filter"))?.focus();
+    setFocusAfterArchive(null);
+  }, [cards, focusAfterArchive]);
+
+  async function changeArchiveState(card: CardSummary, restoreFocus: boolean) {
+    const index = visibleCards.findIndex((visibleCard) => visibleCard.id === card.id);
+    const nextCard = visibleCards[index + 1] ?? visibleCards[index - 1];
     setBusyCard(card.id); setError(""); setNotice("");
     try {
       const response = await fetch(`${apiBase}/cards/${encodeURIComponent(card.id)}/${card.archivedAt ? "restore" : "archive"}`, { method: "POST", credentials: "include" });
       if (!response.ok) throw new Error("No se ha podido actualizar el estado de la ficha.");
       await loadCards();
       setNotice(card.archivedAt ? "Ficha recuperada." : "Ficha archivada. Los relevos ya preparados siguen disponibles.");
+      if (restoreFocus) setFocusAfterArchive(nextCard ? { kind: "card", id: nextCard.id } : { kind: "type-filter" });
     } catch (caught) {
       setError(userFacingError(caught, "No se ha podido actualizar el estado de la ficha."));
     } finally { setBusyCard(""); }
@@ -96,7 +110,7 @@ export default function CardsPage() {
           <button className={showArchived ? "primary-action" : "secondary-action"} type="button" aria-pressed={showArchived} onClick={() => { setShowArchived(true); setPendingDelete(null); }}>Archivadas</button>
         </div>
         <label className="card-type-filter">Filtrar por tipo
-          <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+          <select id="card-type-filter" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
             <option value="all">Todos los tipos</option><option value="person">Personas</option><option value="pet">Mascotas</option><option value="space">Espacios</option><option value="item">Encargos y préstamos</option>
           </select>
         </label>
@@ -111,7 +125,7 @@ export default function CardsPage() {
         {visibleCards.length > 0 ? (
           <ul className="card-list">
             {visibleCards.map((card) => (
-              <li key={card.id} className={card.archivedAt ? "archived-card" : ""}>
+              <li id={`card-row-${card.id}`} key={card.id} className={card.archivedAt ? "archived-card" : ""}>
                 <div className="card-entry">
                   {card.archivedAt ? <div className="card-link" aria-disabled="true">
                     <span className="card-icon" aria-hidden="true">{card.category === "person" ? "👤" : card.category === "space" ? "🏠" : card.category === "item" ? "📦" : "🐾"}</span>
@@ -123,7 +137,7 @@ export default function CardsPage() {
                     <span className="card-arrow" aria-hidden="true">›</span>
                   </Link>}
                   {card.permission === "owner" ? <div className="card-management">
-                    <button className="text-action" type="button" disabled={busyCard === card.id} onClick={() => void changeArchiveState(card)}>{card.archivedAt ? "Recuperar" : "Archivar"}</button>
+                    <button className="text-action" type="button" disabled={busyCard === card.id} onClick={(event) => void changeArchiveState(card, event.currentTarget.matches(":focus-visible"))}>{card.archivedAt ? "Recuperar" : "Archivar"}</button>
                     <button className="text-action danger-action" type="button" disabled={busyCard === card.id} onClick={() => void reviewDeletion(card)}>Eliminar…</button>
                   </div> : null}
                   {pendingDelete?.id === card.id ? <section className="delete-impact" aria-label="Impacto de eliminar la ficha" role="group">
