@@ -8,6 +8,7 @@ param(
   [int]$WarmupSeconds = 120,
   [int]$HandoffsPerAccount = 15,
   [switch]$ThroughEdge,
+  [string]$ArtifactTag = '',
   [string]$EnvironmentFile = (Join-Path $env:TEMP 'pasa-t32-audit.env')
 )
 
@@ -16,6 +17,7 @@ if ($AccountCount -lt 1 -or $BaselineSeconds -lt 20 -or $BaselineSeconds % 2 -ne
   throw 'Parámetros de perfil completo/pico no válidos.'
 }
 if (-not (Test-Path -LiteralPath $EnvironmentFile -PathType Leaf)) { throw 'No se encontró el archivo sintético de variables Compose.' }
+if ($ArtifactTag -and $ArtifactTag -notmatch '^[a-z0-9-]{1,32}$') { throw 'ArtifactTag solo admite letras minúsculas, números y guiones (1–32 caracteres).' }
 
 $workspace = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $override = Join-Path $env:TEMP 'pasa-t32-compose.override.yaml'
@@ -31,11 +33,11 @@ if ($ThroughEdge) {
 }
 $compose += @('-p', 'pasa-t32-bench')
 $apiUrl = 'http://127.0.0.1:3303/api/v1/health/ready'
-$probeSql = 'SELECT application_name, state, wait_event_type, wait_event, count(*), COALESCE(max(extract(epoch FROM clock_timestamp() - xact_start)),0), COALESCE(max(extract(epoch FROM clock_timestamp() - query_start)) FILTER (WHERE state = ''active''),0) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() GROUP BY application_name,state,wait_event_type,wait_event'
+$probeSql = 'SELECT application_name, CASE WHEN state = ''active'' THEN COALESCE(substring(query FROM ''/\*t32:([A-Za-z0-9_.@-]+)\*/''), ''sin_atribucion'') ELSE ''no_aplica'' END, state, wait_event_type, wait_event, count(*), COALESCE(max(extract(epoch FROM clock_timestamp() - xact_start)),0), COALESCE(max(extract(epoch FROM clock_timestamp() - query_start)) FILTER (WHERE state = ''active''),0) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() GROUP BY application_name,CASE WHEN state = ''active'' THEN COALESCE(substring(query FROM ''/\*t32:([A-Za-z0-9_.@-]+)\*/''), ''sin_atribucion'') ELSE ''no_aplica'' END,state,wait_event_type,wait_event'
 $probeCommand = 'psql -XAt -F "," -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "' + $probeSql + '"'
 $stdoutPath = Join-Path $env:TEMP 'pasa-t32-rich-peak.log'
 $stderrPath = Join-Path $env:TEMP 'pasa-t32-rich-peak.err'
-$profileTag = if ($ThroughEdge) { 'edge-limitado' } else { 'rich-peak' }
+$profileTag = if ($ArtifactTag) { $ArtifactTag } elseif ($ThroughEdge) { 'edge-limitado' } else { 'rich-peak' }
 $resourcePath = Join-Path $workspace "docs/evidencia/t32/recursos-auth-$profileTag.csv"
 $activityPath = Join-Path $workspace "docs/evidencia/t32/esperas-db-$profileTag.csv"
 $attributionPath = Join-Path $workspace "docs/evidencia/t32/db-query-attribution-$profileTag.json"
@@ -81,7 +83,7 @@ try {
   }
 
   Set-Content -LiteralPath $resourcePath -Value 'timestamp_utc,container,cpu,memory' -Encoding utf8NoBOM
-  Set-Content -LiteralPath $activityPath -Value 'timestamp_utc,application_name,state,wait_event_type,wait_event,connections,max_xact_age_seconds,max_query_age_seconds' -Encoding utf8NoBOM
+  Set-Content -LiteralPath $activityPath -Value 'timestamp_utc,application_name,operation,state,wait_event_type,wait_event,connections,max_xact_age_seconds,max_query_age_seconds' -Encoding utf8NoBOM
   $process = Start-Process -FilePath 'node' -ArgumentList @('scripts/performance/user-flow-bench.mjs') -WorkingDirectory $workspace -PassThru -WindowStyle Hidden -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
   $lastProgress = [DateTime]::UtcNow
   while (-not $process.HasExited) {

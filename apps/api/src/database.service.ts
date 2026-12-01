@@ -33,9 +33,20 @@ export class DatabaseService implements OnApplicationShutdown {
   private instrumentClient(client: PoolClient): void {
     const originalQuery = client.query;
     client.query = new Proxy(originalQuery, {
-      apply: (target, _thisArgument, argumentsList: Parameters<PoolClient["query"]>) =>
-        this.measureQuery(() => Reflect.apply(target, client, argumentsList))
+      apply: (target, _thisArgument, argumentsList: Parameters<PoolClient["query"]>) => {
+        const taggedArguments = this.tagQuery(argumentsList);
+        return this.measureQuery(() => Reflect.apply(target, client, taggedArguments));
+      }
     });
+  }
+
+  private tagQuery(argumentsList: Parameters<PoolClient["query"]>): Parameters<PoolClient["query"]> {
+    const operation = databaseQueryContext.getStore()?.operation;
+    const [query, ...remainingArguments] = argumentsList;
+    if (!operation || typeof query !== "string") return argumentsList;
+
+    // El sondeo de auditoría extrae esta etiqueta fija de controlador/método/fase desde pg_stat_activity.query.
+    return [`/*t32:${operation}*/ ${query}`, ...remainingArguments] as Parameters<PoolClient["query"]>;
   }
 
   private measureQuery<T>(execute: () => T): T {

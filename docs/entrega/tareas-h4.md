@@ -41,6 +41,16 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Informe de rendimiento y tablas agregadas.
 
+### T32-02 · Atribuir esperas PostgreSQL y validar instancia representativa
+
+**Entrada.** Hallazgo T32-02 del [informe de rendimiento](../evidencia/t32/informe.md#decisión-y-trabajo-pendiente). La atribución SQL del overlay de auditoría es optativa y está desactivada por defecto.
+
+**Entrega.** Etiquetar consultas activas solo con el controlador, método y fase validados; derivar la etiqueta de `pg_stat_activity` sin exportar texto SQL ni valores. Ejecutar el mismo perfil en una instancia aislada con CPU, memoria, disco, proxy y límites registrados como representativos de la topología prevista.
+
+**Aceptación.** El informe distingue consultas activas etiquetadas, esperas observadas por operación, actividad sin etiqueta y ventanas sin waits. No se afirma una correlación cuando el muestreo no capturó eventos. Se conservan tres ejecuciones comparables, configuración/versión y recursos; las credenciales se obtienen fuera del repositorio. La instancia y sus cuotas están acordadas y documentadas antes del ensayo.
+
+**Evidencia.** [Artefactos T32 y dictamen](../evidencia/t32/informe.md), NDJSON por ejecución, CSV de recursos/esperas y JSON de llamadas PostgreSQL agregado.
+
 ### T32-03 · Corregir exportación PDF de ficha con foto
 
 **Entrada.** Hallazgo T32-03 del [informe de rendimiento](../evidencia/t32/informe.md#retencion-y-exportacion-con-trafico-concurrente).

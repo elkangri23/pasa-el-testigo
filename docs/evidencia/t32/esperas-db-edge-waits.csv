@@ -1,0 +1,18 @@
+timestamp_utc,application_name,operation,state,wait_event_type,wait_event,connections,max_xact_age_seconds,max_query_age_seconds
+2026-12-01T05:50:38.7622790Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T05:50:38.7622790Z,,no_aplica,idle in transaction,Client,ClientRead,1,0.173515,0
+2026-12-01T05:50:47.6978488Z,,no_aplica,idle,Client,ClientRead,3,0,0
+2026-12-01T05:50:56.6385091Z,,HandoffsController.publish@sin_fase,active,,,1,0.004644,0.000359
+2026-12-01T05:50:56.6385091Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T05:51:05.4174917Z,,HandoffsController.publishChanges@sin_fase,active,,,1,0.011455,0.000364
+2026-12-01T05:51:05.4174917Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T05:51:14.2319844Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T05:51:22.7583108Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T05:51:31.2258832Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T05:51:40.0006701Z,,HandoffsController.preview@pico-sostenido,active,,,1,0.007759,0.000545
+2026-12-01T05:51:40.0006701Z,,no_aplica,idle,Client,ClientRead,3,0,0
+2026-12-01T05:51:48.9455781Z,,no_aplica,idle,Client,ClientRead,4,0,0
+2026-12-01T05:51:57.7319649Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T05:52:06.4514926Z,,no_aplica,idle,Client,ClientRead,3,0,0
+2026-12-01T05:52:14.9602505Z,,no_aplica,idle,Client,ClientRead,2,0,0
+2026-12-01T05:52:23.4989304Z,,no_aplica,idle,Client,ClientRead,2,0,0

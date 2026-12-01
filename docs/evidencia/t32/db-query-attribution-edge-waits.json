@@ -1,0 +1,277 @@
+{
+  "kind": "database-query-attribution",
+  "operations": [
+    {
+      "operation": "AppController.getReadiness@sin_fase",
+      "calls": 13,
+      "errors": 0,
+      "totalMs": 2.19,
+      "averageMs": 0.17,
+      "maxMs": 0.25
+    },
+    {
+      "operation": "AuthController.requestRegistration@sin_fase",
+      "calls": 16,
+      "errors": 0,
+      "totalMs": 4.48,
+      "averageMs": 0.28,
+      "maxMs": 1.31
+    },
+    {
+      "operation": "AuthController.verifyRegistration@sin_fase",
+      "calls": 48,
+      "errors": 0,
+      "totalMs": 98.61,
+      "averageMs": 2.05,
+      "maxMs": 23.85
+    },
+    {
+      "operation": "CardsController.create@sin_fase",
+      "calls": 320,
+      "errors": 0,
+      "totalMs": 61.02,
+      "averageMs": 0.19,
+      "maxMs": 0.72
+    },
+    {
+      "operation": "CardsController.list@1",
+      "calls": 60,
+      "errors": 0,
+      "totalMs": 7.89,
+      "averageMs": 0.13,
+      "maxMs": 0.37
+    },
+    {
+      "operation": "CardsController.list@pico-rampa-1",
+      "calls": 54,
+      "errors": 0,
+      "totalMs": 8.2,
+      "averageMs": 0.15,
+      "maxMs": 0.3
+    },
+    {
+      "operation": "CardsController.list@pico-recuperacion",
+      "calls": 60,
+      "errors": 0,
+      "totalMs": 8.02,
+      "averageMs": 0.13,
+      "maxMs": 0.3
+    },
+    {
+      "operation": "CardsController.list@pico-sostenido",
+      "calls": 270,
+      "errors": 0,
+      "totalMs": 38.85,
+      "averageMs": 0.14,
+      "maxMs": 0.34
+    },
+    {
+      "operation": "CardsController.update@sin_fase",
+      "calls": 1776,
+      "errors": 0,
+      "totalMs": 231.6,
+      "averageMs": 0.13,
+      "maxMs": 0.96
+    },
+    {
+      "operation": "fuera_de_peticion",
+      "calls": 78,
+      "errors": 0,
+      "totalMs": 75.9,
+      "averageMs": 0.97,
+      "maxMs": 10.71
+    },
+    {
+      "operation": "HandoffsController.create@sin_fase",
+      "calls": 1200,
+      "errors": 0,
+      "totalMs": 572.04,
+      "averageMs": 0.48,
+      "maxMs": 17.55
+    },
+    {
+      "operation": "HandoffsController.preview@1",
+      "calls": 220,
+      "errors": 0,
+      "totalMs": 112.51,
+      "averageMs": 0.51,
+      "maxMs": 3.08
+    },
+    {
+      "operation": "HandoffsController.preview@pico-rampa-1",
+      "calls": 198,
+      "errors": 0,
+      "totalMs": 109.18,
+      "averageMs": 0.55,
+      "maxMs": 2.59
+    },
+    {
+      "operation": "HandoffsController.preview@pico-recuperacion",
+      "calls": 220,
+      "errors": 0,
+      "totalMs": 147.05,
+      "averageMs": 0.67,
+      "maxMs": 10.24
+    },
+    {
+      "operation": "HandoffsController.preview@pico-sostenido",
+      "calls": 990,
+      "errors": 0,
+      "totalMs": 842.44,
+      "averageMs": 0.85,
+      "maxMs": 39.62
+    },
+    {
+      "operation": "HandoffsController.preview@sin_fase",
+      "calls": 1628,
+      "errors": 0,
+      "totalMs": 941.88,
+      "averageMs": 0.58,
+      "maxMs": 3.96
+    },
+    {
+      "operation": "HandoffsController.previewChanges@sin_fase",
+      "calls": 2886,
+      "errors": 0,
+      "totalMs": 1479.64,
+      "averageMs": 0.51,
+      "maxMs": 5.82
+    },
+    {
+      "operation": "HandoffsController.publish@sin_fase",
+      "calls": 2072,
+      "errors": 0,
+      "totalMs": 1457.38,
+      "averageMs": 0.7,
+      "maxMs": 8.35
+    },
+    {
+      "operation": "HandoffsController.publishChanges@1",
+      "calls": 360,
+      "errors": 0,
+      "totalMs": 171.67,
+      "averageMs": 0.48,
+      "maxMs": 3.21
+    },
+    {
+      "operation": "HandoffsController.publishChanges@pico-rampa-1",
+      "calls": 324,
+      "errors": 0,
+      "totalMs": 210.5,
+      "averageMs": 0.65,
+      "maxMs": 5.1
+    },
+    {
+      "operation": "HandoffsController.publishChanges@pico-recuperacion",
+      "calls": 360,
+      "errors": 0,
+      "totalMs": 254.08,
+      "averageMs": 0.71,
+      "maxMs": 22.38
+    },
+    {
+      "operation": "HandoffsController.publishChanges@pico-sostenido",
+      "calls": 1620,
+      "errors": 0,
+      "totalMs": 1283.27,
+      "averageMs": 0.79,
+      "maxMs": 25.32
+    },
+    {
+      "operation": "HandoffsController.publishChanges@sin_fase",
+      "calls": 5328,
+      "errors": 0,
+      "totalMs": 3350.34,
+      "averageMs": 0.63,
+      "maxMs": 76.46
+    },
+    {
+      "operation": "HandoffsController.summary@1",
+      "calls": 240,
+      "errors": 0,
+      "totalMs": 28.79,
+      "averageMs": 0.12,
+      "maxMs": 0.27
+    },
+    {
+      "operation": "HandoffsController.summary@pico-rampa-1",
+      "calls": 216,
+      "errors": 0,
+      "totalMs": 41.15,
+      "averageMs": 0.19,
+      "maxMs": 4.02
+    },
+    {
+      "operation": "HandoffsController.summary@pico-recuperacion",
+      "calls": 240,
+      "errors": 0,
+      "totalMs": 32.77,
+      "averageMs": 0.14,
+      "maxMs": 0.33
+    },
+    {
+      "operation": "HandoffsController.summary@pico-sostenido",
+      "calls": 1080,
+      "errors": 0,
+      "totalMs": 155.74,
+      "averageMs": 0.14,
+      "maxMs": 0.71
+    },
+    {
+      "operation": "HandoffsController.updateSelections@sin_fase",
+      "calls": 1440,
+      "errors": 0,
+      "totalMs": 713.59,
+      "averageMs": 0.5,
+      "maxMs": 5.05
+    },
+    {
+      "operation": "InvitationsController.confirmReceipt@1",
+      "calls": 140,
+      "errors": 0,
+      "totalMs": 102.57,
+      "averageMs": 0.73,
+      "maxMs": 2.83
+    },
+    {
+      "operation": "InvitationsController.confirmReceipt@pico-rampa-1",
+      "calls": 126,
+      "errors": 0,
+      "totalMs": 106.35,
+      "averageMs": 0.84,
+      "maxMs": 3.65
+    },
+    {
+      "operation": "InvitationsController.confirmReceipt@pico-recuperacion",
+      "calls": 140,
+      "errors": 0,
+      "totalMs": 155.86,
+      "averageMs": 1.11,
+      "maxMs": 9.79
+    },
+    {
+      "operation": "InvitationsController.confirmReceipt@pico-sostenido",
+      "calls": 630,
+      "errors": 0,
+      "totalMs": 670.76,
+      "averageMs": 1.06,
+      "maxMs": 35.58
+    },
+    {
+      "operation": "InvitationsController.requestChallenge@sin_fase",
+      "calls": 1184,
+      "errors": 0,
+      "totalMs": 849.73,
+      "averageMs": 0.72,
+      "maxMs": 4.34
+    },
+    {
+      "operation": "InvitationsController.verify@sin_fase",
+      "calls": 1036,
+      "errors": 0,
+      "totalMs": 742.01,
+      "averageMs": 0.72,
+      "maxMs": 8.28
+    }
+  ]
+}
