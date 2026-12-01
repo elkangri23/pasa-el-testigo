@@ -208,6 +208,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06o](../evidencia/t31/informe.md#actualizacion-t31-06o-teclado-en-rutas-publicas).
 
+### T31-06p · Recorrer con teclado acceso y destinatario
+
+**Entrada.** T31-06/A09, criterios WCAG 2.1.1, 2.4.3, 2.4.7 y 2.4.11; rutas de acceso/recuperación del [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** En el build de producción, recorrer con Tab `/acceso`, `/recuperar`, `/restablecer` sin token, `/confirmar-correo` sin token y `/invitacion` sin sesión. Registrar orden, nombre del control, foco visible, elementos fuera del viewport y trampas a 1280 × 900 y 320 × 800 CSS px. No enviar formularios ni usar credenciales reales.
+
+**Aceptación.** En cada estado ensayado, la secuencia respeta el orden de lectura, todos los controles alcanzados muestran foco visible y permanecen dentro del viewport a 320 px CSS. No se observa una trampa ni desbordamiento de página. Las limitaciones de estado anónimo y de lector de pantalla quedan registradas.
+
+**Estado actual.** Hecha localmente sobre `main` `01ca5d4`, build de producción de Next.js, Chromium DevTools a 1280 × 900 y 320 × 800 CSS px. En las cinco rutas el orden fue estable y cada parada cumplió `:focus-visible`. A 320 px, todos los objetivos enfocados quedaron dentro del viewport y `documentElement.scrollWidth` coincidió con `clientWidth` (320 px). Los enlaces usan foco nativo `1px auto`; campos y botones, contorno sólido de 3 px. No se activaron botones ni se introdujeron datos. Lector de pantalla, navegación inversa y estados autenticados siguen pendientes; A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06p](../evidencia/t31/informe.md#actualizacion-t31-06p-teclado-en-acceso-y-destinatario).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
