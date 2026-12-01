@@ -703,7 +703,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** Informe de rendimiento y tablas agregadas.
 
-**Bloqueo vigente.** La [PR #59](https://github.com/elkangri23/pasa-el-testigo/pull/59) contiene el ensayo local y una ficha de entorno, pero queda pendiente acordar una instancia representativa. T32-05 revalidó las [tarifas oficiales](../evidencia/t32/opciones-entorno.md): Scaleway Dedibox VPS PRO-2-M cuesta 17,49 €/mes antes de impuestos (13,99 € en promoción hasta el 2026-12-07); OVHcloud VPS-2 cuesta 7,21 € + IVA o 8,72 € IVA incluido. La comparativa propone Scaleway Madrid como referencia para decidir, no como compra aprobada: la página pública no confirma la disponibilidad del PRO-2-M en esa región y la oferta de OVHcloud no identifica la ciudad concreta. La persona responsable debe confirmar proveedor/plan, vCPU, RAM, almacenamiento, región, topología prevista de API/base de datos/proxy y coste final. No se debe inferir representatividad a partir de Docker local ni incluir credenciales en la ficha pública.
+**Bloqueo vigente.** La [PR #59](https://github.com/elkangri23/pasa-el-testigo/pull/59) contiene el ensayo local y una ficha de entorno, pero queda pendiente acordar una instancia representativa. T32-05 revalidó las [tarifas oficiales](../evidencia/t32/opciones-entorno.md): Scaleway Dedibox VPS PRO-2-M cuesta 17,49 €/mes antes de impuestos (13,99 € en promoción hasta el 2026-12-07); OVHcloud VPS-2 cuesta 7,21 € + IVA o 8,72 € IVA incluido. La comparativa propone Scaleway Madrid como referencia para decidir, no como compra aprobada: la página pública no confirma la disponibilidad del PRO-2-M en esa región y la oferta de OVHcloud no identifica la ciudad concreta. T32-06 añade una línea base de subida autorizada en Docker local, que no se considera entorno representativo. La persona responsable debe confirmar proveedor/plan, vCPU, RAM, almacenamiento, región, topología prevista de API/base de datos/proxy y coste final. No se debe inferir representatividad a partir de Docker local ni incluir credenciales en la ficha pública.
 
 ### T32-04 · Evitar consultas repetidas al autorizar fotos
 
@@ -728,6 +728,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 **Estado actual.** Revalidado el 2026-12-01. Scaleway publica el Dedibox VPS PRO-2-M (4 vCPU, 8 GB, 125 GB NVMe, 500 Mbit/s) a 17,49 €/mes antes de impuestos y una oferta de 13,99 €/mes antes de impuestos hasta el 7 de diciembre de 2026. La página de producto lista Madrid y el rango PRO en más de 20 ubicaciones, pero no confirma públicamente la disponibilidad de ese modelo exacto en Madrid. OVHcloud publica el VPS-2 (4 vCores, 8 GB, 75 GB NVMe) a 7,21 €/mes + IVA o 8,72 €/mes con IVA. No se contrató nada; T32-02 sigue bloqueada hasta que la persona responsable elija plan, confirme disponibilidad/región y topología, y acepte el coste final.
 
 **Evidencia.** [Comparativa de entorno](../evidencia/t32/opciones-entorno.md) · [Informe T32-05](../evidencia/t32/informe.md#actualizacion-t32-05-revalidar-costes-y-disponibilidad).
+
+### T32-06 · Medir la subida autorizada de fotos tras T32-04
+
+**Entrada.** T32-04, el benchmark sintético [user-flow-bench.mjs](../../scripts/performance/user-flow-bench.mjs) y la falta de mediciones posteriores al cambio de autorización.
+
+**Entrega.** Ejecutar la matriz de JPEG, PNG y WebP para 100 KiB, 1 MiB, 4 MiB y el máximo permitido menos 1 KiB, con tres repeticiones por combinación. Medir subida autenticada y descarga autorizada. Probar también el rechazo de un archivo por encima del límite. Usar cuentas e imágenes sintéticas y un almacenamiento de fotos aislado del desarrollo habitual.
+
+**Aceptación.** Las 36 subidas responden 201, sus descargas autorizadas 200 y la muestra de tamaño excesivo 413. Registrar medianas y rangos por combinación, configuración y límites del ensayo. Declarar los resultados como línea base local, sin p95 ni afirmaciones de producción cuando no haya suficientes muestras o entorno representativo. Mantener T32-02 bloqueada hasta medir en infraestructura seleccionada.
+
+**Estado actual.** Muestra local realizada sobre la revisión `5823a91` en un proyecto Compose aislado: 36 subidas sintéticas autenticadas, 36 lecturas autorizadas y un rechazo por tamaño; tres muestras por cada formato/tamaño. Las imágenes de laboratorio son muy compresibles; no se midieron CPU/memoria del servidor con una serie temporal. La evidencia no sustituye la medición del VPS ni desbloquea T32-02.
+
+**Evidencia.** [Actualización T32-06](../evidencia/t32/informe.md#actualizacion-t32-06-subida-autorizada-de-fotos-en-laboratorio-local).
 
 <a id="t33"></a>
 ## T33 · Resolver salida de la v1
