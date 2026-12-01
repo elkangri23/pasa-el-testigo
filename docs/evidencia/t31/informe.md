@@ -307,6 +307,27 @@ En las cinco rutas públicas informativas, los enlaces y el enlace para saltar a
 
 **Comprobaciones:** salida local de producción y Chromium DevTools; seis rutas × dos viewports; 42 paradas por viewport; cero paradas sin `:focus-visible`; cero mediciones bajo 3:1; documento de ancho 320 px en viewport móvil.
 
+## Actualización T31-06v · navegación inversa en rutas públicas
+
+**Fecha:** 01-12-2026. **Revisión del código:** `main` `e614114` (sin cambios de interfaz desde `f4c487b`). **Entorno:** salida de producción local de Next.js (`apps/web/.next`); Chromium DevTools; viewports 1280 × 900 y 320 × 800 CSS px.
+
+Se recorrieron con Tab y después con Mayús+Tab `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad`, `/cookies` e `/invitacion` sin sesión. No se activaron controles ni se enviaron datos:
+
+| Ruta/estado | Paradas a 1280 × 900 | Paradas a 320 × 800 | Orden inverso coincide | Trampa/salto inesperado |
+|---|---:|---:|---|---|
+| `/` | 7 | 7 | Sí | Ninguno |
+| `/ayuda` | 7 | 7 | Sí | Ninguno |
+| `/preguntas-frecuentes` | 8 | 8 | Sí | Ninguno |
+| `/privacidad` | 9 | 9 | Sí | Ninguno |
+| `/cookies` | 9 | 9 | Sí | Ninguno |
+| `/invitacion` sin sesión | 2 | 2 | Sí | Ninguno |
+
+En cada ruta, las paradas de Mayús+Tab fueron exactamente el orden inverso de las observadas con Tab. La región desplazable de `/cookies` se incluyó como parada de teclado. En viewport móvil emulado, `documentElement.scrollWidth` fue 320 px en todas las rutas.
+
+**Límites:** verificación de secuencia de foco por teclado en seis rutas públicas y estados anónimos; no cubre rutas autenticadas, lector de pantalla, activación de controles, zoom nativo ni todo el contenido dinámico. No certifica WCAG; A09 permanece parcial.
+
+**Comprobaciones:** salida local de producción y Chromium DevTools; seis rutas × dos viewports; 42 paradas por viewport recorridas hacia delante y atrás; el orden inverso coincidió en las doce combinaciones; cero trampas o saltos inesperados.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
