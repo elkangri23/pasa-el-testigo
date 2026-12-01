@@ -648,3 +648,15 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 **Comprobación.** El build web pasó en la PR [#149](https://github.com/elkangri23/pasa-el-testigo/pull/149). La comprobación de runtime se repitió el 2026-12-01 sobre `main` `b21a401`, en Chromium 158 para Windows, en `/relevos`, con una cuenta sintética sin relevos y viewport 1249 × 1221 CSS px. El snapshot completo de accesibilidad expuso `group "Filtrar relevos"` con cinco botones. «Borradores (0)» comenzó con `aria-pressed=true`; al seleccionar «Todos (0)», ese botón pasó a `true` y los otros cuatro a `false`. Lighthouse móvil sobre la instantánea del servidor de desarrollo puntuó accesibilidad 100 (32 comprobaciones aprobadas, 0 fallidas). La cuenta se suprimió y se eliminó su mensaje sintético de Mailpit.
 
 **Límites.** El Lighthouse se ejecutó sobre servidor de desarrollo y no equivale a revisión de producción. No se usó lector de pantalla, no se evaluaron anuncios hablados ni se cubrieron otras rutas o estados. La evidencia valida esta agrupación y estos controles, no la conformidad del producto. T31-06/A09 permanece parcial.
+
+## Actualización T31-06ae · reflow y teclado en filtros de relevos
+
+**Alcance y entorno.** El 2026-12-01 se compiló y sirvió el build de producción de `main` `8fcdfd8`; la API local existente se usó con una cuenta sintética verificada y sin relevos. Chromium 158 en Windows emuló un viewport de 320 × 800 px CSS, escala 1, sin emular pantalla táctil. La revisión se limitó a `/relevos`, su navegación y sus filtros.
+
+**Reflow y objetivos.** `innerWidth` fue 320 px; `documentElement.clientWidth`, `documentElement.scrollWidth` y `body.scrollWidth` fueron 305 px por la barra vertical. `scrollX` se mantuvo en 0. El grupo de filtros quedó dentro del área visible, ocupó tres filas y los cinco botones midieron 48 px de alto. No se observó desbordamiento horizontal.
+
+**Teclado y estados.** Desde el cuerpo, Tab recorrió «Saltar al contenido», Inicio, Fichas, Relevos, Cuenta, Borradores, Próximos, Activos, Completados, Todos y Nuevo relevo puntual. Mayús+Tab recorrió los filtros en el orden inverso. El foco de cada filtro se calculó como contorno sólido de 3 px. Enter y Espacio activaron «Próximos»; después de cada activación fue el único botón con `aria-pressed=true`.
+
+**Resultado adicional.** Lighthouse móvil en modo snapshot del build de producción puntuó accesibilidad 100 (32 comprobaciones aprobadas, 0 fallidas). No aparecieron fallos que requirieran cambios de código en este alcance.
+
+**Limpieza y límites.** Se suprimió la cuenta sintética, se eliminó su mensaje de Mailpit y se detuvo el servidor web local. La emulación no es una prueba en dispositivo físico y no cambia el zoom nativo; no se usó lector de pantalla ni se revisaron las demás rutas/estados de A09. T31-06/A09 continúa parcial y no se declara conformidad WCAG.

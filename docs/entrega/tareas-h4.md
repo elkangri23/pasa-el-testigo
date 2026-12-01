@@ -388,6 +388,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ad](../evidencia/t31/informe.md#actualizacion-t31-06ad-grupo-de-filtros-de-relevos).
 
+### T31-06ae · Revisar reflow y teclado en los filtros de relevos
+
+**Entrada.** T31-06/A09, criterios WCAG 2.2 1.4.10, 2.1.1, 2.4.3, 2.4.7 y 2.5.8; ruta autenticada `/relevos` y filtros registrados en [T31-06ad](#t31-06ad).
+
+**Entrega.** En el build de producción y con una cuenta sin datos de relevo, revisar `/relevos` a 320 × 800 px CSS. Medir reflow y desbordamiento, recorrer controles con Tab y Mayús+Tab, inspeccionar foco visible y activar filtros con Enter y Espacio. No probar acciones destructivas ni usar datos reales.
+
+**Aceptación.** El documento no tiene desbordamiento horizontal; el foco sigue el orden del DOM y queda visible en todos los controles comprobados; los filtros se ajustan al ancho disponible, conservan un objetivo táctil de al menos 24 × 24 px CSS y al activar un filtro con teclado solo ese botón expone `aria-pressed=true`. Registrar navegador, viewport, build, resultado y limitaciones.
+
+**Estado actual.** Completada el 2026-12-01 sobre el build de producción de `main` `8fcdfd8`, Chromium 158 en Windows. A 320 × 800 px CSS, `clientWidth`, `scrollWidth` y `body.scrollWidth` midieron 305 px por la barra vertical; `scrollX` fue 0. Los cinco filtros ocuparon tres filas y midieron 48 px de alto. Tab recorrió salto al contenido, navegación, filtros y acción; Mayús+Tab recorrió los filtros en orden inverso. Enter y Espacio cambiaron el filtro y su estado exclusivo. El foco de los filtros fue visible con contorno sólido de 3 px. Lighthouse móvil obtuvo 100 en accesibilidad (32 aprobadas, 0 fallidas). Sin hallazgos que requirieran cambio de código; T31-06/A09 continúa parcial.
+
+**Evidencia.** [Actualización T31-06ae](../evidencia/t31/informe.md#actualizacion-t31-06ae-reflow-y-teclado-en-filtros-de-relevos).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
