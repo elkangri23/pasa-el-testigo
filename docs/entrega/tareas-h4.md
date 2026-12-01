@@ -336,7 +336,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El build de producción compila; las rutas seleccionadas no presentan fallos Lighthouse de accesibilidad; un error corregido ya no permanece expuesto como alerta; el estado exitoso se anuncia sin mover el foco; la vista de relevo no produce desbordamiento horizontal a 320 px CSS; el informe identifica expresamente lo que no se ha probado y mantiene T31-06/A09 parcial.
 
-**Estado actual.** Implementación en revisión en la rama `audit/t31-06z-auditoria-wcag`. El build terminó correctamente y la auditoría dinámica repetida obtuvo 100 en accesibilidad. Pendiente completar revisión del diff, integración y limpieza de rama conforme al flujo de Git.
+**Estado actual.** Aceptación completada en la rama `audit/t31-06z-auditoria-wcag`, PR [#116](https://github.com/elkangri23/pasa-el-testigo/pull/116). El build terminó correctamente, `git diff --check` no encontró errores y Lighthouse dio 100 en accesibilidad en las rutas seleccionadas y en la auditoría dinámica repetida. La evidencia mantiene explícitos los recorridos no realizados; esta subtarea no cierra T31-06/A09.
 
 **Evidencia.** [Actualización T31-06z](../evidencia/t31/informe.md#actualizacion-t31-06z-auditoria-wcag-sobre-main).
 
