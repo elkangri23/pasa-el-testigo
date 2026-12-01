@@ -228,7 +228,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Los controles ensayados exponen nombres y roles coherentes con sus etiquetas visibles; la ayuda de contraseña de registro y los estados de campos/botones aparecen asociados; el error de enlace ausente se expone como alerta. La evidencia distingue el árbol de Chromium de la escucha con un lector de pantalla y no afirma conformidad.
 
-**Estado actual.** Hecha localmente sobre `main` `b922ae2`, build de producción de Next.js y árbol de accesibilidad de Chromium DevTools. Los cinco estados expusieron los nombres esperados para enlaces, títulos, campos y botones. La contraseña de registro incluye su descripción y requisito; el botón de cambio de contraseña aparece deshabilitado sin token; el enlace ausente se presenta como alerta. No se enviaron formularios ni datos. No se utilizó un lector de pantalla; A09 permanece parcial.
+**Estado actual.** Hecha e integrada mediante PR [#94](https://github.com/elkangri23/pasa-el-testigo/pull/94), merge `30c2488`. La revisión de producción sobre `main` `b922ae2` mostró los nombres esperados para enlaces, títulos, campos y botones. La contraseña de registro incluye su descripción y requisito; el botón de cambio de contraseña aparece deshabilitado sin token; el enlace ausente se presenta como alerta. No se enviaron formularios ni datos. No se utilizó un lector de pantalla; A09 permanece parcial.
 
 **Evidencia.** [Actualización T31-06q](../evidencia/t31/informe.md#actualizacion-t31-06q-arbol-accesible-de-cuenta).
 
