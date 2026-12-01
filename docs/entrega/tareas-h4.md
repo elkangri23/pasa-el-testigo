@@ -49,6 +49,8 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El informe distingue consultas activas etiquetadas, esperas observadas por operación, actividad sin etiqueta y ventanas sin waits. No se afirma una correlación cuando el muestreo no capturó eventos. Se conservan tres ejecuciones comparables, configuración/versión y recursos; las credenciales se obtienen fuera del repositorio. La instancia y sus cuotas están acordadas y documentadas antes del ensayo.
 
+**Estado actual.** La atribución local está demostrada. Bloqueada hasta que la persona responsable seleccione la instancia y complete la [ficha de entorno representativo](../evidencia/t32/plantilla-entorno-representativo.md); no se tratará un perfil sintético como sustituto.
+
 **Evidencia.** [Artefactos T32 y dictamen](../evidencia/t32/informe.md), NDJSON por ejecución, CSV de recursos/esperas y JSON de llamadas PostgreSQL agregado.
 
 ### T32-03 · Corregir exportación PDF de ficha con foto
