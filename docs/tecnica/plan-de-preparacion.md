@@ -1,6 +1,6 @@
 # Arquitectura y preparación
 
-La arquitectura aprobada utiliza Next.js y NestJS en TypeScript, PostgreSQL, contratos compartidos, pnpm y Docker Compose. La API REST versionada parte de /api/v1 y se documentará con OpenAPI. Resend es el proveedor de correo previsto. [Especificación §12](../../Pasa_el_Testigo_Especificacion.md)
+La arquitectura aprobada utiliza Next.js y NestJS en TypeScript, PostgreSQL, contratos compartidos, pnpm y Docker Compose. La API REST versionada parte de /api/v1 y se documentará con OpenAPI. El transporte de correo es SMTP configurable: Mailpit en desarrollo y el proveedor SMTP que seleccione la persona responsable para la instancia, conforme a [ADR-008](../adr/008-avisos.md). [Especificación §12](../../Pasa_el_Testigo_Especificacion.md)
 
 | Componente propuesto | Responsabilidad | Entrega a otro componente |
 |---|---|---|
