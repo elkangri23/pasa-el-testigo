@@ -220,6 +220,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06p](../evidencia/t31/informe.md#actualizacion-t31-06p-teclado-en-acceso-y-destinatario).
 
+### T31-06q · Verificar nombres y estados en el árbol accesible de cuenta
+
+**Entrada.** T31-06/A09, criterios WCAG 1.3.1, 3.3.2, 4.1.2 y 4.1.3; vistas anónimas de acceso y recuperación del [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** Inspeccionar en el build de producción el árbol de accesibilidad de `/acceso`, `/crear-cuenta`, `/recuperar`, `/restablecer` sin token y `/confirmar-correo` sin token. Registrar roles, nombres, descripciones, estados requeridos/deshabilitados y el aviso visible. No enviar formularios ni usar credenciales reales.
+
+**Aceptación.** Los controles ensayados exponen nombres y roles coherentes con sus etiquetas visibles; la ayuda de contraseña de registro y los estados de campos/botones aparecen asociados; el error de enlace ausente se expone como alerta. La evidencia distingue el árbol de Chromium de la escucha con un lector de pantalla y no afirma conformidad.
+
+**Estado actual.** Hecha localmente sobre `main` `b922ae2`, build de producción de Next.js y árbol de accesibilidad de Chromium DevTools. Los cinco estados expusieron los nombres esperados para enlaces, títulos, campos y botones. La contraseña de registro incluye su descripción y requisito; el botón de cambio de contraseña aparece deshabilitado sin token; el enlace ausente se presenta como alerta. No se enviaron formularios ni datos. No se utilizó un lector de pantalla; A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06q](../evidencia/t31/informe.md#actualizacion-t31-06q-arbol-accesible-de-cuenta).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
