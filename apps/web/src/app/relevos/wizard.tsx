@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001/api/v1";
+const missingSelectionError = "Elige al menos un campo para cada destinatario.";
 type Card = { id: string; category: "pet" | "person" | "space" | "item"; name: string; subtype: string };
 type ExchangeRow = { item: string; status: "carry" | "return" | "stays" | "forgotten"; location: string };
 type Exchange = Record<string, { note: string; belongings: ExchangeRow[] }>;
@@ -455,19 +456,21 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
 
   function toggleField(recipientId: string, cardId: string, field: string) {
     setPreview(null);
-    setSelections((current) => {
-      const cardsForRecipient = [...(current[recipientId] ?? [])];
-      const index = cardsForRecipient.findIndex((entry) => entry.cardId === cardId);
-      const selectedCard = index >= 0 ? cardsForRecipient[index] : { cardId, fields: [], importantFields: [] };
-      const selected = [...selectedCard.fields];
-      const fields = selected.includes(field) ? selected.filter((value) => value !== field) : [...selected, field];
-      if (fields.length) {
-        const importantFields = selectedCard.importantFields.filter((value) => fields.includes(value));
-        if (index >= 0) cardsForRecipient[index] = { cardId, fields, importantFields };
-        else cardsForRecipient.push({ cardId, fields, importantFields });
-      } else if (index >= 0) cardsForRecipient.splice(index, 1);
-      return { ...current, [recipientId]: cardsForRecipient };
-    });
+    const cardsForRecipient = [...(selections[recipientId] ?? [])];
+    const index = cardsForRecipient.findIndex((entry) => entry.cardId === cardId);
+    const selectedCard = index >= 0 ? cardsForRecipient[index] : { cardId, fields: [], importantFields: [] };
+    const selected = [...selectedCard.fields];
+    const fields = selected.includes(field) ? selected.filter((value) => value !== field) : [...selected, field];
+    if (fields.length) {
+      const importantFields = selectedCard.importantFields.filter((value) => fields.includes(value));
+      if (index >= 0) cardsForRecipient[index] = { cardId, fields, importantFields };
+      else cardsForRecipient.push({ cardId, fields, importantFields });
+    } else if (index >= 0) cardsForRecipient.splice(index, 1);
+    const nextSelections = { ...selections, [recipientId]: cardsForRecipient };
+    setSelections(nextSelections);
+    if (error === missingSelectionError && recipients.every((recipient) => (nextSelections[recipient.id ?? ""] ?? []).length > 0)) {
+      setError("");
+    }
   }
 
   function toggleImportantField(recipientId: string, cardId: string, field: string) {
@@ -486,7 +489,7 @@ export default function HandoffWizard({ handoffId, initialStep = 1 }: { handoffI
   async function generatePreview() {
     if (!id || !selectedRecipientId) return;
     if (recipients.some((recipient) => !(selections[recipient.id ?? ""]?.length))) {
-      setError("Elige al menos un campo para cada destinatario.");
+      setError(missingSelectionError);
       return;
     }
     setBusy(true);
