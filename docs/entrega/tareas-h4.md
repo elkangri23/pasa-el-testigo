@@ -84,7 +84,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El rechazo de login mantiene mensaje genérico en `role=alert`; recuperación responde con el mismo estado neutral para correo existente o inexistente mediante `role=status`. El control de envío no desaparece del orden de foco mientras está ocupado, y el estado de ocupado impide duplicar solicitudes. Documentar navegador, viewport, condiciones de red y datos sintéticos; no presentar el árbol accesible como sustituto de un lector de pantalla.
 
-**Estado actual.** Corregido en esta rama: los botones de envío conservan el foco con `aria-disabled` y los manejadores ignoran otro envío mientras están ocupados. Chromium, viewport 320 × 800 y Slow 3G confirmaron foco en el botón y el anuncio genérico/neutro correspondiente. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 permanece parcial.
+**Estado actual.** Corregido en [PR #70](https://github.com/elkangri23/pasa-el-testigo/pull/70), merge `e1cec4f`: los botones de envío conservan el foco con `aria-disabled` y los manejadores ignoran otro envío mientras están ocupados. Chromium, viewport 320 × 800 y Slow 3G confirmaron foco en el botón y el anuncio genérico/neutro correspondiente. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 permanece parcial.
 
 **Evidencia.** [Actualización T31-06e](../evidencia/t31/informe.md#actualizacion-t31-06e-errores-y-foco-en-accesorecuperacion).
 
