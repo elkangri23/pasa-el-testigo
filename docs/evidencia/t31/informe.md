@@ -660,3 +660,13 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 **Resultado adicional.** Lighthouse móvil en modo snapshot del build de producción puntuó accesibilidad 100 (32 comprobaciones aprobadas, 0 fallidas). No aparecieron fallos que requirieran cambios de código en este alcance.
 
 **Limpieza y límites.** Se suprimió la cuenta sintética, se eliminó su mensaje de Mailpit y se detuvo el servidor web local. La emulación no es una prueba en dispositivo físico y no cambia el zoom nativo; no se usó lector de pantalla ni se revisaron las demás rutas/estados de A09. T31-06/A09 continúa parcial y no se declara conformidad WCAG.
+
+## Actualización T31-06af · formulario de ficha nueva
+
+**Hallazgo.** El 2026-12-01, en Chromium 158 para Windows, el build de producción de `main` `ac3c82f` mostró desbordamiento en `/fichas/nueva` a 320 × 800 px CSS: `documentElement.scrollWidth` y `body.scrollWidth` eran 342 px frente a un `clientWidth` de 305 px, con `scrollX=12`. El contenedor `.auth-card` se ampliaba por el ancho mínimo de la columna automática de `.auth-form`; sus campos sobresalían de la tarjeta.
+
+**Corrección.** `apps/web/src/app/styles.css` define ahora `grid-template-columns: minmax(0, 1fr)` en `.auth-form`. La columna puede reducirse al ancho disponible y sus controles ya no imponen un mínimo mayor que el formulario.
+
+**Comprobación de producción.** `pnpm --filter @relevame/web build` terminó correctamente. En el build reconstruido, `innerWidth` fue 320 px; `clientWidth`, `scrollWidth` y `body.scrollWidth` fueron 305 px por la barra vertical, con `scrollX=0`. La tarjeta ocupó 257 px y los controles Nombre, Tipo de ficha, Plantilla y Crear ficha quedaron en 207 × 48 px. El snapshot completo expuso los nombres de las etiquetas y controles. Tab recorrió Tipo de ficha, Plantilla y Crear ficha desde Nombre; los tres mostraron foco visible sólido de 3 px. Lighthouse móvil obtuvo 100 en accesibilidad (35 comprobaciones aprobadas, 0 fallidas). No se activó Crear ficha ni se guardaron datos.
+
+**Limpieza y límites.** Se suprimió la cuenta sintética, se eliminó su correo de Mailpit y se detuvo el servidor local. La revisión cubre el formulario inicial en viewport emulado, no dispositivo físico, zoom nativo, lector de pantalla, selección de cada plantilla ni todos los estados del editor. No declara conformidad global; T31-06/A09 sigue parcial.
