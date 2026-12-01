@@ -573,13 +573,13 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 ## Actualización T31-07j · auditoría automatizada de dependencias
 
-**Fecha y revisión.** 2026-12-01 · rama `ci/t31-07j-audit-dependencias`, basada en `main` `6a0151719640e92f8f4e74ceb98e483ffe87567e`.
+**Fecha y revisión.** 2026-12-01 · integrada mediante PR [#135](https://github.com/elkangri23/pasa-el-testigo/pull/135), merge `fa88e4a1e97865507f829260eff8dd3917414406`.
 
 **Motivo.** Las actualizaciones semanales de versión ya funcionan, pero no hay Dependabot alerts/security updates habilitadas. Además, el grafo de GitHub no lee actualmente el formato de dos documentos del lockfile pnpm 12. `pnpm audit` sí procesa los dos documentos del lockfile en pnpm 12 y cubre la dependencia del proyecto.
 
 **Cambio preparado.** El workflow `.github/workflows/validar-compilacion.yml` añade `pnpm audit` después del build y una ejecución semanal los martes a las 05:13 UTC. También se ejecutará en PR a `main`, push a `main` y bajo petición manual. Si el registro informa una vulnerabilidad, el job debe fallar para iniciar triage; la pipeline no modifica dependencias ni genera PR de reparación.
 
-**Verificación.** En Windows, Node 24.22.1 y pnpm 12.16.1, `pnpm audit` terminó correctamente con «No known vulnerabilities found». Pendiente de validar el job en GitHub y su primera ejecución programada.
+**Verificación.** En Windows, Node 24.22.1 y pnpm 12.16.1, `pnpm audit` terminó correctamente con «No known vulnerabilities found». El check de build + audit pasó en la PR [run #46669345699](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46669345699) y, tras integrar, en `main` [run #46669912666](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46669912666). CodeQL pasó en `main` [run #46669912682](https://github.com/elkangri23/pasa-el-testigo/actions/runs/46669912682). El primer ciclo semanal todavía no ha llegado.
 
 **Límites.** El resultado depende del registro de avisos disponible al ejecutarse; no detecta defectos del código propio, no configura alertas persistentes ni abre PR de remediación. No sustituye CodeQL, revisión ASVS, DAST ni pentest. Las alertas de Dependabot y el ajuste de check requerido en protección de rama siguen pendientes de permisos administrativos.
 

@@ -492,7 +492,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El audit inspecciona el árbol de producción y desarrollo, termina con cero vulnerabilidades conocidas o falla el check y muestra el aviso que requiere triage. Registrar que depende del registro consultado, no sustituye CodeQL/revisión independiente y no crea PR de remediación. No requiere secretos ni permisos de escritura.
 
-**Estado actual.** Preparada en `ci/t31-07j-audit-dependencias`. La ejecución local de `pnpm audit` terminó con «No known vulnerabilities found»; pendiente validar el job de CI en GitHub.
+**Estado actual.** Integrada mediante PR [#135](https://github.com/elkangri23/pasa-el-testigo/pull/135), merge `fa88e4a`. El workflow pasó en la PR y volvió a pasar en `main`, incluida la auditoría sin vulnerabilidades conocidas.
 
 **Evidencia.** [Actualización T31-07j](../evidencia/t31/informe.md#actualizacion-t31-07j-auditoria-automatizada-de-dependencias).
 
