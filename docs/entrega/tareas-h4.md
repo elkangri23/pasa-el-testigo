@@ -268,6 +268,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06t](../evidencia/t31/informe.md#actualizacion-t31-06t-contraste-del-foco-en-cuenta).
 
+### T31-06u · Medir contraste del foco en rutas públicas
+
+**Entrada.** T31-06/A09, criterios WCAG 1.4.11, 2.4.7 y 2.4.11; rutas públicas del [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** En producción, recorrer con Tab `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad`, `/cookies` e `/invitacion` sin sesión a 1280 × 900 y 320 × 800 CSS px. Registrar paradas, estilo/color del indicador de foco y contraste contra el fondo adyacente. No activar ni enviar controles.
+
+**Aceptación.** Las paradas ensayadas mantienen `:focus-visible`; el indicador no se oculta y alcanza 3:1 contra su fondo adyacente. Registrar método, ruta y estado; limitar la conclusión a la muestra recorrida.
+
+**Estado actual.** Evidencia completada en `audit/t31-06u-foco-publico`; pendiente integrar. En la salida de producción local, 42 paradas de Tab en seis rutas y dos viewports mantuvieron `:focus-visible`. El mínimo medido fue 4,55:1; el documento midió 320 px de ancho en el viewport móvil. No se activaron controles ni se enviaron datos. A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06u](../evidencia/t31/informe.md#actualizacion-t31-06u-contraste-del-foco-en-rutas-publicas).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).

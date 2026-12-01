@@ -286,6 +286,27 @@ Las 21 paradas por viewport mantuvieron `:focus-visible`. El indicador naranja d
 
 **Comprobaciones:** Chromium DevTools; Tab secuencial en cinco rutas × dos viewports; 21 paradas por viewport.
 
+## Actualización T31-06u · contraste del foco en rutas públicas
+
+**Fecha:** 01-12-2026. **Revisión del código:** `main` `7faaaf8` (sin cambios de interfaz desde `f4c487b`). **Entorno:** salida de producción local de Next.js (`apps/web/.next`); Chromium DevTools; viewports 1280 × 900 y 320 × 800 CSS px.
+
+Se recorrieron con Tab las rutas públicas, sin activar controles ni enviar datos. Se midió el contorno calculado contra el fondo compuesto del contenedor que queda alrededor del indicador (los contornos usan `outline-offset` positivo):
+
+| Ruta/estado | Paradas a 1280 × 900 | Paradas a 320 × 800 | Contraste mínimo | Foco visible |
+|---|---:|---:|---:|---|
+| `/` | 7 | 7 | 4,55:1 | Sí en todas |
+| `/ayuda` | 7 | 7 | 4,55:1 | Sí en todas |
+| `/preguntas-frecuentes` | 8 | 8 | 4,55:1 | Sí en todas |
+| `/privacidad` | 9 | 9 | 4,55:1 | Sí en todas |
+| `/cookies` | 9 | 9 | 4,55:1 | Sí en todas |
+| `/invitacion` sin sesión | 2 | 2 | 5,00:1 | Sí en todas |
+
+En las cinco rutas públicas informativas, los enlaces y el enlace para saltar al contenido usan contorno sólido de 3 px en `#a65c13`, separado 3 px del control. El fondo compuesto alrededor fue `#f6f3ec`, con mínimo 4,55:1. En `/cookies`, la región desplazable conserva foco visible y contraste de 5,00:1 sobre `#fffefa`. En `/invitacion` anónima, el enlace de marca conserva el contorno nativo oscuro y el enlace «Volver al inicio» el contorno de 3 px; ambos superan 3:1. Las 42 paradas de cada viewport coincidieron con `:focus-visible`; el ancho del documento fue 320 px en los seis casos móviles.
+
+**Límites:** inspección de estilos calculados y fondo del contenedor en seis rutas públicas y estados anónimos; no cubre foco superpuesto, todos los estados interactivos, otras familias de rutas, cambios de tema, capturas medidas por píxel, ampliación nativa ni lector de pantalla. No se activaron enlaces ni controles. El resultado no certifica WCAG y A09 permanece parcial.
+
+**Comprobaciones:** salida local de producción y Chromium DevTools; seis rutas × dos viewports; 42 paradas por viewport; cero paradas sin `:focus-visible`; cero mediciones bajo 3:1; documento de ancho 320 px en viewport móvil.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
