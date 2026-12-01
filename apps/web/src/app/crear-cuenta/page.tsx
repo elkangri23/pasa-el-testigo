@@ -124,7 +124,8 @@ export default function CreateAccountPage() {
           </form>
         ) : (
           <form className="auth-form" onSubmit={verifyCode}>
-            <p className="description">{message} Hemos enviado el código a <strong>{email}</strong>.</p>
+            <p className="success-message" role="status">{message}</p>
+            <p className="description">Hemos enviado el código a <strong>{email}</strong>.</p>
             <label htmlFor="code">Código de 8 dígitos</label>
             <input
               autoComplete="one-time-code"

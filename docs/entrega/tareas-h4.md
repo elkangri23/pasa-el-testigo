@@ -136,6 +136,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06i](../evidencia/t31/informe.md#actualizacion-t31-06i-conservar-foco-al-solicitar-el-codigo-de-registro).
 
+### T31-06j · Recorrer error, reenvío y verificación del código
+
+**Entrada.** T31-06/A09, T04 y recuperación de registro en `/crear-cuenta`.
+
+**Entrega.** Con datos sintéticos y Mailpit local, recorrer solicitud de código, error de PIN, reenvío y verificación del PIN nuevo por teclado. Confirmar anuncios, foco, invalidación del código anterior, transición de éxito y eliminación del stack de ensayo.
+
+**Aceptación.** El PIN incorrecto produce un error anunciado con foco recuperable; el reenvío vacía la entrada anterior, mantiene el foco y anuncia el nuevo estado de forma cortés; el PIN vigente permite completar el alta. Documentar ruta y límites sin registrar contraseña, código, enlace ni buzón real. Destruir el entorno y revocar la sesión sintética al terminar.
+
+**Estado actual.** Detectado y corregido en esta rama: el mensaje del reenvío no tenía región de estado accesible; ahora usa `role=status`. Chromium confirmó alerta/foco con PIN incorrecto, anuncio cortés y foco conservado tras reenvío, y alta correcta con el nuevo PIN. Sesión cerrada y stack/volumen temporal eliminados. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06j](../evidencia/t31/informe.md#actualizacion-t31-06j-solicitud-error-y-reenvio-del-codigo-de-registro).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
