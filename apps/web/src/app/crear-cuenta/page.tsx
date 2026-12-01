@@ -105,6 +105,7 @@ export default function CreateAccountPage() {
             <label htmlFor="password">Contraseña</label>
             <input
               autoComplete="new-password"
+              aria-describedby="password-help"
               id="password"
               minLength={15}
               name="password"
@@ -113,7 +114,7 @@ export default function CreateAccountPage() {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <p className="field-help">Al menos 15 caracteres, con una letra, un número y un carácter especial. Puedes usar espacios y frases largas.</p>
+            <p className="field-help" id="password-help">Al menos 15 caracteres, con una letra, un número y un carácter especial. Puedes usar espacios y frases largas.</p>
             <button className="primary-action" disabled={busy} type="submit">
               {busy ? "Enviando…" : "Enviar código"}
             </button>

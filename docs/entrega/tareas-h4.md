@@ -88,6 +88,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06e](../evidencia/t31/informe.md#actualizacion-t31-06e-errores-y-foco-en-accesorecuperacion).
 
+### T31-06f · Asociar instrucciones y verificar validación del registro
+
+**Entrada.** Hallazgo T31-06 y criterios 1.3.1 y 3.3.1 de la [matriz de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** Inspeccionar `/crear-cuenta` con teclado y datos sintéticos. Asociar de forma programática al campo de contraseña sus instrucciones visibles; comprobar envío vacío, correo mal formado y contraseña por debajo del mínimo, y registrar foco y mensaje observado.
+
+**Aceptación.** Las instrucciones forman parte de la descripción accesible del campo de contraseña; los errores de restricción identifican y enfocan el campo que debe corregirse; el usuario puede completar la corrección sin ratón. La evidencia no debe enviar una cuenta real ni declarar que el árbol accesible equivale a lector de pantalla.
+
+**Estado actual.** Corregido en esta rama con `aria-describedby="password-help"`. Chromium expuso las instrucciones como descripción; Tab/Enter enfocó correo y contraseña en los errores respectivos y anunció la validación nativa. El formulario no se envió; a 320 px CSS no hubo desbordamiento. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06f](../evidencia/t31/informe.md#actualizacion-t31-06f-instrucciones-y-validacion-del-registro).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).

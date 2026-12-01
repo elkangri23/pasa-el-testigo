@@ -62,6 +62,16 @@ En `/recuperar`, el correo sintético recibió la respuesta neutral «Si la dire
 
 **Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. La inspección del árbol accesible y del foco activo no es una prueba con lector de pantalla. No cubre los formularios de alta/MFA/restablecimiento, errores de validación, ampliación real ni conformidad WCAG; T31-06/A09 sigue parcial.
 
+## Actualización T31-06f · instrucciones y validación del registro
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` tras PR #71. **Entorno:** Chromium DevTools, teclado Tab/Enter; viewport final de 320 × 800 píxeles CSS. **Datos:** correo ficticio `t31-06f@example.test` y contraseña corta de prueba; no se envió ningún registro.
+
+En `/crear-cuenta`, el árbol mostraba las instrucciones de contraseña junto al campo, pero no como descripción asociada. Se añadió `aria-describedby="password-help"`; después del cambio, el árbol expuso ese texto en la propiedad `description` de la contraseña. A 320 px CSS el documento y el cuerpo midieron 320 px de ancho, sin desbordamiento horizontal.
+
+Con Tab/Enter se probaron el envío vacío, un correo mal formado y una contraseña de cinco caracteres. El navegador enfocó el primer campo inválido y anunció el error correspondiente; al seguir la corrección del correo, el envío detuvo el foco en la contraseña y anunció el mínimo de 15 caracteres. No se llegó a enviar información al API.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. La evidencia proviene del árbol de Chromium y su validación nativa; no es una prueba con lector de pantalla. No cubre el paso del código, mensajes del servidor, zoom real, ni auditoría completa WCAG; T31-06/A09 permanece parcial.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
