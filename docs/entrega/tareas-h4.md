@@ -64,6 +64,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06c](../evidencia/t31/informe.md#actualizacion-t31-06c-foco-y-reflow-en-rutas-publicas).
 
+### T31-06d · Revisar reflow en acceso y destinatario
+
+**Entrada.** Hallazgo T31-06 y control A09 del [plan de auditoría](../auditoria/plan.md).
+
+**Entrega.** Inspeccionar a 320 px CSS las rutas de acceso, recuperación, restablecimiento, confirmación de correo e invitación; comprobar desbordamiento de página y nombres visibles de los campos del formulario de restablecimiento.
+
+**Aceptación.** Las cinco rutas no presentan desbordamiento horizontal de página y los campos inspeccionados tienen nombres y estados requeridos expuestos al árbol de accesibilidad. La evidencia distingue esta revisión inicial de los flujos de envío, error, zoom y lector de pantalla.
+
+**Estado actual.** Comprobación hecha en Chromium sobre `main` `ada576c`; ninguna ruta excede 320 px y los dos campos de restablecimiento aparecen con nombre y estado requerido. No cierra T31-06/A09.
+
+**Evidencia.** [Actualización T31-06d](../evidencia/t31/informe.md#actualizacion-t31-06d-reflow-en-acceso-y-destinatario).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).

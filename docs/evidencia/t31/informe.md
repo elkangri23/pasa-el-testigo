@@ -44,6 +44,14 @@ En el registro, el foco por teclado del campo de correo usaba `#d38b38`: 2,5200:
 
 **Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `git diff --check` sin errores. El viewport estrecho no sustituye la prueba de ampliación del navegador al 400 % ni el ajuste de texto al 200 %. Lector de pantalla, criterios restantes, contenido dinámico y contraste no textual completo siguen pendientes; T31-06/A09 continúa parcial.
 
+## Actualización T31-06d · reflow en acceso y destinatario
+
+**Fecha:** 01-12-2026. **Revisión:** `ada576c87af0ca1a637bbfc8e03b11a5d76a2743` (`main`). **Entorno:** Chromium DevTools, viewport de escritorio emulado de 320 × 800 píxeles CSS.
+
+Se revisaron `/acceso`, `/recuperar`, `/restablecer` sin token, `/confirmar-correo` sin token y `/invitacion`. En las cinco rutas el ancho de viewport, documento y cuerpo fue 320 px; no hubo elementos visibles que salieran del viewport por la derecha. En `/restablecer`, el árbol de accesibilidad expuso los campos «Nueva contraseña» y «Repite la contraseña» como cuadros de texto con nombre y requeridos, junto con el enlace para solicitar otro código.
+
+La comprobación cubre el diseño inicial a 320 px CSS, no una operación completa de recuperación ni estados de envío/error, tecnología de apoyo o ampliación real de navegador. Es evidencia adicional de A09, no una conclusión sobre conformidad ni cierre de T31-06.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
