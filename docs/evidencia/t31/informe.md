@@ -34,7 +34,7 @@ La PR #57 se integró con GitGuardian correcto. `.env` permanece ignorado; la au
 
 ## Actualización T31-07a · avisos conocidos de dependencias
 
-**Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.  
+**Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
 **Comando:** `pnpm audit --prod`. **Resultado:** `No known vulnerabilities found`.
 
 El comando consultó avisos conocidos para las dependencias de producción declaradas en el lockfile de esa revisión. El resultado solo describe la base de avisos disponible al ejecutarlo y no verifica código propio, configuración de despliegue, paquetes de desarrollo, explotabilidad ni controles ASVS; T31-07 sigue abierto a revisión independiente SAST/DAST/ASVS y ejercicio de autenticadores reales.
