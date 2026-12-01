@@ -412,6 +412,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06af](../evidencia/t31/informe.md#actualizacion-t31-06af-formulario-de-ficha-nueva).
 
+### T31-06ag · Revisar categorías y plantillas de ficha nueva
+
+**Entrada.** T31-06/A09, criterios WCAG 2.2 1.3.1, 1.4.10, 2.1.1, 2.4.7 y 4.1.2; controles «Tipo de ficha» y «Plantilla» de `/fichas/nueva`.
+
+**Entrega.** En el build de producción y a 320 × 800 px CSS, recorrer por teclado las cuatro categorías disponibles y confirmar que cada cambio actualiza las plantillas. Inspeccionar etiqueta, rol, valor y límites del layout en cada estado. No crear ni guardar ninguna ficha.
+
+**Aceptación.** Las cuatro categorías mantienen su nombre y valor en el árbol accesible; cada una muestra las plantillas correspondientes, el foco permanece en el selector y el documento no desborda horizontalmente. Registrar la opción larga y cualquier límite de representación visual. No declarar conformidad WCAG global.
+
+**Estado actual.** Completada el 2026-12-01 sobre `main` `6d74bf6`, Chromium 158, 320 × 800 px CSS. Con flecha abajo se recorrieron Mascota, Persona, Espacio y «Vehículo, objeto u otro encargo»; las plantillas se actualizaron en cada caso y `scrollWidth` permaneció en 305 px, `scrollX=0`. El snapshot completo conservó nombre «Tipo de ficha» y expuso el valor completo de la última opción. El menú nativo abierto también mostró el texto completo; cerrado, recorta visualmente «encargo» al ancho del control. Lighthouse móvil: 100, 35 aprobadas y 0 fallidas. No se guardó una ficha; A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06ag](../evidencia/t31/informe.md#actualizacion-t31-06ag-categorias-y-plantillas-de-ficha-nueva).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
