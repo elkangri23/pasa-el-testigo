@@ -276,7 +276,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Las paradas ensayadas mantienen `:focus-visible`; el indicador no se oculta y alcanza 3:1 contra su fondo adyacente. Registrar método, ruta y estado; limitar la conclusión a la muestra recorrida.
 
-**Estado actual.** Evidencia completada en `audit/t31-06u-foco-publico`; pendiente integrar. En la salida de producción local, 42 paradas de Tab en seis rutas y dos viewports mantuvieron `:focus-visible`. El mínimo medido fue 4,55:1; el documento midió 320 px de ancho en el viewport móvil. No se activaron controles ni se enviaron datos. A09 permanece parcial.
+**Estado actual.** Hecha e integrada mediante PR [#102](https://github.com/elkangri23/pasa-el-testigo/pull/102), merge `913d4b3`. En la salida de producción local, 42 paradas de Tab en seis rutas y dos viewports mantuvieron `:focus-visible`. El mínimo medido fue 4,55:1; el documento midió 320 px de ancho en el viewport móvil. No se activaron controles ni se enviaron datos. A09 permanece parcial.
 
 **Evidencia.** [Actualización T31-06u](../evidencia/t31/informe.md#actualizacion-t31-06u-contraste-del-foco-en-rutas-publicas).
 
