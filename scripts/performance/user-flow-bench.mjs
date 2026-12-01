@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve } from "node:path";
+import { writeFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 
 const require = createRequire(resolve(process.cwd(), "apps/api/scripts/verify-registration.mjs"));
@@ -348,6 +349,16 @@ process.stderr.write(`Preparando ${accountCount} cuentas sintéticas, ${accountC
 for (let ownerIndex = 0; ownerIndex < accountCount; ownerIndex++) {
   fixture.push(await createOwner(ownerIndex));
   if ((ownerIndex + 1) % 10 === 0 || ownerIndex + 1 === accountCount) process.stderr.write(`Cuentas preparadas: ${ownerIndex + 1}/${accountCount}.\n`);
+}
+
+if (process.env.PERF_CAPTURE_OWNER_SESSION_PATH) {
+  const sessionPath = resolve(process.env.PERF_CAPTURE_OWNER_SESSION_PATH);
+  const relativePath = relative(resolve(process.cwd()), sessionPath);
+  if (!isAbsolute(process.env.PERF_CAPTURE_OWNER_SESSION_PATH) || (relativePath !== ".." && !relativePath.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`))) {
+    throw new Error("PERF_CAPTURE_OWNER_SESSION_PATH debe ser una ruta absoluta fuera del repositorio.");
+  }
+  await writeFile(sessionPath, `${fixture[0].cookie}\n`, { flag: "wx", mode: 0o600 });
+  process.stderr.write("Cookie de cuenta sintética capturada fuera del repositorio.\n");
 }
 
 function nextTarget(route, index) {
