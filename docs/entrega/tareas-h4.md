@@ -352,6 +352,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06aa](../evidencia/t31/informe.md#actualizacion-t31-06aa-contraste-de-controles-publicos).
 
+### T31-06ab · Verificar teclado y reflow en cuenta autenticada
+
+**Entrada.** T31-06/A09 y protocolo de [accesibilidad](../auditoria/accesibilidad.md). Los cribados públicos previos no cubren la pantalla autenticada de cuenta.
+
+**Entrega.** En build de producción local y con una cuenta sintética, recorrer `/cuenta` mediante Tab en viewport móvil de 320 × 800 CSS px. Registrar el orden de los controles, el ancho de documento y un cribado Lighthouse móvil. No activar operaciones de seguridad o borrado.
+
+**Aceptación.** Todos los controles visibles se alcanzan con Tab en una secuencia comprensible; el documento no presenta desbordamiento horizontal a 320 px; Lighthouse no registra fallos de accesibilidad en el estado medido. La evidencia aclara que no sustituye lector de pantalla, zoom nativo, contraste exhaustivo ni evaluación WCAG completa. El usuario y sus mensajes sintéticos deben eliminarse tras la prueba.
+
+**Estado actual.** Verificada en producción local sobre `main` `4809e5668e28c8e68fd8effbe43c9659bfc4eea8`, Windows y Chrome 158.0.0.0. Con viewport 320 × 800 CSS px se recorrieron 19 controles mediante Tab; todos recibieron foco en secuencia DOM y el documento midió 320 px de ancho frente a 320 px disponibles, con `scrollX` 0. Lighthouse móvil en la instantánea autenticada obtuvo 100 en accesibilidad, con 34 auditorías aprobadas y 0 fallidas. No se activaron formularios, TOTP, passkeys, cambios de correo/contraseña ni cierre/supresión. Se cerró sesión, se borró la cuenta sintética de la base local y se eliminó su mensaje de Mailpit. No se justificó un cambio de código; T31-06/A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06ab](../evidencia/t31/informe.md#actualizacion-t31-06ab-teclado-y-reflow-en-cuenta-autenticada).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
