@@ -348,7 +348,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El flujo de Nest ejecuta el guard antes del interceptor, el parser rechaza partes adicionales, la API compila y el recorrido integral de autorización termina correctamente. Registrar expresamente que no se ha hecho una prueba de carga concurrente. No declarar cerrada la revisión independiente de T31-07.
 
-**Estado actual.** Implementado en `audit/t34-revision-seguridad`. `pnpm --filter @relevame/api build` y `pnpm auth:verify` terminaron correctamente con los servicios locales activos. Una subida multipart sintética sin cookie de sesión recibió HTTP 401. La primera ejecución de `auth:verify`, hecha durante el reinicio de la API, falló; la segunda finalizó correctamente. La comprobación de orden se apoya además en el ciclo de vida documentado de NestJS v12.
+**Estado actual.** Completada en [PR #112](https://github.com/elkangri23/pasa-el-testigo/pull/112), merge `1441275`. `pnpm --filter @relevame/api build` y `pnpm auth:verify` terminaron correctamente con los servicios locales activos. Una subida multipart sintética sin cookie de sesión recibió HTTP 401. La primera ejecución de `auth:verify`, hecha durante el reinicio de la API, falló; la segunda finalizó correctamente. La comprobación de orden se apoya además en el ciclo de vida documentado de NestJS v12.
 
 **Evidencia.** [Actualización T31-07b](../evidencia/t31/informe.md#actualizacion-t31-07b-autorizacion-previa-en-subida-de-fotos).
 
