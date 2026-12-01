@@ -448,6 +448,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ai](../evidencia/t31/informe.md#actualizacion-t31-06ai-listado-poblado-y-foco-tras-archivar).
 
+### T31-06aj · Revisar permisos y árbol accesible del detalle de ficha
+
+**Entrada.** T31-06/A09, criterios WCAG 2.2 1.3.1, 1.4.10, 2.1.1, 2.4.3, 2.4.7 y 4.1.3; detalle autenticado `/fichas/[id]`; permisos por ficha de T13.
+
+**Entrega.** En build de producción local, con dos cuentas sintéticas aisladas y viewport de 320 × 800 px CSS, comprobar la vista de consulta y edición del colaborador, el límite de acciones reservadas al titular, guardado y persistencia tras recarga, orden/nombres del árbol accesible, reflow y cribado Lighthouse móvil. No usar datos de salud reales ni intentar acciones de borrado permanente.
+
+**Aceptación.** En consulta se comunica el permiso, los campos quedan desactivados y no aparece la gestión de colaboradores. En edición se anuncian los campos y su estado guardado; los cambios persisten tras recarga. Compartir e invitar siguen reservados al titular. La vista no desborda horizontalmente a 320 px CSS. Registrar el resultado automático con sus límites y no declarar conformidad WCAG global.
+
+**Estado actual.** Completada el 2026-12-01 sobre build de producción local derivado de `main` `1651ff3`, Chromium 158 en Windows y viewport emulado 320 × 800 px CSS. En consulta, el aviso y los campos desactivados aparecieron en el árbol accesible y no se expuso la región de gestión de colaboradores. En edición, el colaborador vio el aviso de alcance, modificó un valor sintético de presentación y el guardado anunció «Todos los cambios están guardados · revisión 2»; tras recargar, tanto el colaborador como el titular vieron el mismo valor. La sesión de edición no expuso gestión de colaboradores. En ambas vistas, `clientWidth`, `scrollWidth` y `body.scrollWidth` midieron 305 px, sin desplazamiento horizontal. Lighthouse móvil sobre la sesión de edición: 100 en accesibilidad, mejores prácticas, SEO y navegación agéntica; 33 comprobaciones aprobadas y 0 fallidas. No se ejecutó suite automatizada ni se usó lector de pantalla o dispositivo físico. Se canceló la supresión inmediata de las cuentas de ensayo ante la confirmación de irreversibilidad; las dos cuentas y el dato sintético siguen en la base local. A09 continúa parcial.
+
+**Evidencia.** [Actualización T31-06aj](../evidencia/t31/informe.md#actualizacion-t31-06aj-permisos-y-arbol-accesible-del-detalle-de-ficha).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
