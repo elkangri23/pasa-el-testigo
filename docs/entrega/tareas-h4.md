@@ -54,6 +54,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Acta de salida vinculada al informe y al número de versión.
 
+### T33-02 · Preparar el acta de salida y registrar bloqueos
+
+**Entrada.** T31, T32 y especificación aprobada v1.2.
+
+**Entrega.** Mantener un borrador de acta con el dictamen actual, evidencias por área, bloqueos de publicación, riesgos operativos y campos de decisión/firmas.
+
+**Aceptación.** El borrador diferencia evidencia local de validación real, no inventa responsables ni decisiones y dice explícitamente que no autoriza publicar. T33 permanece abierta hasta completar bloqueos y registrar la decisión del responsable.
+
+**Estado actual.** Borrador preparado; no aprobado para publicación.
+
+**Evidencia.** [Acta de preparación T33](../evidencia/t33/acta.md).
+
 ### T33-01 · Habilitar el canal privado de vulnerabilidades
 
 **Entrada.** T31-07 y la política del repositorio público.
