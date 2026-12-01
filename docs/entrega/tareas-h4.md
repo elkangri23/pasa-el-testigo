@@ -778,6 +778,19 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Acta de preparación T33](../evidencia/t33/acta.md).
 
+<a id="t33-03"></a>
+### T33-03 · Inventariar datos y flujos técnicos para la revisión de privacidad
+
+**Entrada.** T33, [S5 · Datos, exportación y operación](../specs/datos-y-operacion.md), [ADR-019](../adr/019-cierre-y-retencion.md), migraciones y servicios de identidad, cifrado, correo, fotos y exportación.
+
+**Entrega.** Documentar por grupo de datos qué se guarda, en qué forma, qué queda cifrado o consultable, quién accede según el diseño, cuál es la retención documentada, qué se envía a proveedores y qué depende de la instancia.
+
+**Aceptación.** Las afirmaciones técnicas enlazan a código o decisión; se separan los hechos del repositorio de las incógnitas de producción; no se afirma cumplimiento legal; no se incluyen datos reales, secretos ni credenciales. El acta y el backlog enlazan el inventario como preparación para revisión por la persona adecuada.
+
+**Estado actual.** Inventario basado en migraciones y código: diferencia campos de cuenta/metadatos que permanecen en claro, fichas/fotos/snapshots cifrados, correo SMTP configurable, exportaciones y retención. Registra además la tabla `sensitive_values`, que recorre la herramienta de rotación pero no usan los servicios de dominio hallados; la ocupación y finalidad de una base concreta siguen desconocidas. Quedan pendientes proveedor SMTP (el plan menciona Resend, el código usa SMTP genérico), responsable, proveedores/ubicaciones reales, snapshots, logs y revisión de salud/menores. No es dictamen jurídico ni acredita una instancia desplegada.
+
+**Evidencia.** [Inventario técnico de datos](../evidencia/t33/inventario-tecnico-datos.md) · [Acta T33](../evidencia/t33/acta.md).
+
 ### T33-01 · Habilitar el canal privado de vulnerabilidades
 
 **Entrada.** T31-07 y la política del repositorio público.
