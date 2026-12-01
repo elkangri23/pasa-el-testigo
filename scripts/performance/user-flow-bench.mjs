@@ -15,10 +15,12 @@ const durationSeconds = Number(process.env.PERF_DURATION_SECONDS ?? 15);
 const warmupSeconds = Number(process.env.PERF_WARMUP_SECONDS ?? 0);
 const ratePerSecond = Number(process.env.PERF_RATE_PER_SECOND ?? 10);
 const maxConcurrency = Number(process.env.PERF_MAX_CONCURRENCY ?? 50);
+const fullFlowMode = process.env.PERF_FULL_FLOW === "1";
 
 for (const [label, value] of Object.entries({ PERF_ACCOUNT_COUNT: accountCount, PERF_CARDS_PER_ACCOUNT: cardsPerAccount, PERF_HANDOFFS_PER_ACCOUNT: handoffsPerAccount, PERF_DURATION_SECONDS: durationSeconds, PERF_WARMUP_SECONDS: warmupSeconds, PERF_RATE_PER_SECOND: ratePerSecond, PERF_MAX_CONCURRENCY: maxConcurrency })) {
   if (!Number.isFinite(value) || value < (label === "PERF_WARMUP_SECONDS" ? 0 : 1)) throw new Error(`${label} no tiene un valor válido.`);
 }
+if (fullFlowMode && cardsPerAccount < handoffsPerAccount * 2) throw new Error("PERF_FULL_FLOW requiere dos fichas distintas por borrador.");
 
 async function jsonRequest(path, { method = "GET", cookie, body, headers = {} } = {}) {
   const response = await fetch(`${apiBase}${path}`, {
@@ -134,6 +136,8 @@ async function createOwner(ownerIndex) {
 
   const handoffs = [];
   for (let handoffIndex = 0; handoffIndex < handoffsPerAccount; handoffIndex++) {
+    const firstCardIndex = handoffIndex * 2;
+    if (!cards[firstCardIndex + 1]) throw new Error("Cada relevo sintético necesita dos fichas propias.");
     const recipients = [0, 1].map((recipientIndex) => ({
       name: `Receptor sintético ${recipientIndex + 1}`,
       email: `receptor-${ownerIndex}-${handoffIndex}-${recipientIndex}@example.invalid`
@@ -142,7 +146,7 @@ async function createOwner(ownerIndex) {
       method: "POST",
       cookie,
       body: {
-        cardIds: cards.slice(0, 2).map((card) => card.id),
+        cardIds: cards.slice(firstCardIndex, firstCardIndex + 2).map((card) => card.id),
         startLocal: "2030-01-15T10:00",
         endLocal: "2030-01-15T12:00",
         timeZone: "Europe/Madrid",
@@ -154,16 +158,77 @@ async function createOwner(ownerIndex) {
     const handoff = created.data;
     const selections = handoff.recipients.map((recipient) => ({
       recipientId: recipient.id,
-      cards: [{ cardId: cards[0].id, fields: ["name"], importantFields: [] }]
+      cards: [{ cardId: cards[firstCardIndex].id, fields: ["name"], importantFields: [] }]
     }));
     const selected = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/selections`, {
       method: "PUT",
       cookie,
       body: { revision: handoff.revision, selections }
     });
-    handoffs.push({ ...selected.data, previewRecipientId: selected.data.recipients[0].id });
+    handoffs.push({ ...selected.data, previewRecipientId: selected.data.recipients[0].id, firstCardIndex });
   }
   return { cookie, cards, handoffs };
+}
+
+async function prepareFullFlowFixtures(targetHandoffCount) {
+  const allHandoffs = fixture.flatMap((owner) => owner.handoffs.map((handoff) => ({ owner, handoff })));
+  const targetHandoffs = allHandoffs.slice(0, targetHandoffCount);
+  const draftHandoffs = allHandoffs.slice(targetHandoffCount);
+  if (targetHandoffs.length !== targetHandoffCount || draftHandoffs.length === 0) {
+    throw new Error("El perfil completo necesita relevos publicados y un grupo de borradores para vistas previas.");
+  }
+
+  process.stderr.write(`Preparando ${targetHandoffs.length} relevos publicados con sesiones de recepción y ${draftHandoffs.length} borradores para vistas previas.\n`);
+  for (let index = 0; index < targetHandoffs.length; index++) {
+    const { owner, handoff } = targetHandoffs[index];
+    for (const recipient of handoff.recipients) {
+      await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/preview`, {
+        method: "POST", cookie: owner.cookie,
+        body: { revision: handoff.revision, recipientId: recipient.id }
+      });
+    }
+    const published = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/publish`, {
+      method: "POST", cookie: owner.cookie,
+      headers: { "Idempotency-Key": randomUUID() },
+      body: { revision: handoff.revision }
+    });
+    const invitationByRecipient = new Map((published.data.invitations ?? []).map((invitation) => [invitation.recipientId, invitation]));
+    const invitationSessions = [];
+    for (const recipient of handoff.recipients) {
+      const invitation = invitationByRecipient.get(recipient.id);
+      if (!invitation?.url) throw new Error("Una publicación de preparación no devolvió las invitaciones esperadas.");
+      const token = invitation.url.split("/").at(-1);
+      const challenge = await jsonRequest("/invitations/challenge", { method: "POST", body: { token } });
+      const code = await verificationCode(recipient.email);
+      const verified = await fetch(`${apiBase}/invitations/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, challengeId: challenge.data.challengeId, code }),
+        signal: AbortSignal.timeout(20_000)
+      });
+      if (verified.status !== 204) throw new Error(`La verificación de preparación devolvió ${verified.status}.`);
+      const cookie = verified.headers.getSetCookie().find((item) => item.startsWith("pasa_invitacion="))?.split(";")[0];
+      if (!cookie) throw new Error("La preparación no recibió una sesión de invitación.");
+      invitationSessions.push({ cookie, version: 1 });
+    }
+    handoff.invitationSessions = invitationSessions;
+
+    const card = owner.cards[handoff.firstCardIndex];
+    const changedCard = await jsonRequest(`/cards/${encodeURIComponent(card.id)}`, {
+      method: "PATCH", cookie: owner.cookie,
+      body: { revision: card.revision, payload: { ...card.payload, name: `${card.payload.name} · versión 2 sintética` } }
+    });
+    owner.cards[handoff.firstCardIndex] = changedCard.data;
+    const changesPreview = await jsonRequest(`/handoffs/${encodeURIComponent(handoff.id)}/changes/preview`, { method: "POST", cookie: owner.cookie });
+    if (!changesPreview.data.previewHash || !changesPreview.data.invitations?.length) {
+      throw new Error("No se generó una vista previa de cambio para la publicación sintética.");
+    }
+    handoff.changePreviewHash = changesPreview.data.previewHash;
+    if ((index + 1) % 25 === 0 || index + 1 === targetHandoffs.length) {
+      process.stderr.write(`Relevos publicados y verificados: ${index + 1}/${targetHandoffs.length}.\n`);
+    }
+  }
+  return { targetHandoffs, draftHandoffs };
 }
 
 function makeRouteSamples() {
@@ -182,6 +247,7 @@ function percentile(values, percentileValue) {
 }
 
 const fixture = [];
+let fullFlowFixtures;
 process.stderr.write(`Preparando ${accountCount} cuentas sintéticas, ${accountCount * cardsPerAccount} fichas y ${accountCount * handoffsPerAccount} borradores con dos receptores cada uno.\n`);
 for (let ownerIndex = 0; ownerIndex < accountCount; ownerIndex++) {
   fixture.push(await createOwner(ownerIndex));
@@ -287,6 +353,152 @@ async function runPhase({ seconds, capture, runNumber, rate = ratePerSecond }) {
   }) + "\n");
 }
 
+async function runFullFlowPhase({ seconds, capture, runNumber, rate = ratePerSecond }) {
+  const routeResults = [
+    { name: "GET /handoffs/summary", samples: [], errors: 0, statusCodes: new Map() },
+    { name: "GET /cards", samples: [], errors: 0, statusCodes: new Map() },
+    { name: "POST /handoffs/:id/preview", samples: [], errors: 0, statusCodes: new Map() },
+    { name: "POST /invitation/receipts", samples: [], errors: 0, statusCodes: new Map() },
+    { name: "POST /handoffs/:id/changes/publish", samples: [], errors: 0, statusCodes: new Map() }
+  ];
+  const byName = new Map(routeResults.map((route) => [route.name, route]));
+  const fullSchedule = [
+    routeResults[2], routeResults[0], routeResults[2], routeResults[1], routeResults[4],
+    routeResults[3], routeResults[0], routeResults[3],
+    ...Array(10).fill(routeResults[0]), routeResults[1], routeResults[1]
+  ];
+  const warmupSchedule = [
+    ...Array(12).fill(routeResults[0]), ...Array(3).fill(routeResults[1]), ...Array(5).fill(routeResults[2])
+  ];
+  let inFlight = 0;
+  let maximumInFlight = 0;
+  let missedStarts = 0;
+  let completed = 0;
+  const publishPromises = new Map();
+  const started = performance.now();
+  const cpuStart = process.cpuUsage();
+  let maxRssBytes = process.memoryUsage().rss;
+  const sampler = setInterval(() => { maxRssBytes = Math.max(maxRssBytes, process.memoryUsage().rss); }, 250);
+
+  async function send(route, requestIndex) {
+    const cycle = Math.floor(requestIndex / 20);
+    const slot = requestIndex % 20;
+    const owner = fixture[cycle % fixture.length];
+    let path;
+    let method = "GET";
+    let cookie;
+    let body;
+    let dependency;
+
+    if (route === byName.get("GET /handoffs/summary")) {
+      path = "/handoffs/summary";
+      cookie = owner.cookie;
+    } else if (route === byName.get("GET /cards")) {
+      path = "/cards";
+      cookie = owner.cookie;
+    } else if (route === byName.get("POST /handoffs/:id/preview")) {
+      const { owner: draftOwner, handoff } = fullFlowFixtures.draftHandoffs[cycle % fullFlowFixtures.draftHandoffs.length];
+      path = `/handoffs/${encodeURIComponent(handoff.id)}/preview`;
+      method = "POST";
+      cookie = draftOwner.cookie;
+      body = { revision: handoff.revision, recipientId: handoff.recipients[slot % handoff.recipients.length].id };
+    } else {
+      const { owner: handoffOwner, handoff } = fullFlowFixtures.targetHandoffs[cycle];
+      if (route === byName.get("POST /invitation/receipts")) {
+        path = "/invitation/receipts";
+        method = "POST";
+        cookie = handoff.invitationSessions[slot === 5 ? 0 : 1].cookie;
+        body = { version: 2 };
+        dependency = publishPromises.get(cycle);
+      } else {
+        path = `/handoffs/${encodeURIComponent(handoff.id)}/changes/publish`;
+        method = "POST";
+        cookie = handoffOwner.cookie;
+        body = { previewHash: handoff.changePreviewHash };
+      }
+    }
+
+    const sentAt = performance.now();
+    try {
+      if (dependency && !(await dependency)) throw new Error("La publicación previa del ciclo no terminó correctamente.");
+      const response = await fetch(`${apiBase}${path}`, {
+        method,
+        headers: { Cookie: cookie, ...(body ? { "Content-Type": "application/json" } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(10_000)
+      });
+      await response.arrayBuffer();
+      if (capture) {
+        route.samples.push(performance.now() - sentAt);
+        route.statusCodes.set(response.status, (route.statusCodes.get(response.status) ?? 0) + 1);
+        if (!response.ok) route.errors++;
+      }
+      return response.ok;
+    } catch {
+      if (capture) {
+        route.samples.push(performance.now() - sentAt);
+        route.errors++;
+      }
+      return false;
+    } finally {
+      inFlight--;
+      completed++;
+    }
+  }
+
+  const schedule = capture ? fullSchedule : warmupSchedule;
+  const intervalMs = 1000 / rate;
+  for (let requestIndex = 0; requestIndex < seconds * rate; requestIndex++) {
+    const remaining = started + requestIndex * intervalMs - performance.now();
+    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+    const route = schedule[requestIndex % 20];
+    const cycle = Math.floor(requestIndex / 20);
+    if (inFlight >= maxConcurrency) {
+      missedStarts++;
+      if (route === byName.get("POST /handoffs/:id/changes/publish")) publishPromises.set(cycle, Promise.resolve(false));
+      continue;
+    }
+    inFlight++;
+    maximumInFlight = Math.max(maximumInFlight, inFlight);
+    const task = send(route, requestIndex);
+    if (route === byName.get("POST /handoffs/:id/changes/publish")) {
+      publishPromises.set(cycle, task);
+    }
+    void task;
+  }
+  while (inFlight > 0) await new Promise((resolve) => setTimeout(resolve, 10));
+  clearInterval(sampler);
+  if (!capture) return;
+
+  const cpu = process.cpuUsage(cpuStart);
+  const elapsedSeconds = (performance.now() - started) / 1000;
+  process.stdout.write(JSON.stringify({
+    runNumber,
+    phase: "medición",
+    plannedSeconds: seconds,
+    plannedRatePerSecond: rate,
+    plannedMix: { summary: 60, cards: 15, preview: 10, firstReceipt: 10, publish: 5 },
+    observed: {
+      elapsedSeconds: Number(elapsedSeconds.toFixed(2)),
+      completed,
+      requestsPerSecond: Number((completed / elapsedSeconds).toFixed(2)),
+      missedStarts,
+      maximumInFlight,
+      maxRssMiB: Number((maxRssBytes / 1024 / 1024).toFixed(1)),
+      cpuMs: Number(((cpu.user + cpu.system) / 1000).toFixed(1))
+    },
+    operations: routeResults.map((route) => ({
+      route: route.name,
+      requests: route.samples.length,
+      p50Ms: percentile(route.samples, 0.5),
+      p95Ms: percentile(route.samples, 0.95),
+      p99Ms: percentile(route.samples, 0.99),
+      errors: route.errors,
+      statusCodes: Object.fromEntries([...route.statusCodes.entries()].sort((a, b) => a[0] - b[0]))
+    }))
+  }) + "\n");
+}
+
 async function createPhotoInput(targetBytes, width) {
   const height = width;
   const raw = randomBytes(width * height * 3);
@@ -354,16 +566,34 @@ async function photoSweep(owner) {
   process.stdout.write(JSON.stringify({ kind: "photo-sweep", generator: `Node.js ${process.version} + sharp ${sharp.versions.sharp}`, apiBase, maximumRssMiB: Number((maximumRss / 1024 / 1024).toFixed(1)), rssDeltaMiB: Number(((maximumRss - initialRss) / 1024 / 1024).toFixed(1)), results }) + "\n");
 }
 
-const runCount = Number(process.env.PERF_RUN_COUNT ?? 3);
-for (let runNumber = 1; runNumber <= runCount; runNumber++) {
-  if (warmupSeconds > 0) await runPhase({ seconds: warmupSeconds, capture: false, runNumber });
-  await runPhase({ seconds: durationSeconds, capture: true, runNumber });
-}
-
 const rampSeconds = Number(process.env.PERF_PEAK_RAMP_SECONDS ?? 0);
 const peakRate = Number(process.env.PERF_PEAK_RATE_PER_SECOND ?? 30);
 const peakSeconds = Number(process.env.PERF_PEAK_DURATION_SECONDS ?? 180);
 const recoverySeconds = Number(process.env.PERF_RECOVERY_SECONDS ?? 120);
+const runCount = Number(process.env.PERF_RUN_COUNT ?? (fullFlowMode ? 1 : 3));
+if (fullFlowMode) {
+  if (runCount !== 1) throw new Error("PERF_FULL_FLOW requiere una base reiniciada por corrida; usa PERF_RUN_COUNT=1.");
+  if (rampSeconds > 0) throw new Error("Ejecuta el pico en un volumen reiniciado por separado, no dentro de PERF_FULL_FLOW.");
+  if (process.env.PERF_INVITATION_SMOKE === "1") throw new Error("PERF_FULL_FLOW ya ejercita publicación y recepción; desactiva PERF_INVITATION_SMOKE.");
+  const plannedRequests = durationSeconds * ratePerSecond;
+  if (!Number.isInteger(plannedRequests) || plannedRequests % 20 !== 0) {
+    throw new Error("PERF_FULL_FLOW requiere que duración × tasa sea un múltiplo entero de 20.");
+  }
+  const targetHandoffCount = plannedRequests / 20;
+  if (targetHandoffCount >= accountCount * handoffsPerAccount) {
+    throw new Error("PERF_FULL_FLOW necesita borradores extra para medir vistas previas durante la publicación.");
+  }
+  fullFlowFixtures = await prepareFullFlowFixtures(targetHandoffCount);
+}
+for (let runNumber = 1; runNumber <= runCount; runNumber++) {
+  if (warmupSeconds > 0) {
+    if (fullFlowMode) await runFullFlowPhase({ seconds: warmupSeconds, capture: false, runNumber });
+    else await runPhase({ seconds: warmupSeconds, capture: false, runNumber });
+  }
+  if (fullFlowMode) await runFullFlowPhase({ seconds: durationSeconds, capture: true, runNumber });
+  else await runPhase({ seconds: durationSeconds, capture: true, runNumber });
+}
+
 if (rampSeconds > 0) {
   const stepSeconds = 6;
   const stepCount = Math.ceil(rampSeconds / stepSeconds);
