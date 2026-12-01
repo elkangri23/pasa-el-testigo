@@ -12,7 +12,7 @@ export default function HelpPage() {
   return (
     <main className="public-page">
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-      <article className="public-content public-article" id="contenido">
+      <article className="public-content public-article" id="contenido" tabIndex={-1}>
         <Link className="back-link" href="/">Pasa el Testigo</Link>
         <p className="eyebrow">Ayuda</p>
         <h1 id="page-title">¿Necesitas ayuda con un relevo?</h1>

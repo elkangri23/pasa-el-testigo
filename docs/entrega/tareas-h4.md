@@ -148,6 +148,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06j](../evidencia/t31/informe.md#actualizacion-t31-06j-solicitud-error-y-reenvio-del-codigo-de-registro).
 
+### T31-06k · Enfocar el contenido desde el enlace para saltar
+
+**Entrada.** T31-06/A09, criterio WCAG 2.4.1 y enlaces de salto en las rutas públicas.
+
+**Entrega.** En `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad` y `/cookies`, activar «Saltar al contenido» con teclado y comprobar que el foco llega al destino y continúa dentro del contenido. Revisar a 320 px CSS que el documento no desborde horizontalmente.
+
+**Aceptación.** En cada ruta, Tab enfoca primero el enlace de salto; Enter coloca el foco en `#contenido`; el siguiente Tab avanza al primer control dentro de ese contenido. Registrar las rutas, el viewport, el comportamiento previo/posterior y las limitaciones sin presentar esta revisión como evaluación integral WCAG.
+
+**Estado actual.** Corregido en esta rama añadiendo `tabIndex={-1}` a los destinos `#contenido` de las cinco rutas. Chromium confirmó el destino enfocado y la continuación de Tab dentro del contenido en las cinco rutas; el ancho de documento coincidió con el área visible a 320 px CSS. Build de producción y `git diff --check` correctos. No se usó lector de pantalla; T31-06/A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06k](../evidencia/t31/informe.md#actualizacion-t31-06k-enlace-para-saltar-al-contenido-en-rutas-publicas).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
