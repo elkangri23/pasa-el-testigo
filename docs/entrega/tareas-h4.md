@@ -100,6 +100,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06f](../evidencia/t31/informe.md#actualizacion-t31-06f-instrucciones-y-validacion-del-registro).
 
+### T31-06g · Ejecutar cribado automatizado móvil de accesibilidad
+
+**Entrada.** Control A09 del [plan de auditoría](../auditoria/plan.md) y familias de cuenta/invitación del [protocolo WCAG](../auditoria/accesibilidad.md).
+
+**Entrega.** Ejecutar Lighthouse en modo móvil sobre el estado inicial de registro, acceso, recuperación, restablecimiento, confirmación de correo e invitación; registrar puntuación, auditorías fallidas, viewport, estado de sesión y límites de la herramienta.
+
+**Aceptación.** Las seis rutas tienen resultado documentado. Cada hallazgo se clasifica como problema real, condición esperada por privacidad o limitación del entorno; no se afirma conformidad WCAG a partir de Lighthouse.
+
+**Estado actual.** Chromium/Lighthouse asignó 100 en accesibilidad a cada ruta y ninguna auditoría de accesibilidad falló. Anotados el 404 de favicon, el 401 esperado en invitación anónima y el `noindex` esperado de esa ruta. T31-06/A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06g](../evidencia/t31/informe.md#actualizacion-t31-06g-cribado-lighthouse-movil-de-rutas-de-cuenta).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
