@@ -384,7 +384,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** El contenedor usa semántica de grupo y el nombre «Filtrar relevos»; cada botón mantiene su etiqueta y estado `aria-pressed`. El cambio no se presenta como cierre de A09.
 
-**Estado actual.** Implementada en esta revisión: se añadió `role="group"` al contenedor que ya declaraba `aria-label`. `pnpm --filter @relevame/web build` finalizó correctamente. No se verificó el árbol accesible en una sesión autenticada ni con lector de pantalla; A09 sigue parcial.
+**Estado actual.** Implementada en la PR [#149](https://github.com/elkangri23/pasa-el-testigo/pull/149) y verificada en navegador con una cuenta sintética el 2026-12-01. El snapshot completo expone el grupo «Filtrar relevos» y los cinco filtros; al cambiar de «Borradores» a «Todos», `aria-pressed` queda verdadero solo en el seleccionado. Lighthouse móvil en la instantánea de desarrollo puntuó 100 en accesibilidad (32 aprobadas, 0 fallidas). La comprobación no usó lector de pantalla ni servidor de producción; A09 sigue parcial.
 
 **Evidencia.** [Actualización T31-06ad](../evidencia/t31/informe.md#actualizacion-t31-06ad-grupo-de-filtros-de-relevos).
 
