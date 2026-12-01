@@ -136,6 +136,20 @@ En desarrollo y en el build servido en producción, el recorrido de teclado llev
 
 **Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `git diff --check` correcto.
 
+## Actualización T31-06m · contenido temporal, movimiento y aviso de retirada
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` `5cbc2cc`. **Alcance:** componentes, estilos y carga/procesamiento de fotos del frontend/API.
+
+La búsqueda del frontend en `apps/web/src` no encontró elementos `<audio>`, `<video>`, `<iframe>` ni `<canvas>`, reglas `@keyframes`, propiedades CSS `animation`, `transition` o `scroll-behavior`, ni llamadas a Web Animations o `requestAnimationFrame`. Los `setTimeout` de 700 ms en el editor de fichas y el asistente de relevos son debounce de autoguardado. La interfaz tenía otro temporizador de 1,2 s que redirigía después de denunciar o bloquear una invitación. Además de hacer el mensaje demasiado breve para algunas personas, dejaba los datos de la invitación en el DOM durante ese plazo, aunque el servidor ya había revocado la sesión. Se eliminó el temporizador: al aceptar la denuncia o el bloqueo, la vista de instrucciones se elimina inmediatamente y se anuncia el resultado con `role="status"`; el mensaje persiste hasta que la persona activa «Volver a verificar».
+
+Los intervalos restantes no son movimiento visual: el API ejecuta el despacho de recordatorios y el trabajo de retención; los intervalos en `scripts/` miden recursos durante pruebas de rendimiento. El producto no contiene controles de inicio/reproducción multimedia ni movimiento automático dentro del código inspeccionado.
+
+La ficha técnica admite fotos JPEG, PNG y WebP. Para comprobar si una foto con movimiento podría introducir animación, generé en memoria un WebP sintético de dos fotogramas y lo pasé por la misma secuencia de Sharp de `PhotoStorageService.process`: validar, orientar, redimensionar y volver a codificar como WebP. `metadata` del archivo de entrada con `animated: true` confirmó 2 fotogramas; el resultado recodificado no expuso `pages`/`pageHeight` y midió 10 × 10 px, una imagen estática. La prueba no escribió archivos ni cambió datos. Sharp documenta que la lectura animada requiere `animated: true` (equivalente a `pages: -1`); la aplicación usa el constructor por defecto, que toma un fotograma. [Documentación oficial de Sharp](https://sharp.pixelplumbing.com/api-constructor/).
+
+**Resultado acotado:** los criterios WCAG 1.2.1–1.2.5 de medios temporales y 2.2.2/2.3.1 de movimiento o destellos no encuentran contenido aplicable en el alcance revisado. Esta justificación deja de ser válida si se incorporan audio/vídeo, embeds, animaciones o avisos que se actualicen automáticamente. No verifica el resto de criterios ni rutas con tecnología de apoyo; A09 sigue parcial.
+
+**Comprobaciones:** inventario fuente con `rg`; reproducción de transformación sintética con Sharp 0.35.6; compilación web de producción y `git diff --check` correctos.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
@@ -157,7 +171,7 @@ El comando consultó avisos conocidos para las dependencias de producción decla
 | A06 · Datos y borrado | Parcial | T26, T27 y `auth:verify` verifican exportación, supresión, retención, purga y reintento de fotos. No se verificaron los logs, snapshots o retención del proveedor real. |
 | A07 · Exposición y abuso | Parcial | Revisión de configuración, límites de abuso de T28/T30, `pnpm audit --prod` y cabeceras nuevas. No se hizo SAST/DAST, pentest ni un recorrido completo de logs en el alojamiento real. |
 | A08 · Uso familiar | Parcial | El código y el acta T22 cubren navegación y contacto externo; la ayuda pública se inspeccionó en T29. No hubo prueba moderada con personas cuidadoras ni validación de comprensión. |
-| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro y fichas; se corrigieron el salto de navegación, el foco de destino y errores de conexión. Lector de pantalla, zoom/reflow, contraste exhaustivo y todos los flujos A–AA siguen pendientes. |
+| A09 · Accesibilidad | Parcial | Árbol y teclado comprobados en landing, registro, fichas y tabla de cookies; se corrigieron el salto de navegación, el foco de destino y el desplazamiento horizontal de la tabla. El inventario de T31-06m no encontró medios temporales ni animación en el alcance actual. Lector de pantalla, zoom/reflow, contraste exhaustivo y todos los flujos A–AA siguen pendientes. |
 | A10 · Operación | Bloqueado para publicación | [Acta T30](../t30/acta.md) verifica un ensayo de loopback. No hay VPS, dominio, TLS, firewall, proveedor real, política de logs ni inventario de copias del proveedor que auditar. |
 | A11 · Rendimiento | Pendiente de T32 | No se generó carga ni se midieron percentiles, recursos, errores o saturación. |
 
