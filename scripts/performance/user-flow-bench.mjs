@@ -1,5 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { performance } from "node:perf_hooks";
+
+const require = createRequire(resolve(process.cwd(), "apps/api/scripts/verify-registration.mjs"));
+const sharp = require("sharp");
 
 const apiBase = (process.env.PERF_BASE_URL ?? "http://127.0.0.1:3303/api/v1").replace(/\/$/, "");
 const mailpitBase = (process.env.PERF_MAILPIT_URL ?? "http://127.0.0.1:3825/api/v1").replace(/\/$/, "");
@@ -228,6 +233,73 @@ async function runPhase({ seconds, capture, runNumber, rate = ratePerSecond }) {
   }) + "\n");
 }
 
+async function createPhotoInput(targetBytes, width) {
+  const height = width;
+  const raw = randomBytes(width * height * 3);
+  let encoded;
+  for (let quality = 95; quality >= 10; quality -= 5) {
+    encoded = await sharp(raw, { raw: { width, height, channels: 3 } }).jpeg({ quality }).toBuffer();
+    if (encoded.length <= targetBytes) break;
+  }
+  if (!encoded || encoded.length > targetBytes) throw new Error(`No se pudo generar la foto sintética de ${targetBytes} bytes.`);
+  const padded = Buffer.alloc(targetBytes);
+  encoded.copy(padded);
+  return padded;
+}
+
+async function photoSweep(owner) {
+  const targets = [
+    { label: "100 KiB", bytes: 100 * 1024, width: 512 },
+    { label: "1 MiB", bytes: 1024 * 1024, width: 1024 },
+    { label: "4 MiB", bytes: 4 * 1024 * 1024, width: 2048 },
+    { label: "cerca de 5 MiB", bytes: 5 * 1024 * 1024 - 1024, width: 2048 }
+  ];
+  const results = [];
+  const initialRss = process.memoryUsage().rss;
+  let maximumRss = initialRss;
+  const sampleRss = setInterval(() => { maximumRss = Math.max(maximumRss, process.memoryUsage().rss); }, 100);
+  for (let index = 0; index < targets.length; index++) {
+    const target = targets[index];
+    const card = owner.cards[index];
+    const bytes = await createPhotoInput(target.bytes, target.width);
+    const form = new FormData();
+    form.append("photo", new Blob([bytes], { type: "image/jpeg" }), `synthetic-${index}.jpg`);
+    const uploadStarted = performance.now();
+    const uploaded = await fetch(`${apiBase}/cards/${encodeURIComponent(card.id)}/photo`, {
+      method: "POST",
+      headers: { Cookie: owner.cookie },
+      body: form,
+      signal: AbortSignal.timeout(60_000)
+    });
+    const uploadMs = performance.now() - uploadStarted;
+    if (uploaded.status !== 201) throw new Error(`La carga sintética de ${target.label} devolvió ${uploaded.status}.`);
+    const metadata = await uploaded.json();
+    const readStarted = performance.now();
+    const read = await fetch(`${apiBase}/cards/${encodeURIComponent(card.id)}/photo/${encodeURIComponent(metadata.id)}`, {
+      headers: { Cookie: owner.cookie },
+      signal: AbortSignal.timeout(60_000)
+    });
+    const readBytes = await read.arrayBuffer();
+    const downloadMs = performance.now() - readStarted;
+    if (!read.ok) throw new Error(`La descarga sintética de ${target.label} devolvió ${read.status}.`);
+    results.push({ size: target.label, inputBytes: bytes.length, storedBytes: metadata.sizeBytes, downloadedBytes: readBytes.byteLength, uploadMs: Number(uploadMs.toFixed(2)), downloadMs: Number(downloadMs.toFixed(2)), mimeType: metadata.mimeType, width: metadata.width, height: metadata.height });
+  }
+  const oversizedTarget = 5 * 1024 * 1024 + 1;
+  const oversized = Buffer.alloc(oversizedTarget);
+  const invalidCard = owner.cards[owner.cards.length - 1];
+  const form = new FormData();
+  form.append("photo", new Blob([oversized], { type: "image/jpeg" }), "synthetic-too-large.jpg");
+  const rejectedStarted = performance.now();
+  const rejected = await fetch(`${apiBase}/cards/${encodeURIComponent(invalidCard.id)}/photo`, {
+    method: "POST", headers: { Cookie: owner.cookie }, body: form, signal: AbortSignal.timeout(60_000)
+  });
+  const rejectedBytes = await rejected.arrayBuffer();
+  results.push({ size: "límite + 1 byte", inputBytes: oversizedTarget, uploadMs: Number((performance.now() - rejectedStarted).toFixed(2)), status: rejected.status, responseBytes: rejectedBytes.byteLength, rejectedAsExpected: rejected.status === 413 });
+  clearInterval(sampleRss);
+  if (rejected.status !== 413) throw new Error(`El archivo sobre el límite no devolvió 413 (${rejected.status}).`);
+  process.stdout.write(JSON.stringify({ kind: "photo-sweep", generator: `Node.js ${process.version} + sharp ${sharp.versions.sharp}`, apiBase, maximumRssMiB: Number((maximumRss / 1024 / 1024).toFixed(1)), rssDeltaMiB: Number(((maximumRss - initialRss) / 1024 / 1024).toFixed(1)), results }) + "\n");
+}
+
 const runCount = Number(process.env.PERF_RUN_COUNT ?? 3);
 for (let runNumber = 1; runNumber <= runCount; runNumber++) {
   if (warmupSeconds > 0) await runPhase({ seconds: warmupSeconds, capture: false, runNumber });
@@ -249,3 +321,5 @@ if (rampSeconds > 0) {
   await runPhase({ seconds: peakSeconds, capture: true, runNumber: "pico-sostenido", rate: peakRate });
   await runPhase({ seconds: recoverySeconds, capture: true, runNumber: "pico-recuperación", rate: ratePerSecond });
 }
+
+if (process.env.PERF_PHOTO_SWEEP === "1") await photoSweep(fixture[0]);
