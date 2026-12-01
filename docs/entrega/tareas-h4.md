@@ -76,6 +76,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06d](../evidencia/t31/informe.md#actualizacion-t31-06d-reflow-en-acceso-y-destinatario).
 
+### T31-06e · Conservar foco y anunciar resultados de acceso/recuperación
+
+**Entrada.** Hallazgo T31-06 y control A09 del [plan de auditoría](../auditoria/plan.md).
+
+**Entrega.** Recorrer con datos sintéticos el rechazo de credenciales en `/acceso` y la solicitud en `/recuperar`. Verificar privacidad de la respuesta, rol de anuncio y foco durante y después de la operación. Corregir pérdidas de foco observables sin introducir dobles envíos.
+
+**Aceptación.** El rechazo de login mantiene mensaje genérico en `role=alert`; recuperación responde con el mismo estado neutral para correo existente o inexistente mediante `role=status`. El control de envío no desaparece del orden de foco mientras está ocupado, y el estado de ocupado impide duplicar solicitudes. Documentar navegador, viewport, condiciones de red y datos sintéticos; no presentar el árbol accesible como sustituto de un lector de pantalla.
+
+**Estado actual.** Corregido en esta rama: los botones de envío conservan el foco con `aria-disabled` y los manejadores ignoran otro envío mientras están ocupados. Chromium, viewport 320 × 800 y Slow 3G confirmaron foco en el botón y el anuncio genérico/neutro correspondiente. El build de producción y `git diff --check` terminaron correctamente; T31-06/A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06e](../evidencia/t31/informe.md#actualizacion-t31-06e-errores-y-foco-en-accesorecuperacion).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).

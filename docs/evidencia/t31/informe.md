@@ -52,6 +52,16 @@ Se revisaron `/acceso`, `/recuperar`, `/restablecer` sin token, `/confirmar-corr
 
 La comprobación cubre el diseño inicial a 320 px CSS, no una operación completa de recuperación ni estados de envío/error, tecnología de apoyo o ampliación real de navegador. Es evidencia adicional de A09, no una conclusión sobre conformidad ni cierre de T31-06.
 
+## Actualización T31-06e · errores y foco en acceso/recuperación
+
+**Fecha:** 01-12-2026. **Revisión base:** `main` tras PR #69. **Entorno:** Chromium DevTools, viewport de 320 × 800 píxeles CSS y red emulada Slow 3G; API/PostgreSQL/Mailpit de ensayo aislados. **Datos:** cuenta inexistente `no-existe-t31-06e@example.test` y contraseña ficticia; no se usaron cuentas reales.
+
+En `/acceso`, un login fallido mostró «No se ha podido iniciar sesión con esos datos.» en `role=alert` y no distinguió si el correo estaba registrado. Antes del cambio, el botón de envío deshabilitado mientras se esperaba la respuesta perdía el foco y el foco activo terminaba en `body`. Se cambió el envío para conservar el botón enfocable con `aria-disabled` durante la petición y evitar dobles envíos; al resolverse el error, el árbol mantuvo el foco en «Entrar» y expuso el mensaje de alerta.
+
+En `/recuperar`, el correo sintético recibió la respuesta neutral «Si la dirección corresponde a una cuenta, recibirás un enlace para continuar…» en `role=status`. El botón «Enviar enlace» mantuvo el foco y no se reveló la existencia de la cuenta.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` terminó correctamente y `git diff --check` no detectó errores. La inspección del árbol accesible y del foco activo no es una prueba con lector de pantalla. No cubre los formularios de alta/MFA/restablecimiento, errores de validación, ampliación real ni conformidad WCAG; T31-06/A09 sigue parcial.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
