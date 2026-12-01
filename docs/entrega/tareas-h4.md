@@ -184,6 +184,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06m](../evidencia/t31/informe.md#actualizacion-t31-06m-contenido-temporal-movimiento-y-aviso-de-retirada).
 
+### T31-06n · Evaluar ampliación de texto y reflow público
+
+**Entrada.** T31-06/A09, criterios WCAG 1.4.4 y 1.4.10; protocolo de [accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** Revisar `/`, `/crear-cuenta`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad` y `/cookies` con texto al 200 %, un viewport de 640 px CSS (equivalente a una ventana de 1280 px ampliada al 200 %) y 320 px CSS (equivalente al 400 %). Registrar desbordamiento horizontal, contenido recortado y controles que salgan del viewport. Comprobar y justificar las regiones que requieren desplazamiento bidimensional.
+
+**Aceptación.** Las seis rutas conservan contenido y controles sin desbordamiento horizontal del documento en las vistas de 640 y 320 px CSS. Cualquier excepción se limita al contenido que necesita dos dimensiones y queda dentro de una región accesible. La evidencia distingue simulación de texto/viewport de un cambio de zoom real del navegador; no se presenta como revisión completa de 1.4.4 ni como conformidad WCAG.
+
+**Estado actual.** Hecha localmente en Chromium DevTools el 01-12-2026. A 200 % de texto simulado, viewport 1280 px, no se detectaron recortes CSS ni controles fuera de vista. A 640 y 320 px CSS, `documentElement.scrollWidth` coincide con `clientWidth` en las seis rutas. En `/cookies`, la tabla de 672 px sigue dentro de la región accesible «Inventario de cookies necesarias»; su rango de desplazamiento fue 89 px a 640 y 401 px a 320. La prueba no cambia el zoom nativo del navegador ni usa lector de pantalla; A09 sigue parcial.
+
+**Evidencia.** [Actualización T31-06n](../evidencia/t31/informe.md#actualizacion-t31-06n-ampliacion-de-texto-y-reflow-publico).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
