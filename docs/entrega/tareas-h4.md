@@ -292,6 +292,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06v](../evidencia/t31/informe.md#actualizacion-t31-06v-navegacion-inversa-en-rutas-publicas).
 
+### T31-06w · Revisar objetivos táctiles en rutas públicas
+
+**Entrada.** T31-06/A09, criterio WCAG 2.5.8 y rutas públicas del [protocolo de accesibilidad](../auditoria/accesibilidad.md).
+
+**Entrega.** En producción, medir enlaces y controles de `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad`, `/cookies` e `/invitacion` sin sesión en viewport móvil de 320 × 800 CSS px. Para cada objetivo bajo 24 × 24 px, verificar si aplica una excepción de WCAG 2.5.8, incluida la separación de objetivos adyacentes. Registrar cajas, distancias, excepción y resultado.
+
+**Aceptación.** Cada objetivo de puntero medido cumple 24 × 24 CSS px o tiene una excepción aplicable y demostrada; no se interpreta la mera separación visual como cumplimiento. Limitar el resultado a las rutas/estados recorridos.
+
+**Estado actual.** Evidencia completada en `audit/t31-06w-objetivos-publicos`; pendiente integrar. En la salida de producción local, a 320 × 800 CSS px, no se hallaron objetivos pequeños sin excepción aplicable: los enlaces dentro de texto son inline y los enlaces pequeños del pie/encabezado superaron la comprobación de separación de 24 px. A09 permanece parcial.
+
+**Evidencia.** [Actualización T31-06w](../evidencia/t31/informe.md#actualizacion-t31-06w-objetivos-tactiles-en-rutas-publicas).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
