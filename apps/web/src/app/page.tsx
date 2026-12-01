@@ -3,9 +3,9 @@ import { PublicFooter } from "./public-footer";
 
 export default function HomePage() {
   return (
-    <main className="public-page">
+    <div className="public-page">
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-      <div className="public-content" id="contenido" tabIndex={-1}>
+      <main className="public-content" id="contenido" tabIndex={-1}>
         <section className="landing-hero" aria-labelledby="page-title">
           <p className="eyebrow">Pasa el Testigo · Relevos de cuidado</p>
           <h1 id="page-title">Deja instrucciones claras para quien se hace cargo.</h1>
@@ -33,8 +33,8 @@ export default function HomePage() {
           <h2 id="example-title">Por ejemplo</h2>
           <p>Si alguien cuida de Lilo este fin de semana, puedes compartir sus paseos, comida y teléfono del veterinario. Las llaves y los códigos solo aparecen cuando empieza el relevo, si decides incluirlos.</p>
         </section>
-      </div>
+      </main>
       <PublicFooter />
-    </main>
+    </div>
   );
 }

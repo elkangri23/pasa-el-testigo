@@ -22,9 +22,9 @@ const questions = [
 
 export default function FaqPage() {
   return (
-    <main className="public-page">
+    <div className="public-page">
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-      <article className="public-content public-article" id="contenido" tabIndex={-1}>
+      <main className="public-content public-article" id="contenido" tabIndex={-1}>
         <Link className="back-link" href="/">Pasa el Testigo</Link>
         <p className="eyebrow">Respuestas rápidas</p>
         <h1 id="page-title">Preguntas frecuentes</h1>
@@ -35,8 +35,8 @@ export default function FaqPage() {
           </section>)}
         </div>
         <p>¿No encuentras la respuesta? Visita <Link href="/ayuda">Ayuda</Link> o revisa <Link href="/privacidad">Privacidad</Link>.</p>
-      </article>
+      </main>
       <PublicFooter />
-    </main>
+    </div>
   );
 }

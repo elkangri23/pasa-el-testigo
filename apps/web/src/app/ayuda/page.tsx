@@ -10,9 +10,9 @@ export const metadata: Metadata = {
 
 export default function HelpPage() {
   return (
-    <main className="public-page">
+    <div className="public-page">
       <a className="skip-link" href="#contenido">Saltar al contenido</a>
-      <article className="public-content public-article" id="contenido" tabIndex={-1}>
+      <main className="public-content public-article" id="contenido" tabIndex={-1}>
         <Link className="back-link" href="/">Pasa el Testigo</Link>
         <p className="eyebrow">Ayuda</p>
         <h1 id="page-title">¿Necesitas ayuda con un relevo?</h1>
@@ -39,8 +39,8 @@ export default function HelpPage() {
 
         <h2>Accesibilidad</h2>
         <p>Puedes recorrer esta página con Tab y Mayús+Tab. Si una función no se puede usar con teclado o tecnología de apoyo, contacta con quien administra la instancia e indica la página afectada sin enviar información privada.</p>
-      </article>
+      </main>
       <PublicFooter />
-    </main>
+    </div>
   );
 }

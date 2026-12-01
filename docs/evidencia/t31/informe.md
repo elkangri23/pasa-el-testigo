@@ -361,6 +361,18 @@ Se encontró una diferencia semántica para corregir: `PublicFooter` está anida
 
 **Comprobaciones:** seis snapshots de producción; seis títulos y seis encabezados de nivel 1; seis landmarks `main`; tabla de cookies con estructura de encabezados expuesta; se registró un follow-up semántico para el landmark del pie.
 
+## Actualización T31-06y · landmark del pie público
+
+**Fecha:** 01-12-2026. **Revisión:** `main` `41377fd` y rama `fix/t31-06y-pie-publico`. **Entorno:** build de producción Next.js; Chromium DevTools; viewports 1280 × 900 y 320 × 800 CSS px.
+
+Se movió `PublicFooter` fuera de `main` en `/`, `/ayuda`, `/preguntas-frecuentes`, `/privacidad` y `/cookies`. El árbol de Chromium expuso en cada una un landmark `main` y otro `contentinfo` con el nombre «Información del servicio»; el pie ya no es descendiente de `main`. `/invitacion` no utiliza este pie y no se modificó.
+
+En las cinco rutas y ambos viewports, Tab enfocó primero «Saltar al contenido». Enter trasladó el foco a `main#contenido` y el siguiente Tab avanzó al primer enlace del contenido. El ancho del documento fue 320 px en los cinco viewports móviles. La caja de contenido y el pie midieron ambos 288 px en móvil y 864 px en escritorio, manteniendo su alineación.
+
+**Comprobaciones:** `pnpm --filter @relevame/web build` correcto; `git diff --check` correcto; snapshots de producción y recorrido de teclado en cinco rutas × dos viewports; 10 de 10 estados expusieron `contentinfo` fuera de `main`; 10 de 10 recorridos de salto conservaron el comportamiento; cero desbordamientos a 320 px.
+
+**Límites:** inspección de árbol y teclado en páginas informativas anónimas. No es una prueba con lector de pantalla ni cubre estados autenticados. A09 permanece parcial.
+
 ## Actualización T31-07a · avisos conocidos de dependencias
 
 **Fecha:** 01-12-2026. **Revisión:** `e9fd78453fab5d5a57e7bb10580d2baa8077315f` (`main`). **Herramienta:** pnpm 12.16.1.
