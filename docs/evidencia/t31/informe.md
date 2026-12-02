@@ -657,6 +657,14 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Comprobación y límites.** Revisión manual del diff: el camino de excepción ya no borra el reto. `git diff --check` correcto. PR [#188](https://github.com/elkangri23/pasa-el-testigo/pull/188), merge `6ab9541`; compilación, análisis, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local ni se verificó recepción efectiva con un proveedor SMTP real. No hay límites por IP y la revisión independiente T31-07 permanece abierta.
 
+## Actualización T31-07o · revisión estática de fallos SMTP
+
+**Alcance.** El 2026-12-02 se revisaron las ramas de error de envío y el estado SQL de cuatro flujos: alta (`AuthService.requestRegistration`), recuperación (`requestPasswordReset`), cambio de correo (`requestEmailChange`) y desafío del destinatario (`InvitationsService.requestChallenge`). No se usaron cuentas, direcciones o proveedores reales.
+
+**Resultado por flujo.** Registro: T31-07n conserva `registration_challenges.sent_at`; una solicitud durante 60 segundos no reemplaza el desafío ni vuelve a enviar correo. Recuperación: `account_password_resets.last_sent_at` se escribe antes del envío y el `catch` solo emite un mensaje fijo; el siguiente enlace no puede solicitarse durante un minuto. Cambio de correo: `account_email_changes.last_sent_at` también se persiste antes del envío, y el fallo no borra la marca; la ruta exige sesión reciente. Invitación: el cooldown `sent_at` y el cupo diario cifrado por HMAC se confirman antes del envío; si falla, el desafío se marca usado, mientras permanecen el cooldown y el contador diario. El log de cada excepción usa texto fijo sin correo, código, enlace, token o credencial.
+
+**Dictamen y límites.** No se detectó otro camino donde el fallo SMTP borre la marca de espera o el cupo. Esta inspección del código no valida respuestas del proveedor, entrega efectiva, límites por IP ni configuración de logs del despliegue. No se ejecutaron pruebas ni una auditoría independiente; T31-07 permanece abierta para revisión externa y validación dinámica/operativa.
+
 ## Actualización T31-06ad · grupo de filtros de relevos
 
 **Hallazgo y cambio.** El contenedor de los filtros de `/relevos` tenía `aria-label="Filtrar relevos"`, pero no declaraba un rol que expusiera ese nombre como agrupación. Se añadió `role="group"`; las etiquetas visibles y el `aria-pressed` de cada botón no cambiaron.

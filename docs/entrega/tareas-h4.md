@@ -714,6 +714,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07n](../evidencia/t31/informe.md#actualizacion-t31-07n-conservar-la-espera-ante-fallos-smtp).
 
+### T31-07o · Revisar límites de correo ante errores SMTP
+
+**Entrada.** T31-07m/n, [ADR-008](../adr/008-avisos.md), [ADR-017](../adr/017-recuperacion-y-sesiones.md), [ADR-020](../adr/020-denuncias-bloqueo-y-limites.md) y los flujos de registro, recuperación, cambio de correo y verificación de invitaciones.
+
+**Entrega.** Inspeccionar qué estado persiste si falla el envío SMTP en cada flujo con límite de reintentos. Confirmar que no se borran marcas que permitan saltarse el cooldown, documentar si los desafíos afectados siguen siendo verificables y revisar que los registros de error no incluyan correo, enlace, código, token ni credenciales.
+
+**Aceptación.** Registrar por flujo qué marca/cupo persiste, qué pasa con el desafío si el transporte falla y qué respuesta recibe el cliente. Corregir cualquier bypass reproducible. Separar revisión estática del ensayo con un proveedor SMTP real. No incluir direcciones reales, enlaces, tokens o contenido de mensajes.
+
+**Estado.** Revisión estática interna completada; no se encontraron bypasses adicionales en recuperación de contraseña, cambio de correo o verificación de invitaciones. T31-07 sigue abierto para revisión independiente, pruebas dinámicas y validación operativa.
+
+**Evidencia.** [Actualización T31-07o](../evidencia/t31/informe.md#actualizacion-t31-07o-revision-estatica-de-fallos-smtp).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
