@@ -131,7 +131,7 @@ export class AuthService {
       keyId
     );
 
-    await this.database.pool.query(
+    const challenge = await this.database.pool.query(
       `INSERT INTO registration_challenges
         (id, email, code_digest, key_id, expires_at, attempts)
        VALUES ($1, $2, $3, $4, now() + interval '10 minutes', 0)
@@ -141,9 +141,22 @@ export class AuthService {
                      key_id = EXCLUDED.key_id,
                      sent_at = now(),
                      expires_at = EXCLUDED.expires_at,
-                     attempts = 0`,
+                     attempts = 0
+       WHERE registration_challenges.sent_at < now() - interval '60 seconds'
+       RETURNING id`,
       [challengeId, email, codeDigest, keyId]
     );
+
+    if (!challenge.rowCount) {
+      const currentChallenge = await this.database.pool.query<{ id: string }>(
+        "SELECT id FROM registration_challenges WHERE email = $1 AND expires_at > now()",
+        [email]
+      );
+      return {
+        challengeId: currentChallenge.rows[0]?.id ?? challengeId,
+        message: genericMessage
+      };
+    }
 
     try {
       await this.transport.sendMail({

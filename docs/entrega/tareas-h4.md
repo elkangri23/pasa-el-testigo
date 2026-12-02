@@ -690,6 +690,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07l](../evidencia/t31/informe.md#actualizacion-t31-07l-grafo-de-dependencias-pnpm-12) · [documentación GitHub sobre dependencia enviada y alertas](https://docs.github.com/en/rest/dependency-graph/dependency-submission) · [formato pnpm multi-documento](https://github.com/pnpm/pnpm/blob/main/pnpm/docs/lockfile.md).
 
+### T31-07m · Limitar el reenvío de códigos de registro
+
+**Entrada.** Revisión estática interna T31-07: cada solicitud de registro sustituía el reto vigente y enviaba un nuevo correo, sin una espera por dirección. Los retos ya guardan `sent_at`; el envío repetido podía generar correo no deseado e invalidar códigos recién solicitados.
+
+**Entrega.** Aplicar una espera mínima de 60 segundos por correo usando `sent_at` persistido y una operación atómica en PostgreSQL. Mantener el mismo mensaje genérico, no enviar correo cuando el reto esté dentro de la espera, devolver el identificador del reto vigente no caducado para que el código recibido siga siendo verificable y conservar los límites de intentos y caducidad.
+
+**Aceptación.** Una solicitud inicial o posterior a 60 segundos guarda el reto y puede enviar un correo; las solicitudes dentro de la ventana no reemplazan el reto ni envían correo y conservan el identificador de un reto aún vigente. La concurrencia no permite saltarse el límite. La respuesta no revela si existe una cuenta ni si el correo está limitado. La implementación no añade credenciales ni datos de producción.
+
+**Estado.** Implementada en PR pendiente de integración. No se ejecutó suite local; la compilación y los controles CI requeridos se revisan en la PR. No sustituye rate limiting por IP, controles del proveedor de correo ni revisión independiente; T31-07 permanece abierto.
+
+**Evidencia.** [Actualización T31-07m](../evidencia/t31/informe.md#actualizacion-t31-07m-espera-para-reenvio-de-registro).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
