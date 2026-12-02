@@ -709,6 +709,14 @@ Se sincronizaron el encargo de revisión y las tareas para exigir que una revisi
 
 **Comprobación y límites.** Revisión documental de ADR-021, procedimiento operativo, plantilla Nginx de ensayo y referencias T31/T33. `git diff --check` correcto. No se ejecutó suite local, prueba de red ni revisión independiente; esta aclaración no acredita el VPS ni cierra T31-07.
 
+## Actualización T31-07t · respuestas HTTP en operaciones sensibles de cuenta
+
+**Alcance.** El 2026-12-02 se revisó estáticamente `apps/web/src/app/cuenta/page.tsx` sobre `main` `bab4684`: cierre de sesión actual, revocación individual y global, reautenticación, alta/retirada de passkeys, activación/desactivación TOTP, cambio de correo y contraseña, cierre aplazado y supresión inmediata.
+
+**Resultado.** En las mutaciones examinadas, la interfaz comprueba `response.ok` antes de redirigir, presentar éxito o cambiar el estado local. Las retiradas de sesión/métodos refrescan sus listas tras el `2xx`; un fallo de lectura se muestra como error de consulta, no se usa como prueba de que el endpoint de mutación haya fallado. Las funciones de lectura de cuenta/sesiones gestionan `401` con redirección al acceso y rechazan otros estados no exitosos. No se encontró una transición que anuncie éxito ante `4xx`/`5xx`.
+
+**Comprobación y límites.** Revisión de código sin modificación; `git diff --check` correcto. No se ejecutó suite ni se simularon respuestas HTTP/red. El resultado no valida comportamiento de navegador, logs, configuración de instancia ni controles de infraestructura; no cierra T31-07 ni sustituye una revisión independiente.
+
 ## Actualización T31-06ar · resultado del cierre de sesión destinataria
 
 **Hallazgo.** En `RecipientInvitation.closeSession`, la interfaz ignoraba el estado HTTP y navegaba fuera de la vista al resolverse `fetch`, incluso para un `4xx` o `5xx`. El fallo de red sí se mostraba, pero no había anuncio de éxito y la transición ocultaba si el servidor había revocado la sesión.
