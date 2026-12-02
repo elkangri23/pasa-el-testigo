@@ -691,7 +691,7 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Cambio.** El encargo [revision-independiente-seguridad.md](../../auditoria/revision-independiente-seguridad.md) incluye las PR #194, #197 y #198 y registra `90d6089` como referencia informativa integrada en `main`, no como candidata de salida ni SHA autorizado de pruebas. Antes de empezar, el responsable y la persona revisora deben elegir el objetivo exacto y completar edición/nivel ASVS, alcance, fecha e instancia.
 
-**Comprobación y límites.** Se verificó manualmente el SHA integrado y los enlaces a PR; `git diff --check` correcto. No se ejecutó revisión de seguridad, pruebas dinámicas ni suite local. Revisor/a, candidata, entorno y autorización permanecen pendientes; T31-07 sigue abierta.
+**Comprobación y límites.** PR [#199](https://github.com/elkangri23/pasa-el-testigo/pull/199), merge `3d073ea`; compilación, análisis, CodeQL y GitGuardian pasaron en CI. Se verificó manualmente el SHA de referencia `90d6089` y los enlaces a PR; `git diff --check` correcto. No se ejecutó revisión de seguridad, pruebas dinámicas ni suite local. Revisor/a, candidata, entorno y autorización permanecen pendientes; T31-07 sigue abierta.
 
 ## Actualización T31-06ad · grupo de filtros de relevos
 

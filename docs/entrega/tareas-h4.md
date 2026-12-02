@@ -770,7 +770,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Aceptación.** La referencia se etiqueta como base informativa, no como candidata aprobada. El encargo mantiene pendiente que el responsable y el revisor acuerden SHA/candidata, alcance ASVS, fecha y entorno. No afirma que la revisión haya comenzado ni que los hallazgos estén cerrados.
 
-**Estado.** Actualizada en PR pendiente de integración. `git diff --check` correcto; los checks obligatorios se revisan en CI. No se ejecutó suite local.
+**Estado.** Hecha; PR [#199](https://github.com/elkangri23/pasa-el-testigo/pull/199), merge `3d073ea`. Compilación, análisis, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local ni revisión independiente.
 
 **Evidencia.** [Actualización T31-07r](../evidencia/t31/informe.md#actualizacion-t31-07r-encargo-independiente-actualizado) · [encargo](../auditoria/revision-independiente-seguridad.md).
 
