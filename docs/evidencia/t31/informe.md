@@ -489,6 +489,14 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Riesgo residual.** Los enlaces antiguos todavía incluyen el token en el primer GET; su cliente lo quita al inicializar, demasiado tarde para impedir que el servidor receptor haya visto la ruta. El operador debe desactivar o redactar ese segmento en access logs/APM durante la vida de los enlaces existentes. El proveedor SMTP/correo y los logs de producción no se pudieron inspeccionar. La aplicación necesita descifrar el snapshot autorizado; protección de host, `.env`, claves y TLS en instancia real sigue bajo T31-04/T31-05/T33. Estas pruebas locales no sustituyen un pentest ni demuestran que los controles de la instancia real estén activos.
 
+## Actualización T31-10a · vigencia y exposición de enlaces heredados
+
+**Revisión estática.** El 2026-12-02 se contrastaron las reglas de invitación de `requestChallenge` y `verify` en `apps/api/src/invitations/invitations.service.ts`, además de la autorización de las operaciones posteriores, con la especificación de destinatario y ADR-022. El token debe corresponder a una invitación no revocada; su relevo debe tener estado `published` y `ends_at` posterior al instante actual. La autorización de la sesión también queda ligada a que el relevo siga publicado y vigente. Estas condiciones limitan el acceso de la aplicación una vez revocado, cerrado o vencido el relevo.
+
+**Aclaración de exposición.** La comprobación de vigencia no cambia el hecho de que un enlace antiguo `/invitacion/{token}` envía el token en su primer GET al servidor receptor. La limpieza de la barra ocurre en el cliente, después de esa petición; el vencimiento o revocación no demuestran que la URL no haya quedado en access logs, APM u otros sistemas. Se conserva la compatibilidad porque no hay inventario de enlaces emitidos que permita afirmar que ya no se usan.
+
+**Límites.** Revisión documental y estática del código del repositorio. No se consultó una base de datos, correo, infraestructura, proxy, APM ni logs reales; tampoco se retiraron rutas o enlaces. Esta actualización no acredita ausencia de tokens en registros de producción ni modifica controles de ejecución. [ADR-022](../../adr/022-token-invitacion-fragmento.md) · [spec de destinatario](../../specs/destinatario.md) · [T31-10a](../../entrega/tareas-h4.md#t31-10a-precisar-vigencia-y-exposicion-de-enlaces-heredados).
+
 ## Actualización T31-07c · actualización de parches
 
 **Fecha y revisión.** 2026-12-01 · base `main` `866eced526387b6b9401f7d2db509bf270fa26db`; rama `chore/actualiza-parches-dependencias`. Auditoría de dependencias de producción en el checkout actualizado.
