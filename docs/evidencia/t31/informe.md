@@ -677,7 +677,7 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Corrección.** Ambos enlaces usan ahora el fragmento (`#token=`), que el navegador no envía por HTTP. Las páginas cliente leen el fragmento y ejecutan `history.replaceState` antes del POST con el token en el cuerpo. `/restablecer` y `/confirmar-correo` agregan `Cache-Control: private, no-store, max-age=0` y `X-Robots-Tag: noindex, nofollow`; la API ya responde `no-store` y la política global usa `Referrer-Policy: no-referrer`. ADR-024 conserva el alcance y las limitaciones; expiración, un solo uso, MFA y revocación no cambian.
 
-**Comprobación y límites.** Revisión manual de los constructores de correo, las dos páginas cliente y las cabeceras Next/API. `git diff --check` correcto. No se ejecutó suite local ni se usaron tokens reales. La compilación/CodeQL/GitGuardian requeridos se comprobarán en CI; no se verifica la configuración de logs del proveedor ni buzones reales.
+**Comprobación y límites.** Revisión manual de los constructores de correo, las dos páginas cliente y las cabeceras Next/API; `git diff --check` correcto. PR [#194](https://github.com/elkangri23/pasa-el-testigo/pull/194), merge `10de4c5` (02-12-2026). Compilación del monorepo, análisis de JavaScript/TypeScript, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local ni se usaron tokens reales. No se verifica la configuración de logs del proveedor ni buzones reales.
 
 ## Actualización T31-06ad · grupo de filtros de relevos
 
