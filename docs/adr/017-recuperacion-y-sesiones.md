@@ -2,6 +2,7 @@
 
 - **Estado:** aceptada para T25.
 - **Fecha:** 2026-11-30.
+- **Transporte de enlaces:** [ADR-024](024-tokens-fragmento-enlaces-cuenta.md) actualiza el transporte de recuperación y confirmación de correo; el resto de esta decisión sigue vigente.
 - **Contexto:** las cuentas pueden autenticarse con contraseña, passkeys, Google y TOTP. Recuperar acceso no debe debilitar ni borrar MFA ni permitir sesiones huérfanas.
 
 ## Decisión

@@ -671,6 +671,14 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Estado y límites.** Preparación documental solamente. PR [#192](https://github.com/elkangri23/pasa-el-testigo/pull/192), merge `0fd6794`; compilación, análisis, CodeQL y GitGuardian pasaron en CI. No hay persona revisora, SHA candidato ni entorno real seleccionado; no se ejecutó revisión ASVS, DAST, pentest o prueba sobre proveedores. T31-07 y la autorización de T33 permanecen abiertas.
 
+## Actualización T31-07q · tokens de recuperación fuera del GET
+
+**Hallazgo.** `requestPasswordReset` y `requestEmailChange` incluían sus tokens portadores en la query del primer GET. Las páginas limpiaban la barra tras iniciar, pero no podían impedir que la URL completa llegara primero a logs del servidor/proxy.
+
+**Corrección.** Ambos enlaces usan ahora el fragmento (`#token=`), que el navegador no envía por HTTP. Las páginas cliente leen el fragmento y ejecutan `history.replaceState` antes del POST con el token en el cuerpo. `/restablecer` y `/confirmar-correo` agregan `Cache-Control: private, no-store, max-age=0` y `X-Robots-Tag: noindex, nofollow`; la API ya responde `no-store` y la política global usa `Referrer-Policy: no-referrer`. ADR-024 conserva el alcance y las limitaciones; expiración, un solo uso, MFA y revocación no cambian.
+
+**Comprobación y límites.** Revisión manual de los constructores de correo, las dos páginas cliente y las cabeceras Next/API. `git diff --check` correcto. No se ejecutó suite local ni se usaron tokens reales. La compilación/CodeQL/GitGuardian requeridos se comprobarán en CI; no se verifica la configuración de logs del proveedor ni buzones reales.
+
 ## Actualización T31-06ad · grupo de filtros de relevos
 
 **Hallazgo y cambio.** El contenedor de los filtros de `/relevos` tenía `aria-label="Filtrar relevos"`, pero no declaraba un rol que expusiera ese nombre como agrupación. Se añadió `role="group"`; las etiquetas visibles y el `aria-pressed` de cada botón no cambiaron.

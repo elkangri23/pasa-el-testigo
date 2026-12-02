@@ -369,7 +369,7 @@ export class AuthService {
        RETURNING account_id`, [account.rows[0].id, opaqueTokenHash(token)]
     );
     if (inserted.rowCount) {
-      const link = `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}/restablecer?token=${encodeURIComponent(token)}`;
+      const link = `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}/restablecer#token=${encodeURIComponent(token)}`;
       try { await this.transport.sendMail({ from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>", to: email, subject: "Enlace para recuperar tu cuenta", text: `Abre este enlace para elegir una contraseña nueva. Caduca en 30 minutos y solo se puede usar una vez:\n\n${link}\n\nLa recuperación no desactiva el segundo factor. Si no has solicitado este cambio, ignora el mensaje.` }); }
       catch { process.stderr.write("Password recovery email delivery failed.\n"); }
     }
@@ -483,7 +483,7 @@ export class AuthService {
     } catch (error) { await client.query("ROLLBACK").catch(() => {}); throw error; }
     finally { client.release(); }
     if (!allowed) return { message: "Si se puede cambiar a esa dirección, recibirás un enlace de confirmación." };
-    const link = `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}/confirmar-correo?token=${encodeURIComponent(tokenValue)}`;
+    const link = `${process.env.WEB_ORIGIN ?? "http://127.0.0.1:3000"}/confirmar-correo#token=${encodeURIComponent(tokenValue)}`;
     try { await this.transport.sendMail({ from: process.env.MAIL_FROM ?? "Pasa el Testigo <no-responder@example.invalid>", to: newEmail, subject: "Confirma el nuevo correo de tu cuenta", text: `Confirma la nueva dirección desde este enlace. Caduca en 30 minutos y solo se puede usar una vez:\n\n${link}` }); }
     catch { process.stderr.write("Email change delivery failed.\n"); }
     await this.sendSecurityNotice(session.email, "Se ha solicitado cambiar el correo de esta cuenta. Si no has sido tú, revisa las sesiones y métodos de acceso.");

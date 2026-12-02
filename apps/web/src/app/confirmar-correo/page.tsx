@@ -12,7 +12,7 @@ export default function ConfirmEmailPage() {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const token = url.searchParams.get("token");
+    const token = new URLSearchParams(url.hash.slice(1)).get("token");
     window.history.replaceState({}, "", "/confirmar-correo");
     if (!token) { setStatus("El enlace no es válido o ha caducado."); setError(true); return; }
     fetch(`${apiBase}/accounts/email/confirm`, { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ token }) })
