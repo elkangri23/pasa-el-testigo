@@ -1,5 +1,7 @@
 # Plan de auditoría de la candidata
 
+El alcance de seguridad independiente, sus límites operativos y la plantilla de informe están en [encargo de revisión independiente](revision-independiente-seguridad.md). La revisión real y la identificación de una persona revisora siguen pendientes.
+
 **Estado inicial.** Controles pendientes de ejecutar. La auditoría trabaja con una versión identificada y datos ficticios. El informe debe poder reproducirse sin acceso a un buzón o a datos personales reales.
 
 ## Preparar la sesión

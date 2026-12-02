@@ -1,0 +1,83 @@
+# Encargo de revisión independiente de seguridad
+
+**Estado:** preparado; pendiente de revisión por una persona independiente.
+**Resultado esperado:** informe de alcance y hallazgos sobre un SHA concreto. Este documento no es una auditoría, certificación ASVS ni autorización de publicación.
+
+## 1. Objetivo
+
+Revisar el código y, si el titular elige una candidata y autoriza el entorno, el despliegue de Pasa el Testigo antes de aceptar datos reales. Priorizar el acceso a datos de salud y del hogar, la separación entre titulares y destinatarios, la exposición de credenciales/tokens y los procesos que puedan provocar pérdida o divulgación de datos.
+
+Usar OWASP ASVS 5.0 como catálogo de verificación. El revisor debe indicar la edición exacta y seleccionar/justificar el nivel y los controles aplicables; no se presupone que una puntuación o una ejecución automática implique conformidad. OWASP Top 10 puede orientar riesgos, pero no sustituye los controles ASVS ni el análisis del producto.
+
+## 2. Independencia y objetivo de revisión
+
+La revisión se considera independiente solo si quien la realiza no implementó los cambios revisados ni aprobó su propia corrección. Registrar persona u organización, relación con el proyecto y posibles conflictos. Si se usa asistencia automática, identificar herramienta/modelo y separar sus resultados de los hallazgos confirmados por una persona.
+
+Antes de iniciar, registrar:
+
+| Campo | Valor que debe completar quien encarga o revisa |
+|---|---|
+| Repositorio y URL | `elkangri23/pasa-el-testigo` / confirmar URL de acceso |
+| SHA exacto y rama/tag | Pendiente; usar una candidata integrada en `main` |
+| Fecha, alcance y versión ASVS | Pendiente de la persona revisora |
+| Revisor/a e independencia | Pendiente de identificar y declarar |
+| Entorno autorizado y responsable | Pendiente; laboratorio aislado por defecto |
+| Contacto privado para hallazgos | Usar el canal de `SECURITY.md`; no publicar detalles en issues |
+
+No solicitar ni adjuntar secretos de producción, copias de bases reales, fichas, fotos, correos personales, enlaces activos o códigos. Para inspección de configuración se entregan plantillas ficticias y código; la configuración real se revisa aparte por la persona operadora en un canal restringido.
+
+## 3. Alcance de código
+
+Registrar cobertura, archivos/servicios revisados y excepciones al menos para estas áreas:
+
+1. **Autenticación y recuperación:** registro, inicio de sesión, passkeys, Google OIDC si está habilitado, MFA/TOTP, códigos de recuperación, cambio de correo/contraseña, cierre y sesiones.
+2. **Autorización y aislamiento:** propiedad por cuenta, roles de colaboración, revocación, lectura de fichas/fotos, invitaciones por destinatario y cambios de versión.
+3. **Datos sensibles:** cifrado y contexto, gestión/rotación de claves, almacenamiento de fotos, exportación, retención y eliminación. Confirmar qué metadatos quedan en claro y no asumir cifrado de extremo a extremo.
+4. **Tokens y enlaces:** generación, almacenamiento, expiración, un solo uso, fragmentos frente a rutas/query, redacción de logs, cabeceras de caché y exposición en errores.
+5. **Abuso y disponibilidad:** límites por desafío, correo, IP en la frontera prevista, cargas multipart, entradas grandes, consultas costosas, concurrencia y fallos del proveedor de correo.
+6. **Errores y observabilidad:** excepciones, logs, trazas, métricas, capturas, analítica y mensajes al cliente. Buscar correo, códigos, tokens, contraseñas, contenido sanitario y claves.
+7. **Supply chain y compilación:** lockfile completo, acciones fijadas, permisos de workflows, publicación del grafo pnpm, secretos del CI y proceso de actualización.
+8. **Configuración de aplicación:** CORS, cookies, CSRF, SSR, `no-store`, `noindex`, CSP/cabeceras y variables de entorno ficticias frente a las que consume el código.
+
+Usar como índice la [trazabilidad T31](../evidencia/t31/informe.md#trazabilidad-de-criterios-de-aceptacion-y-ejemplos-de-18), las [especificaciones](../specs/README.md), los [ADR](../adr/README.md), el [contrato API](../specs/contratos-api.md), [T31](../entrega/tareas-h4.md#t31) y los [controles de abuso](../adr/020-denuncias-bloqueo-y-limites.md). Verificar el código del SHA objetivo; no dar por hecho que la evidencia histórica corresponde a ese SHA.
+
+## 4. Pruebas dinámicas permitidas
+
+Ejecutar únicamente en un entorno efímero identificado, con datos sintéticos y autorización del responsable. Registrar commit, migraciones, contenedores/servicios y herramientas usados.
+
+- Comprobar roles con dos cuentas titulares y destinatarios sintéticos distintos; intentar acceso cruzado a fichas, fotos, versiones, exportaciones y sesiones.
+- Probar errores, caducidad, reintentos, concurrencia y revocación en registro, MFA, recuperación, invitación y cambio de datos.
+- Revisar respuestas HTTP, cookies, cabeceras, URLs y logs saneados. Usar marcadores sintéticos únicos para detectar si entran en respuestas o logs.
+- Probar rechazo de cargas excesivas y peticiones sin permiso antes del procesamiento costoso.
+- Usar Mailpit o un transporte de ensayo. No enviar correos a terceros ni probar cuentas o autenticadores reales sin autorización separada.
+
+No realizar denegación de servicio, fuzzing de carga destructivo, borrado/rotación de bases, phishing, escaneo de terceros, pruebas sobre producción ni ataques a proveedores. Si una comprobación requiere cualquiera de ellos, registrarla como bloqueada y especificar quién puede autorizarla y qué entorno necesita.
+
+## 5. Revisión del despliegue real
+
+Queda fuera de la revisión del código hasta que se identifiquen proveedor y responsable. Si se incluye más adelante, acordar por separado host/entorno, IP/rangos autorizados, ventana horaria, proveedor de correo, base de datos, almacenamiento, proxy/CDN, TLS, backups/snapshots, política de logs y procedimiento de parada. No copiar `.env`, claves ni configuración privada al repositorio o al informe.
+
+El revisor no debe cambiar la topología, abrir puertos, bajar protecciones del sistema, aceptar compras ni modificar/eliminar datos. La persona responsable aprueba el plan operativo antes de empezar cualquier prueba sobre infraestructura real.
+
+## 6. Informe y severidad
+
+Entregar el informe en un canal privado. Para cada hallazgo, incluir:
+
+| Campo | Requisito |
+|---|---|
+| ID, título y severidad | Consecuencia concreta; justificar prioridad |
+| Estado y confianza | Confirmado, probable o no reproducido; indicar límites |
+| Activo y SHA | Componente/ruta y commit exactos, sin tokens o URLs activos |
+| Precondiciones y pasos | Reproducibles con datos sintéticos, sin payload de explotación destructivo |
+| Impacto y alcance | Datos/roles afectados, frontera requerida y condiciones |
+| Evidencia | Respuesta saneada, diff o log sin secretos ni datos reales |
+| Corrección sugerida | Cambio mínimo y criterio observable de retest |
+| Retest | SHA nuevo, resultado, fecha y quien verificó |
+
+Clasificar por impacto y facilidad de explotación; explicar las razones. Los falsos positivos, controles no aplicables y áreas no probadas también quedan anotados con justificación. No publicar detalles explotables en el repositorio público; enlazar desde el backlog solo un resumen saneado.
+
+## 7. Criterio de cierre
+
+T31-07 solo puede considerarse lista para la decisión de T33 cuando exista un informe independiente ligado a una candidata identificada, controles/cobertura y exclusiones explícitos, hallazgos triados, correcciones retesteadas y riesgos residuales aceptados por la persona responsable. Un resultado sin hallazgos es una observación limitada al alcance, SHA y entorno informados; no demuestra seguridad absoluta ni sustituye la revisión de privacidad, accesibilidad, operación o autorización de publicación.
+
+Hasta entonces T31-07 y la autorización de salida permanecen abiertas.

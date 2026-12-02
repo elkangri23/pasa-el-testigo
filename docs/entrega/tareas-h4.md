@@ -726,6 +726,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07o](../evidencia/t31/informe.md#actualizacion-t31-07o-revision-estatica-de-fallos-smtp).
 
+### T31-07p · Preparar el encargo de revisión independiente
+
+**Entrada.** T31-07 y los hallazgos/evidencias del [informe T31](../evidencia/t31/informe.md), [ASVS 5.0](../auditoria/plan.md), las [especificaciones](../specs/README.md), ADR y la política del repositorio.
+
+**Entrega.** Preparar un paquete que permita cotizar, autorizar y ejecutar una revisión independiente de una candidata identificada, sin exponer credenciales ni datos de personas. Definir superficie de código, preparación de entorno sintético, límites de pruebas dinámicas, revisión de despliegue, formato del informe y condiciones de retest.
+
+**Aceptación.** El encargo distingue revisión de código y despliegue real; exige SHA, edición/nivel ASVS justificado, independencia declarada, alcance, exclusiones, datos de prueba, canal privado, hallazgos reproducibles y retest. Prohíbe pruebas destructivas o sobre producción sin autorización separada. No inventa revisor, candidata, entorno ni resultado.
+
+**Estado.** Paquete preparado en [encargo de revisión independiente](../auditoria/revision-independiente-seguridad.md) y enlazado desde el plan de auditoría. T31-07 continúa abierta hasta ejecutar y cerrar la revisión independiente.
+
+**Evidencia.** [Encargo](../auditoria/revision-independiente-seguridad.md) · [plan de auditoría](../auditoria/plan.md).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
