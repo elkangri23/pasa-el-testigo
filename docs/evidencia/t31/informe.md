@@ -687,6 +687,12 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Comprobación y límites.** Afirmaciones contrastadas con `RetentionService`, migraciones y S5; `git diff --check` correcto. PR [#197](https://github.com/elkangri23/pasa-el-testigo/pull/197), merge `487cd57`. Compilación, análisis, CodeQL y GitGuardian pasaron en CI; no se ejecutó suite local. La identidad legal, contactos, proveedores, bases aplicables y revisión de salud/menores continúan pendientes, por lo que T31-04 permanece abierta.
 
+## Actualización T31-07r · encargo independiente actualizado
+
+**Cambio.** El encargo [revision-independiente-seguridad.md](../../auditoria/revision-independiente-seguridad.md) incluye las PR #194, #197 y #198 y registra `90d6089` como referencia informativa integrada en `main`, no como candidata de salida ni SHA autorizado de pruebas. Antes de empezar, el responsable y la persona revisora deben elegir el objetivo exacto y completar edición/nivel ASVS, alcance, fecha e instancia.
+
+**Comprobación y límites.** Se verificó manualmente el SHA integrado y los enlaces a PR; `git diff --check` correcto. No se ejecutó revisión de seguridad, pruebas dinámicas ni suite local. Revisor/a, candidata, entorno y autorización permanecen pendientes; T31-07 sigue abierta.
+
 ## Actualización T31-06ad · grupo de filtros de relevos
 
 **Hallazgo y cambio.** El contenedor de los filtros de `/relevos` tenía `aria-label="Filtrar relevos"`, pero no declaraba un rol que expusiera ese nombre como agrupación. Se añadió `role="group"`; las etiquetas visibles y el `aria-pressed` de cada botón no cambiaron.
