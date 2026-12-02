@@ -665,6 +665,12 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Dictamen y límites.** No se detectó otro camino donde el fallo SMTP borre la marca de espera o el cupo. PR [#190](https://github.com/elkangri23/pasa-el-testigo/pull/190), merge `2d43e3e`; compilación, análisis, CodeQL y GitGuardian pasaron en CI. Esta inspección del código no valida respuestas del proveedor, entrega efectiva, límites por IP ni configuración de logs del despliegue. No se ejecutaron pruebas ni una auditoría independiente; T31-07 permanece abierta para revisión externa y validación dinámica/operativa.
 
+## Actualización T31-07p · encargo de revisión independiente preparado
+
+**Entrega.** Se añadió el [encargo de revisión independiente](../../auditoria/revision-independiente-seguridad.md) y se enlazó desde el [plan de auditoría de la candidata](../../auditoria/plan.md). El paquete describe objetivo, independencia, datos sintéticos, cobertura, límites de pruebas dinámicas, autorización del despliegue, formato de hallazgos y condición de cierre; remite a la matriz y especificaciones existentes.
+
+**Estado y límites.** Preparación documental solamente. No hay persona revisora, SHA candidato ni entorno real seleccionado; no se ejecutó revisión ASVS, DAST, pentest o prueba sobre proveedores. T31-07 y la autorización de T33 permanecen abiertas.
+
 ## Actualización T31-06ad · grupo de filtros de relevos
 
 **Hallazgo y cambio.** El contenedor de los filtros de `/relevos` tenía `aria-label="Filtrar relevos"`, pero no declaraba un rol que expusiera ese nombre como agrupación. Se añadió `role="group"`; las etiquetas visibles y el `aria-pressed` de cada botón no cambiaron.
