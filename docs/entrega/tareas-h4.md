@@ -822,6 +822,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07t](../evidencia/t31/informe.md#actualizacion-t31-07t-respuestas-http-en-operaciones-sensibles-de-cuenta).
 
+### T31-07u · Refrescar la referencia del encargo independiente
+
+**Entrada.** T31-07r/s/t y el estado integrado de `main`; [encargo de revisión independiente](../auditoria/revision-independiente-seguridad.md).
+
+**Entrega.** Actualizar la referencia SHA informativa del encargo y añadir los cambios de frontera por IP, cierre de sesión destinataria y revisión estática de cuenta. Mantener el histórico de la referencia anterior y distinguir claramente el baseline informativo de la candidata que debe acordarse con la persona revisora.
+
+**Aceptación.** El SHA actual se comprueba en `main`; la referencia no se presenta como candidata, autorización de pruebas ni informe. Los enlaces a PR reflejan el alcance y las limitaciones reales. La persona responsable y el revisor siguen debiendo completar candidata, fecha, ASVS, entorno y autorización. No se ejecutan pruebas sobre una instancia ni se declara cerrada T31-07.
+
+**Estado.** Hecha mediante la PR [#212](https://github.com/elkangri23/pasa-el-testigo/pull/212); actualización documental. No ejecuta la revisión independiente.
+
+**Evidencia.** [Actualización T31-07u](../evidencia/t31/informe.md#actualizacion-t31-07u-baseline-del-encargo-independiente) · [encargo](../auditoria/revision-independiente-seguridad.md) · [acta T33](../evidencia/t33/acta.md).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).

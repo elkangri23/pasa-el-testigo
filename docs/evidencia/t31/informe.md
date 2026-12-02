@@ -717,6 +717,12 @@ Se sincronizaron el encargo de revisión y las tareas para exigir que una revisi
 
 **Comprobación y límites.** Revisión de código sin modificación; `git diff --check` correcto. No se ejecutó suite ni se simularon respuestas HTTP/red. El resultado no valida comportamiento de navegador, logs, configuración de instancia ni controles de infraestructura; no cierra T31-07 ni sustituye una revisión independiente.
 
+## Actualización T31-07u · baseline del encargo independiente
+
+**Cambio.** Se refrescó [el encargo](../../auditoria/revision-independiente-seguridad.md) para usar `50a683f0d2f90ed387e95b6bcf6ecf6e926fa77b` (`main`) como referencia informativa, conservando `90d6089` en el historial T31-07r. Se añadieron y describieron las PR #208–#211: delimitación de tasa por IP local frente a producción, manejo correcto del cierre de sesión de destinatario y revisión estática de acciones sensibles de cuenta. Cada entrada mantiene sus límites.
+
+**Comprobación y límites.** Se contrastaron el SHA de `main`, los commits de merge y los enlaces a PR. `git diff --check` correcto. No se inició revisión independiente ni pruebas de infraestructura. El titular y revisor aún deben acordar la candidata/SHA, alcance ASVS, fecha y entorno; la referencia no aprueba publicar ni autoriza pruebas.
+
 ## Actualización T31-06ar · resultado del cierre de sesión destinataria
 
 **Hallazgo.** En `RecipientInvitation.closeSession`, la interfaz ignoraba el estado HTTP y navegaba fuera de la vista al resolverse `fetch`, incluso para un `4xx` o `5xx`. El fallo de red sí se mostraba, pero no había anuncio de éxito y la transición ocultaba si el servidor había revocado la sesión.

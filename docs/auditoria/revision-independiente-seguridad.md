@@ -93,6 +93,17 @@ El paquete se refrescó el 2026-12-02 usando `main` en `90d6089` como **referenc
 
 Esta lista orienta la preparación del alcance. No es un informe de revisión, no verifica registros reales ni buzones y no convierte el SHA de referencia en una candidata aprobada.
 
+## Referencia integrada consultada para T31-07u
+
+El paquete se refrescó el 2026-12-02 con `main` en `50a683f0d2f90ed387e95b6bcf6ecf6e926fa77b` como **referencia informativa**. No es candidata de publicación, autorización de prueba ni dictamen. La referencia previa `90d6089` se conserva en el historial de T31-07r. Antes de empezar, el responsable y la persona revisora deben acordar el SHA exacto y completar la ficha de §2.
+
+- [PR #208](https://github.com/elkangri23/pasa-el-testigo/pull/208), merge `aace779`: aclara el límite por IP del perfil Nginx local de ensayo y las comprobaciones aún necesarias en producción. No cambia topología ni configura el VPS.
+- [PR #209](https://github.com/elkangri23/pasa-el-testigo/pull/209), merge `7875c38`: el cierre de sesión de destinatario verifica `response.ok`, retira datos privados del DOM solo en éxito y comunica éxito/error con regiones accesibles. No incluye validación hablada.
+- [PR #210](https://github.com/elkangri23/pasa-el-testigo/pull/210), merge `bab4684`: aplica el mismo control al camino de fallback de verificación. La compilación no sustituye pruebas de lector de pantalla.
+- [PR #211](https://github.com/elkangri23/pasa-el-testigo/pull/211), merge `50a683f`: registra una revisión estática de acciones sensibles de cuenta; no encontró transiciones que anuncien éxito ante respuestas HTTP no exitosas. No es una revisión independiente ni prueba dinámica.
+
+Los cambios posteriores a `50a683f` se deben incluir si forman parte del objetivo elegido. El revisor debe verificar el código del SHA acordado; esta referencia no implica que la revisión haya comenzado.
+
 ## Frontera de red y límite por IP
 
 El repositorio incluye un límite por IP en `nginx.rehearsal.example.conf`, aplicado solo en el perfil local de ensayo T30. ADR-021 registra que la clave usa la IP del socket (`$binary_remote_addr`), que el ejemplo sobrescribe `X-Forwarded-For` con `$remote_addr` y que una prueba local varió XFF sin cambiar el origen TCP. Esto acredita el comportamiento de esa plantilla en ese ensayo; no acredita el firewall, los registros, el enrutamiento ni la cuota del VPS real.
