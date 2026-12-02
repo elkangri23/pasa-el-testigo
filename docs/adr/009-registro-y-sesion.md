@@ -2,6 +2,8 @@
 
 **Estado.** Aceptada el 30 de noviembre de 2026 para la primera entrega de cuentas.
 
+**Actualización del reenvío.** La política original de sustitución inmediata quedó sustituida por [ADR-023](023-espera-reenvio-registro.md) el 2 de diciembre de 2026. El resto de esta decisión sigue vigente.
+
 **Contexto.** La cuenta del creador debe exigir control del correo, no almacenar contraseñas recuperables y permitir cerrar una sesión desde el servidor. El código de registro tiene solo ocho dígitos y necesita protección frente a una extracción de la base de datos.
 
 **Decisión.** El registro tiene dos pasos. `POST /accounts` emite un código y responde siempre con el mismo formato genérico; el formulario conserva la contraseña en memoria y solo la envía junto con el código correcto a `POST /accounts/verification`. Un reenvío cambia el identificador y el digest, por lo que el código anterior deja de servir. Los códigos vencen a los 10 minutos y permiten hasta 5 intentos. Se guarda un HMAC-SHA-256 del código con una clave derivada por propósito del conjunto de claves de aplicación, más su identificador para completar desafíos emitidos antes de una rotación.
