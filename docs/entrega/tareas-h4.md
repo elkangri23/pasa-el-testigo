@@ -746,7 +746,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Aceptación.** Los correos usan `#token=...`; el navegador obtiene el secreto del fragmento y limpia la URL antes del POST; el token no está en la primera petición HTTP ni en `Referer`; las páginas responden con `private, no-store` y `noindex, nofollow`; las APIs continúan usando `no-store`. Mantener caducidad, uso único, MFA y revocación de sesiones. No poner tokens reales en capturas/logs.
 
-**Estado.** Implementada en PR pendiente de integración. No se ejecutó suite local; build y checks obligatorios se revisan en CI. El cambio no valida logs de proxy reales ni buzones de producción.
+**Estado.** Hecha; PR [#194](https://github.com/elkangri23/pasa-el-testigo/pull/194), merge `10de4c5`. Compilación, análisis de JavaScript/TypeScript, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local. El cambio no valida logs de proxy reales ni buzones de producción.
 
 **Evidencia.** [Actualización T31-07q](../evidencia/t31/informe.md#actualizacion-t31-07q-tokens-de-recuperacion-fuera-del-get) · [ADR-024](../adr/024-tokens-fragmento-enlaces-cuenta.md).
 

@@ -1,6 +1,6 @@
 # ADR-024 · Mantener tokens de cuenta fuera de la petición inicial
 
-**Estado.** Propuesta implementada en T31-07q; pendiente de integración. Afecta al transporte de enlaces definido en [ADR-017](017-recuperacion-y-sesiones.md), sin cambiar su caducidad, uso único ni efecto.
+**Estado.** Aceptada; PR [#194](https://github.com/elkangri23/pasa-el-testigo/pull/194), merge `10de4c5` (02-12-2026). Afecta al transporte de enlaces definido en [ADR-017](017-recuperacion-y-sesiones.md), sin cambiar su caducidad, uso único ni efecto.
 
 ## Contexto y alcance
 
