@@ -669,7 +669,7 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Entrega.** Se añadió el [encargo de revisión independiente](../../auditoria/revision-independiente-seguridad.md) y se enlazó desde el [plan de auditoría de la candidata](../../auditoria/plan.md). El paquete describe objetivo, independencia, datos sintéticos, cobertura, límites de pruebas dinámicas, autorización del despliegue, formato de hallazgos y condición de cierre; remite a la matriz y especificaciones existentes.
 
-**Estado y límites.** Preparación documental solamente. No hay persona revisora, SHA candidato ni entorno real seleccionado; no se ejecutó revisión ASVS, DAST, pentest o prueba sobre proveedores. T31-07 y la autorización de T33 permanecen abiertas.
+**Estado y límites.** Preparación documental solamente. PR [#192](https://github.com/elkangri23/pasa-el-testigo/pull/192), merge `0fd6794`; compilación, análisis, CodeQL y GitGuardian pasaron en CI. No hay persona revisora, SHA candidato ni entorno real seleccionado; no se ejecutó revisión ASVS, DAST, pentest o prueba sobre proveedores. T31-07 y la autorización de T33 permanecen abiertas.
 
 ## Actualización T31-06ad · grupo de filtros de relevos
 
