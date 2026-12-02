@@ -782,7 +782,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Aceptación.** Las referencias de código/evidencia no afirman que falte el ejemplo local ni que el despliegue real esté protegido. El procedimiento usa datos sintéticos, requiere autorización y no presupone una topología. El acta de salida conserva el bloqueo de validación operativa. No se toca configuración de producción ni se ejecutan pruebas de red.
 
-**Estado.** En revisión en esta PR; es un cambio documental. No ejecuta la revisión independiente ni valida la instancia real.
+**Estado.** Hecha mediante la PR [#208](https://github.com/elkangri23/pasa-el-testigo/pull/208); cambio documental. No ejecuta la revisión independiente ni valida la instancia real.
 
 **Evidencia.** [Actualización T31-07s](../evidencia/t31/informe.md#actualizacion-t31-07s-alcance-del-limite-por-ip) · [encargo](../auditoria/revision-independiente-seguridad.md) · [ADR-021](../adr/021-limites-en-proxy-de-borde.md).
 
