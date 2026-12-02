@@ -9,6 +9,8 @@
 
 **No abrir todavía una instancia pública ni aceptar datos reales.** La revisión T31 ya tomó esta decisión para el estado auditado. Este borrador recopila qué debe cerrarse para volver a decidir; no sustituye la aprobación expresa y fechada del responsable.
 
+La [ficha de decisiones para preparar la instancia](plantilla-decision-responsable.md) reúne los datos y evidencias que faltan. Está vacía y no supone una decisión de proveedor, autorización de gasto, aceptación de riesgos ni permiso de publicación.
+
 La referencia de producto es la [especificación aprobada v1.2](../../../Pasa_el_Testigo_Especificacion.md). El nombre “Pasa el Testigo” sigue siendo provisional. La evidencia de laboratorio y las plantillas ficticias del repositorio no acreditan el comportamiento, la privacidad ni la capacidad de una instancia real.
 
 ## Estado de preparación
