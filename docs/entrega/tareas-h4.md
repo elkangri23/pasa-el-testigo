@@ -698,7 +698,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Aceptación.** Una solicitud inicial o posterior a 60 segundos guarda el reto y puede enviar un correo; las solicitudes dentro de la ventana no reemplazan el reto ni envían correo y conservan el identificador de un reto aún vigente. La concurrencia no permite saltarse el límite. La respuesta no revela si existe una cuenta ni si el correo está limitado. La implementación no añade credenciales ni datos de producción.
 
-**Estado.** Implementada en PR pendiente de integración. No se ejecutó suite local; la compilación y los controles CI requeridos se revisan en la PR. No sustituye rate limiting por IP, controles del proveedor de correo ni revisión independiente; T31-07 permanece abierto.
+**Estado.** Completada mediante PR [#185](https://github.com/elkangri23/pasa-el-testigo/pull/185), merge `80923d7`. Build, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local. No sustituye rate limiting por IP, controles del proveedor de correo ni revisión independiente; T31-07 permanece abierto.
 
 **Evidencia.** [Actualización T31-07m](../evidencia/t31/informe.md#actualizacion-t31-07m-espera-para-reenvio-de-registro).
 
