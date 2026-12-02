@@ -36,7 +36,7 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Aceptación.** Las afirmaciones se contrastan con código, migraciones y ADR; no se inventan responsable, proveedores ni ubicación. La página aclara que no hay cifrado de extremo a extremo, que los plazos no acreditan el borrado de copias del proveedor y que los registros reales dependen de quien opera la instancia. No declara cumplimiento jurídico ni cierra T31-04.
 
-**Estado.** Implementada en PR pendiente de integración. `git diff --check` correcto; compilación y controles obligatorios pendientes en CI. No se ejecutó suite local.
+**Estado.** Hecha; PR [#197](https://github.com/elkangri23/pasa-el-testigo/pull/197), merge `487cd57`. Compilación, análisis, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local.
 
 **Evidencia.** [Actualización T31-04a](../evidencia/t31/informe.md#actualizacion-t31-04a-primera-capa-de-privacidad).
 
