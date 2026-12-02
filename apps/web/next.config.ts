@@ -18,6 +18,18 @@ const nextConfig: NextConfig = {
         { key: "Cache-Control", value: "private, no-store, max-age=0" },
         { key: "X-Robots-Tag", value: "noindex, nofollow" }
       ]
+    }, {
+      source: "/restablecer",
+      headers: [
+        { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" }
+      ]
+    }, {
+      source: "/confirmar-correo",
+      headers: [
+        { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" }
+      ]
     }];
   }
 };

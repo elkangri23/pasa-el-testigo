@@ -16,7 +16,7 @@ export default function ResetPasswordPage() {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    setToken(url.searchParams.get("token") ?? "");
+    setToken(new URLSearchParams(url.hash.slice(1)).get("token") ?? "");
     window.history.replaceState({}, "", "/restablecer");
   }, []);
 

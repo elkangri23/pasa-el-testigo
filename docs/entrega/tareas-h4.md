@@ -738,6 +738,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Encargo](../auditoria/revision-independiente-seguridad.md) · [plan de auditoría](../auditoria/plan.md).
 
+### T31-07q · Evitar exponer tokens de cuenta en el GET inicial
+
+**Entrada.** T31-07, [ADR-017](../adr/017-recuperacion-y-sesiones.md), rutas de recuperación y confirmación de correo.
+
+**Entrega.** Mover los tokens portadores de los enlaces de recuperación de contraseña y confirmación de correo desde la query al fragmento. Limpiar la barra antes de enviarlos en el cuerpo del endpoint de finalización y evitar caché/indexación de ambas páginas.
+
+**Aceptación.** Los correos usan `#token=...`; el navegador obtiene el secreto del fragmento y limpia la URL antes del POST; el token no está en la primera petición HTTP ni en `Referer`; las páginas responden con `private, no-store` y `noindex, nofollow`; las APIs continúan usando `no-store`. Mantener caducidad, uso único, MFA y revocación de sesiones. No poner tokens reales en capturas/logs.
+
+**Estado.** Implementada en PR pendiente de integración. No se ejecutó suite local; build y checks obligatorios se revisan en CI. El cambio no valida logs de proxy reales ni buzones de producción.
+
+**Evidencia.** [Actualización T31-07q](../evidencia/t31/informe.md#actualizacion-t31-07q-tokens-de-recuperacion-fuera-del-get) · [ADR-024](../adr/024-tokens-fragmento-enlaces-cuenta.md).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
