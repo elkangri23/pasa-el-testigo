@@ -709,6 +709,14 @@ Se sincronizaron el encargo de revisión y las tareas para exigir que una revisi
 
 **Comprobación y límites.** Revisión documental de ADR-021, procedimiento operativo, plantilla Nginx de ensayo y referencias T31/T33. `git diff --check` correcto. No se ejecutó suite local, prueba de red ni revisión independiente; esta aclaración no acredita el VPS ni cierra T31-07.
 
+## Actualización T31-06ar · resultado del cierre de sesión destinataria
+
+**Hallazgo.** En `RecipientInvitation.closeSession`, la interfaz ignoraba el estado HTTP y navegaba fuera de la vista al resolverse `fetch`, incluso para un `4xx` o `5xx`. El fallo de red sí se mostraba, pero no había anuncio de éxito y la transición ocultaba si el servidor había revocado la sesión.
+
+**Cambio.** La UI ahora comprueba `response.ok`: solo tras la respuesta exitosa de `DELETE /invitation/session` elimina la vista privada del DOM y muestra el mensaje `role="status"`. Si la solicitud falla, conserva la invitación y presenta el error con `role="alert"`, para permitir reintentar sin declarar un cierre que no se confirmó.
+
+**Comprobación y límites.** Revisión estática del flujo y del contrato API: el controlador responde `204` después de que `revokeSession` termine y limpia la cookie. `pnpm --filter @relevame/web build` y `git diff --check` finalizaron correctamente. No se añadió ni ejecutó una prueba de integración, no se simuló fallo HTTP/red y no se obtuvo salida de lector de pantalla. La CI de la PR compilará y analizará el cambio; T31-06aq y la evaluación WCAG completa permanecen abiertas.
+
 ## Actualización T31-06ad · grupo de filtros de relevos
 
 **Hallazgo y cambio.** El contenedor de los filtros de `/relevos` tenía `aria-label="Filtrar relevos"`, pero no declaraba un rol que expusiera ese nombre como agrupación. Se añadió `role="group"`; las etiquetas visibles y el `aria-pressed` de cada botón no cambiaron.

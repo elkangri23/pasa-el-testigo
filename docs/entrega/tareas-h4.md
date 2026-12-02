@@ -556,6 +556,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Protocolo de accesibilidad](../auditoria/accesibilidad.md) · [Informe T31, alcance y método](../evidencia/t31/informe.md#alcance-y-metodo).
 
+### T31-06ar · Informar el resultado del cierre de sesión de destinatario
+
+**Entrada.** T31-06aq, [S4 · Destinatario](../specs/destinatario.md), contrato `DELETE /invitation/session` y WCAG 2.2, criterio 4.1.3.
+
+**Entrega.** En `RecipientInvitation`, comprobar el resultado HTTP al cerrar sesión. Solo una respuesta satisfactoria retira del DOM la vista privada y muestra confirmación; un error HTTP o de red conserva la invitación y presenta un error recuperable.
+
+**Aceptación.** El API solo devuelve éxito tras revocar la sesión y limpiar la cookie. La interfaz no informa un cierre falso: presenta éxito con `role="status"`, fallo con `role="alert"` y retira los datos privados del DOM al cerrar. La comprobación estática/CI no se presenta como verificación hablada; T31-06aq continúa bloqueada hasta observar el lector de pantalla.
+
+**Estado.** Hecha mediante la PR [#209](https://github.com/elkangri23/pasa-el-testigo/pull/209); corrección del flujo de `RecipientInvitation` y anuncios declarativos. La observación de anuncios reales sigue pendiente.
+
+**Evidencia.** [Actualización T31-06ar](../evidencia/t31/informe.md#actualizacion-t31-06ar-resultado-del-cierre-de-sesion-destinataria) · [protocolo A09](../auditoria/accesibilidad.md).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).

@@ -235,13 +235,18 @@ export function RecipientInvitation() {
   async function closeSession() {
     if (busy) return;
     setBusy(true);
+    setError("");
+    setMessage("");
     try {
-      await fetch(`${apiBase}/invitation/session`, {
+      const response = await fetch(`${apiBase}/invitation/session`, {
         method: "DELETE", credentials: "include", cache: "no-store", referrerPolicy: "no-referrer"
       });
-      window.location.replace("/invitacion");
-    } catch {
-      setError("No se ha podido cerrar la sesión. Inténtalo de nuevo.");
+      if (!response.ok) throw new Error("No se ha podido cerrar la sesión de la invitación.");
+      setView(null);
+      setMessage("La sesión de la invitación se ha cerrado.");
+    } catch (caught) {
+      setError(userFacingError(caught, "No se ha podido cerrar la sesión de la invitación."));
+    } finally {
       setBusy(false);
     }
   }
