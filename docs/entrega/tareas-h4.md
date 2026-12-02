@@ -922,7 +922,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Aceptación.** Cada decisión identifica el dato o evidencia necesarios y conserva el estado pendiente hasta que exista una confirmación. La plantilla no incluye valores reales ni secretos, no confunde una propuesta con compra o autorización y no altera el dictamen de aplazamiento. La comprobación de `sensitive_values` remite al procedimiento restringido de T33-05; no admite URI, recuentos exactos ni contenido en el repositorio.
 
-**Estado actual.** Borrador documental en revisión; plantilla enlazada desde el acta. No se completó ninguna decisión ni se accedió a proveedores, bases de datos o datos reales.
+**Estado.** Hecha; PR [#204](https://github.com/elkangri23/pasa-el-testigo/pull/204), merge `009d383`. Compilación, análisis de JavaScript/TypeScript, CodeQL y GitGuardian pasaron en CI. `git diff --check` correcto; no se ejecutó suite local. La ficha sigue vacía: no se completó ninguna decisión ni se accedió a proveedores, bases de datos o datos reales.
 
 **Evidencia.** [Ficha de decisiones para preparar la instancia](../evidencia/t33/plantilla-decision-responsable.md) · [Acta T33](../evidencia/t33/acta.md).
 
