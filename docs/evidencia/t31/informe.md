@@ -717,6 +717,14 @@ Se sincronizaron el encargo de revisión y las tareas para exigir que una revisi
 
 **Comprobación y límites.** Revisión estática del flujo y del contrato API: el controlador responde `204` después de que `revokeSession` termine y limpia la cookie. `pnpm --filter @relevame/web build` y `git diff --check` finalizaron correctamente. No se añadió ni ejecutó una prueba de integración, no se simuló fallo HTTP/red y no se obtuvo salida de lector de pantalla. La CI de la PR compilará y analizará el cambio; T31-06aq y la evaluación WCAG completa permanecen abiertas.
 
+## Actualización T31-06as · cierre seguro del fallback de verificación
+
+**Hallazgo.** `RecipientVerification` conserva una comprobación de sesión propia como fallback de `/invitacion`, además del estado que resuelve `RecipientSession`. En ese camino, el cierre ignoraba el estado HTTP y cambiaba `sessionActive` dentro de `finally`; un `401`/`500` o una excepción de red podía mostrar el estado «Abre tu invitación» aunque el servidor no hubiese revocado la sesión.
+
+**Cambio.** El fallback ahora comprueba `response.ok`, deja el estado activo si falla y muestra el error en `role="alert"`. Solo tras una respuesta satisfactoria cierra el estado y muestra `role="status"`. También evita lanzar otra petición mientras el cierre está ocupado.
+
+**Comprobación y límites.** Revisión estática del flujo; `pnpm --filter @relevame/web build` y `git diff --check` finalizaron correctamente. No se ejecutó prueba de integración, no se simuló fallo HTTP/red ni se observó un lector de pantalla. La compilación/CI no cierra T31-06aq; la verificación hablada y WCAG completa siguen pendientes.
+
 ## Actualización T31-06ad · grupo de filtros de relevos
 
 **Hallazgo y cambio.** El contenedor de los filtros de `/relevos` tenía `aria-label="Filtrar relevos"`, pero no declaraba un rol que expusiera ese nombre como agrupación. Se añadió `role="group"`; las etiquetas visibles y el `aria-pressed` de cada botón no cambiaron.
