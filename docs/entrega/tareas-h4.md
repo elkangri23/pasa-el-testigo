@@ -774,6 +774,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07r](../evidencia/t31/informe.md#actualizacion-t31-07r-encargo-independiente-actualizado) · [encargo](../auditoria/revision-independiente-seguridad.md).
 
+### T31-07s · Precisar el límite por IP en el encargo de auditoría
+
+**Entrada.** T31-07m/n/o, T31-07r, [ADR-021](../adr/021-limites-en-proxy-de-borde.md), perfil local T30 y [encargo de revisión independiente](../auditoria/revision-independiente-seguridad.md).
+
+**Entrega.** Diferenciar el cooldown por correo de aplicación, el límite por IP del proxy local de ensayo y la validación aún pendiente del despliegue real. Dar a la persona revisora una secuencia segura para verificar la clave de origen, la falsificación de XFF, el `429`, las rutas que podrían evitar el proxy y, si existe, la confianza en CDN/balanceador.
+
+**Aceptación.** Las referencias de código/evidencia no afirman que falte el ejemplo local ni que el despliegue real esté protegido. El procedimiento usa datos sintéticos, requiere autorización y no presupone una topología. El acta de salida conserva el bloqueo de validación operativa. No se toca configuración de producción ni se ejecutan pruebas de red.
+
+**Estado.** Hecha mediante la PR [#208](https://github.com/elkangri23/pasa-el-testigo/pull/208); cambio documental. No ejecuta la revisión independiente ni valida la instancia real.
+
+**Evidencia.** [Actualización T31-07s](../evidencia/t31/informe.md#actualizacion-t31-07s-alcance-del-limite-por-ip) · [encargo](../auditoria/revision-independiente-seguridad.md) · [ADR-021](../adr/021-limites-en-proxy-de-borde.md).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).

@@ -49,6 +49,7 @@ Ejecutar únicamente en un entorno efímero identificado, con datos sintéticos 
 - Probar errores, caducidad, reintentos, concurrencia y revocación en registro, MFA, recuperación, invitación y cambio de datos.
 - Revisar respuestas HTTP, cookies, cabeceras, URLs y logs saneados. Usar marcadores sintéticos únicos para detectar si entran en respuestas o logs.
 - Probar rechazo de cargas excesivas y peticiones sin permiso antes del procesamiento costoso.
+- **Límite por IP en la frontera:** identificar primero la topología del entorno ensayado (cliente → CDN/balanceador, si existe → proxy → API) y las rutas que el proxy limita. En el perfil local de T30, repetir una secuencia por encima de la cuota variando `X-Forwarded-For` desde el mismo origen TCP: la cuota debe seguir asociada a la IP de conexión, las respuestas deben ser genéricas `429` y el upstream debe recibir XFF sobrescrita por el proxy. Confirmar también que no se puede alcanzar la API por una ruta que evite el proxy. Registrar cuota, ráfaga, resultado y limitaciones de la muestra. Si hay CDN/balanceador, probar por la ruta pública autorizada y confirmar que solo sus rangos confiables pueden establecer la IP real; no reutilizar la evidencia local para dar por validado ese salto.
 - Usar Mailpit o un transporte de ensayo. No enviar correos a terceros ni probar cuentas o autenticadores reales sin autorización separada.
 
 No realizar denegación de servicio, fuzzing de carga destructivo, borrado/rotación de bases, phishing, escaneo de terceros, pruebas sobre producción ni ataques a proveedores. Si una comprobación requiere cualquiera de ellos, registrarla como bloqueada y especificar quién puede autorizarla y qué entorno necesita.
@@ -91,3 +92,9 @@ El paquete se refrescó el 2026-12-02 usando `main` en `90d6089` como **referenc
 - [PR #198](https://github.com/elkangri23/pasa-el-testigo/pull/198), merge `90d6089`: sincroniza la evidencia y el acta de salida con los cambios anteriores; mismos checks CI pasaron.
 
 Esta lista orienta la preparación del alcance. No es un informe de revisión, no verifica registros reales ni buzones y no convierte el SHA de referencia en una candidata aprobada.
+
+## Frontera de red y límite por IP
+
+El repositorio incluye un límite por IP en `nginx.rehearsal.example.conf`, aplicado solo en el perfil local de ensayo T30. ADR-021 registra que la clave usa la IP del socket (`$binary_remote_addr`), que el ejemplo sobrescribe `X-Forwarded-For` con `$remote_addr` y que una prueba local varió XFF sin cambiar el origen TCP. Esto acredita el comportamiento de esa plantilla en ese ensayo; no acredita el firewall, los registros, el enrutamiento ni la cuota del VPS real.
+
+La afirmación de T31-07m de que ese cambio de aplicación «no implementa límite por IP» se refiere a que el cooldown por correo no añade un limitador en la API. El control de IP está en el proxy de ensayo y depende de la topología que se despliegue. Antes de publicar, la persona operadora debe documentar CDN/balanceador/proxy, acceso directo al API, rangos confiables, rutas protegidas, umbrales, respuestas `429` y tratamiento de IP en registros; el revisor debe verificarlo con el procedimiento de §4 en el entorno autorizado. Hasta entonces, el límite de producción permanece sin validar.
