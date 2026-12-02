@@ -22,6 +22,8 @@ Los enlaces nuevos usan `https://…/invitacion#token=…`. La aplicación del n
 
 Se mantiene `/invitacion/{token}` para no romper enlaces ya emitidos. El cliente limpia la barra al inicializar, pero el primer GET de un enlace antiguo todavía entrega su ruta al servidor. El operador debe apagar el registro de acceso o redactar ese segmento en proxy/APM hasta que dejen de ser válidos los enlaces antiguos. Las herramientas de captura deben excluir además cuerpos de `/invitations/challenge` y `/invitations/verify`. No hay cambios en los tokens ya emitidos ni en su autorización.
 
+La vigencia de esos tokens continúa sujeta a las reglas ya implementadas por el API: la invitación no puede estar revocada, el relevo debe seguir publicado y `ends_at` debe ser futuro, tanto al solicitar como al verificar el desafío. El vencimiento, cierre o revocación bloquean el uso del token y el acceso de sesiones asociadas al relevo. No eliminan la exposición del token en el primer GET de la ruta heredada ni prueban cómo lo registran los componentes de una instancia real. La compatibilidad se conserva hasta que haya una decisión y evidencia para retirar esos enlaces.
+
 La técnica no protege ante malware/extensiones del navegador, copia manual del enlace, compromiso de la cuenta de correo, XSS, host o proceso de aplicación comprometidos. El cifrado en reposo tampoco es cifrado de extremo a extremo: el servidor debe descifrar el snapshot para mostrarlo a una sesión autorizada.
 
 ## Comprobación y revisión

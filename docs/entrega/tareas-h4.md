@@ -786,6 +786,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-10](../evidencia/t31/informe.md#actualizacion-t31-10-proteger-tokens-de-invitacion-y-datos-de-salud).
 
+### T31-10a · Precisar vigencia y exposición de enlaces heredados
+
+**Entrada.** T31-10, [ADR-022](../adr/022-token-invitacion-fragmento.md), [spec de destinatario](../specs/destinatario.md) e implementación de `requestChallenge`, `verify` y autorización de sesión de invitación.
+
+**Entrega.** Documentar por separado la autorización del token y la exposición de transporte de la URL heredada. Explicitar las condiciones comprobadas por el API (invitación no revocada, relevo publicado y `ends_at` futuro), el efecto de expiración/cierre/revocación sobre las sesiones y el hecho de que la primera petición HTTP a `/invitacion/{token}` aún lleva el token.
+
+**Aceptación.** Las especificaciones y ADR distinguen el rechazo de uso vencido/revocado del posible registro del token en el primer GET; no afirman que no existan enlaces antiguos ni que sus URL estén ausentes de logs reales. Se conserva la compatibilidad hasta una decisión respaldada por inventario/evidencia. La tarea no inspecciona bases de datos, correo, proxy ni APM reales y no cambia el comportamiento de ejecución.
+
+**Estado actual.** Cambio documental preparado desde `main`; pendiente revisión del diff y CI de la PR. La comprobación de código es estática y no sustituye la verificación de una instancia desplegada.
+
+**Evidencia.** [Actualización T31-10a](../evidencia/t31/informe.md#actualizacion-t31-10a-vigencia-y-exposicion-de-enlaces-heredados).
+
 <a id="t32"></a>
 ## T32 · Medir rendimiento y capacidad
 
