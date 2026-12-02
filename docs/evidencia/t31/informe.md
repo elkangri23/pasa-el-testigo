@@ -647,7 +647,7 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Alcance de seguridad.** Esto reduce abuso de correo y evita que una repetición inmediata invalide un código recién emitido. No implementa límite por IP, no controla la reputación ni cuotas del proveedor de correo y no demuestra resistencia ante tráfico distribuido. La respuesta mantiene el mismo texto para direcciones inválidas, cuentas existentes y solicitudes limitadas; no se añade una señal de existencia de cuenta.
 
-**Comprobación y estado.** Revisión manual del diff y de la migración existente: `sent_at` es `timestamptz NOT NULL DEFAULT now()` y el correo tiene índice único. No se ejecutó suite local. La compilación/CodeQL/GitGuardian requeridos se comprobarán en CI de la PR. Es una revisión estática interna asistida, no una auditoría independiente ni una declaración de conformidad ASVS. T31-07 sigue abierto para revisión independiente, validación dinámica y límites operativos.
+**Comprobación y estado.** Revisión manual del diff y de la migración existente: `sent_at` es `timestamptz NOT NULL DEFAULT now()` y el correo tiene índice único. PR [#185](https://github.com/elkangri23/pasa-el-testigo/pull/185), merge `80923d7`; la compilación, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local. Es una revisión estática interna asistida, no una auditoría independiente ni una declaración de conformidad ASVS. T31-07 sigue abierto para revisión independiente, validación dinámica y límites operativos.
 
 ## Actualización T31-06ad · grupo de filtros de relevos
 
