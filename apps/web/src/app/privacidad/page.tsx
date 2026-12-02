@@ -34,8 +34,12 @@ export default function PrivacyPage() {
         <h2>Quién recibe la información</h2>
         <p>Quienes crean un relevo eligen qué ficha y campos comparte con cada destinatario. La persona destinataria ve la selección de su invitación, que puede contener datos personales o de salud si fueron incluidos. La aplicación envía correos operativos para verificación, invitación, cambios y avisos. La persona operadora y los proveedores técnicos que haya contratado pueden tratar datos para alojar el servicio, guardar información o entregar correos; sus nombres y condiciones dependen de la instancia.</p>
 
+        <h2>Protección del contenido</h2>
+        <p>El contenido de las fichas, las fotos y las versiones preparadas para compartir se cifra en el almacenamiento de la aplicación con AES-256-GCM. El servidor de la instancia descifra los datos autorizados para mostrarlos a las personas correspondientes; esto no es cifrado de extremo a extremo. Algunos metadatos, como identificadores, fechas, categorías y estados, permanecen consultables para que el servicio funcione.</p>
+
         <h2>Conservación y eliminación</h2>
-        <p>Los plazos dependen del tipo de dato y de la configuración. En el software, los informes de abuso se conservan hasta 180 días y los bloqueos hasta que vencen a los 90 días. La cuenta y los datos que contiene siguen el proceso de cierre y retención definido por la instancia. Consulta a su operador para los plazos aplicables a tu información.</p>
+        <p>Al solicitar el cierre de una cuenta, el software revoca el acceso y permite cancelar la solicitud durante 30 días. Si no se cancela, elimina la cuenta. Los relevos finalizados o cancelados se eliminan 90 días después de su fecha de fin; los informes de abuso vencen a los 180 días y los bloqueos, a los 90 días. Son plazos previstos por el software y pueden verse afectados por la operación y la configuración de la instancia.</p>
+        <p>Los registros técnicos no se guardan en la base de datos de la aplicación. La especificación del producto prevé una retención máxima de 90 días y excluir tokens, credenciales, cookies, parámetros de URL y contenido privado; quien opera la instancia debe configurar y verificar los registros del proxy, alojamiento, correo y otros proveedores. El proxy también puede procesar la dirección IP para limitar solicitudes.</p>
         <p>La configuración prevista no realiza copias de seguridad. Un fallo del servidor puede causar la pérdida irreversible de los datos. No confíes en la aplicación como única copia de información necesaria para el cuidado.</p>
 
         <h2>Tus derechos y contacto</h2>
