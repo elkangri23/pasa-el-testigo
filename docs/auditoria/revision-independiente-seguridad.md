@@ -81,3 +81,13 @@ Clasificar por impacto y facilidad de explotación; explicar las razones. Los fa
 T31-07 solo puede considerarse lista para la decisión de T33 cuando exista un informe independiente ligado a una candidata identificada, controles/cobertura y exclusiones explícitos, hallazgos triados, correcciones retesteadas y riesgos residuales aceptados por la persona responsable. Un resultado sin hallazgos es una observación limitada al alcance, SHA y entorno informados; no demuestra seguridad absoluta ni sustituye la revisión de privacidad, accesibilidad, operación o autorización de publicación.
 
 Hasta entonces T31-07 y la autorización de salida permanecen abiertas.
+
+## Referencia integrada consultada para T31-07r
+
+El paquete se refrescó el 2026-12-02 usando `main` en `90d6089` como **referencia informativa**, no como candidata de publicación ni como autorización para probar. El responsable y la persona revisora deben acordar y registrar el SHA objetivo antes de empezar. Los cambios posteriores a esta referencia se deben incluir si forman parte del objetivo elegido.
+
+- [PR #194](https://github.com/elkangri23/pasa-el-testigo/pull/194), merge `10de4c5`: mueve los tokens de recuperación de contraseña y confirmación de correo al fragmento, limpia la barra y añade cabeceras de no almacenamiento e indexación; los checks de compilación, análisis, CodeQL y GitGuardian pasaron.
+- [PR #197](https://github.com/elkangri23/pasa-el-testigo/pull/197), merge `487cd57`: amplía el aviso de privacidad con cifrado, acceso del servidor, plazos del software y límites de logs/proxy; mismos checks CI pasaron. No configura proveedores ni acredita revisión legal.
+- [PR #198](https://github.com/elkangri23/pasa-el-testigo/pull/198), merge `90d6089`: sincroniza la evidencia y el acta de salida con los cambios anteriores; mismos checks CI pasaron.
+
+Esta lista orienta la preparación del alcance. No es un informe de revisión, no verifica registros reales ni buzones y no convierte el SHA de referencia en una candidata aprobada.

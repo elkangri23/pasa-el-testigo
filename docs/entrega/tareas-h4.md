@@ -762,6 +762,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07q](../evidencia/t31/informe.md#actualizacion-t31-07q-tokens-de-recuperacion-fuera-del-get) · [ADR-024](../adr/024-tokens-fragmento-enlaces-cuenta.md).
 
+### T31-07r · Sincronizar el encargo de revisión independiente
+
+**Entrada.** T31-07p, T31-07q, [T31-04a](#t31-04a-alinear-la-primera-capa-de-privacidad-con-el-software) y el estado integrado de `main`.
+
+**Entrega.** Añadir al encargo de seguridad los cambios recientes de transporte de tokens y transparencia de privacidad, enlazar sus PR y controles CI, y registrar una referencia SHA de código integrada para facilitar la cotización.
+
+**Aceptación.** La referencia se etiqueta como base informativa, no como candidata aprobada. El encargo mantiene pendiente que el responsable y el revisor acuerden SHA/candidata, alcance ASVS, fecha y entorno. No afirma que la revisión haya comenzado ni que los hallazgos estén cerrados.
+
+**Estado.** Actualizada en PR pendiente de integración. `git diff --check` correcto; los checks obligatorios se revisan en CI. No se ejecutó suite local.
+
+**Evidencia.** [Actualización T31-07r](../evidencia/t31/informe.md#actualizacion-t31-07r-encargo-independiente-actualizado) · [encargo](../auditoria/revision-independiente-seguridad.md).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
