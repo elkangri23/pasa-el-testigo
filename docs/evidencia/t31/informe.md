@@ -655,7 +655,7 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Decisión y contrato.** [ADR-023](../../adr/023-espera-reenvio-registro.md) registra el motivo, las alternativas y los límites; [S1 · Cuentas](../../specs/cuentas.md) y el [contrato API](../../specs/contratos-api.md) ya describen el estado vigente. ADR-009 mantiene su historial e indica que la política de reenvío fue sustituida. No se añade esquema ni se accede a proveedores reales.
 
-**Comprobación y límites.** Revisión manual del diff: el camino de excepción ya no borra el reto. `git diff --check` correcto. No se ejecutó suite local; build, CodeQL y GitGuardian deben pasar en CI de la PR. No se verifica recepción efectiva, no hay límites por IP y la revisión independiente T31-07 permanece abierta.
+**Comprobación y límites.** Revisión manual del diff: el camino de excepción ya no borra el reto. `git diff --check` correcto. PR [#188](https://github.com/elkangri23/pasa-el-testigo/pull/188), merge `6ab9541`; compilación, análisis, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local ni se verificó recepción efectiva con un proveedor SMTP real. No hay límites por IP y la revisión independiente T31-07 permanece abierta.
 
 ## Actualización T31-06ad · grupo de filtros de relevos
 

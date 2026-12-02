@@ -1,6 +1,6 @@
 # ADR-023 · Espera de reenvío del código de registro
 
-**Estado.** La espera de 60 segundos está aceptada e integrada en la PR [#185](https://github.com/elkangri23/pasa-el-testigo/pull/185). La extensión para conservarla si falla SMTP está en revisión como T31-07n. Sustituye la política de reenvío inmediato de [ADR-009](009-registro-y-sesion.md).
+**Estado.** Aceptada; la espera está integrada en la PR [#185](https://github.com/elkangri23/pasa-el-testigo/pull/185) y la conservación ante fallos SMTP en la PR [#188](https://github.com/elkangri23/pasa-el-testigo/pull/188), merge `6ab9541`. Sustituye la política de reenvío inmediato de [ADR-009](009-registro-y-sesion.md).
 
 ## Contexto y alcance
 
@@ -24,4 +24,4 @@ Esto limita intentos repetidos por correo tanto si el transporte responde correc
 
 ## Comprobación y revisión
 
-La tarea T31-07n registra el hallazgo, la corrección y sus límites. La compilación y los controles CI requeridos deben pasar en la PR; no se afirma una validación de entrega SMTP real. Revisar esta decisión si se incorpora una cola de correo, un proveedor con respuesta de entrega verificable, más de una instancia coordinada o límites por IP en la topología aprobada. Sustituye la regla de reenvío inmediato de ADR-009; el resto de ADR-009 permanece vigente.
+La tarea T31-07n registra el hallazgo, la corrección y sus límites. En la PR #188 pasaron compilación, análisis, CodeQL y GitGuardian; no se afirma una validación de entrega SMTP real. Revisar esta decisión si se incorpora una cola de correo, un proveedor con respuesta de entrega verificable, más de una instancia coordinada o límites por IP en la topología aprobada. Sustituye la regla de reenvío inmediato de ADR-009; el resto de ADR-009 permanece vigente.
