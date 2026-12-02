@@ -701,6 +701,14 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Comprobación y límites.** PR [#199](https://github.com/elkangri23/pasa-el-testigo/pull/199), merge `3d073ea`; compilación, análisis, CodeQL y GitGuardian pasaron en CI. Se verificó manualmente el SHA de referencia `90d6089` y los enlaces a PR; `git diff --check` correcto. No se ejecutó revisión de seguridad, pruebas dinámicas ni suite local. Revisor/a, candidata, entorno y autorización permanecen pendientes; T31-07 sigue abierta.
 
+## Actualización T31-07s · alcance del límite por IP
+
+La revisión del paquete documental detectó que las referencias a «límite por IP pendiente» podían leerse como si el repositorio no tuviera ningún ejemplo. El perfil local de T30 sí aplica `limit_req` en Nginx con clave `$binary_remote_addr`, sobrescribe XFF y tiene un ensayo que varía la cabecera sin cambiar el origen TCP (véase [ADR-021](../../adr/021-limites-en-proxy-de-borde.md)). Las tareas T31-07m/n/o describen cambios en los cooldowns de correo y correctamente indican que dichos cambios de aplicación no añaden limitador por IP.
+
+Se sincronizaron el encargo de revisión y las tareas para exigir que una revisión autorizada compruebe origen, XFF, respuesta `429`, acceso directo al API, cuotas y configuración de rangos confiables si hay CDN/balanceador. La instancia real y su topología aún no están elegidas; por tanto, el límite por IP en producción sigue **sin validar**. No se realizaron solicitudes de red ni pruebas dinámicas.
+
+**Comprobación y límites.** Revisión documental de ADR-021, procedimiento operativo, plantilla Nginx de ensayo y referencias T31/T33. `git diff --check` correcto. No se ejecutó suite local, prueba de red ni revisión independiente; esta aclaración no acredita el VPS ni cierra T31-07.
+
 ## Actualización T31-06ad · grupo de filtros de relevos
 
 **Hallazgo y cambio.** El contenedor de los filtros de `/relevos` tenía `aria-label="Filtrar relevos"`, pero no declaraba un rol que expusiera ese nombre como agrupación. Se añadió `role="group"`; las etiquetas visibles y el `aria-pressed` de cada botón no cambiaron.
