@@ -810,6 +810,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07s](../evidencia/t31/informe.md#actualizacion-t31-07s-alcance-del-limite-por-ip) · [encargo](../auditoria/revision-independiente-seguridad.md) · [ADR-021](../adr/021-limites-en-proxy-de-borde.md).
 
+### T31-07t · Revisar respuestas HTTP de acciones sensibles de cuenta
+
+**Entrada.** T31-07s, [S1 · Cuentas](../specs/cuentas.md), [S4 · Destinatario](../specs/destinatario.md), contrato de API y componente `apps/web/src/app/cuenta/page.tsx`.
+
+**Entrega.** Revisar estáticamente cierre/revocación de sesiones, métodos de autenticación, segundo factor, cambio de correo/contraseña, cierre y supresión de cuenta. Confirmar que el cliente evalúa el estado HTTP antes de mostrar éxito, actualizar estado local o redirigir y que los mensajes no revelan detalles internos.
+
+**Aceptación.** Registrar operaciones y rutas cubiertas, resultado por familia, SHA, método y límites. Corregir cualquier transición que anuncie éxito ante HTTP no exitoso. Separar errores del endpoint de errores al refrescar la vista; no presentar revisión estática como DAST, pentest o revisión independiente.
+
+**Estado.** Hecha mediante la PR [#211](https://github.com/elkangri23/pasa-el-testigo/pull/211); revisión estática sin defectos en las transiciones HTTP cubiertas. No equivale a prueba dinámica ni cierra T31-07.
+
+**Evidencia.** [Actualización T31-07t](../evidencia/t31/informe.md#actualizacion-t31-07t-respuestas-http-en-operaciones-sensibles-de-cuenta).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
