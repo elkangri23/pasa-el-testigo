@@ -679,6 +679,14 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Comprobación y límites.** Revisión manual de los constructores de correo, las dos páginas cliente y las cabeceras Next/API; `git diff --check` correcto. PR [#194](https://github.com/elkangri23/pasa-el-testigo/pull/194), merge `10de4c5` (02-12-2026). Compilación del monorepo, análisis de JavaScript/TypeScript, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local ni se usaron tokens reales. No se verifica la configuración de logs del proveedor ni buzones reales.
 
+## Actualización T31-04a · primera capa de privacidad
+
+**Hallazgo.** La página de privacidad describía categorías de datos y la dependencia de cada instancia, pero no explicaba el cifrado en almacenamiento, el acceso del servidor, los plazos de retención implementados ni que los registros del borde pueden tratar IPs y dependen de configuración externa.
+
+**Corrección.** La página aclara que fichas, fotos y versiones compartidas usan AES-256-GCM y que el servidor descifra el contenido autorizado para mostrarlo; también distingue los metadatos consultables. Resume el cierre cancelable a 30 días, la purga de relevos a 90 días, informes de abuso a 180 días y bloqueos a 90 días. Explica que la API no conserva registros operativos en su base de datos, que la política prevé un máximo de 90 días y excluir secretos/contenido, y que proxy, alojamiento, correo e IP requieren verificación por la persona operadora. No afirma que los proveedores eliminen copias ni presenta la página como dictamen legal.
+
+**Comprobación y límites.** Afirmaciones contrastadas con `RetentionService`, migraciones y S5; `git diff --check` correcto. Compilación y controles obligatorios se revisan en CI; no se ejecutó suite local. La identidad legal, contactos, proveedores, bases aplicables y revisión de salud/menores continúan pendientes, por lo que T31-04 permanece abierta.
+
 ## Actualización T31-06ad · grupo de filtros de relevos
 
 **Hallazgo y cambio.** El contenedor de los filtros de `/relevos` tenía `aria-label="Filtrar relevos"`, pero no declaraba un rol que expusiera ese nombre como agrupación. Se añadió `role="group"`; las etiquetas visibles y el `aria-pressed` de cada botón no cambiaron.

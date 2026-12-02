@@ -28,6 +28,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** Informe fechado y matriz de cobertura.
 
+### T31-04a · Alinear la primera capa de privacidad con el software
+
+**Entrada.** T31-04, [ADR-004 · Claves](../adr/004-claves.md), [inventario técnico T33-03](../evidencia/t33/inventario-tecnico-datos.md), [S5 · Datos, exportación y operación](../specs/datos-y-operacion.md) y la primera capa de [privacidad](../../apps/web/src/app/privacidad/page.tsx).
+
+**Entrega.** Explicar en la página los hechos verificables de cifrado en almacenamiento, acceso del servidor, plazos implementados y límites de los registros técnicos, distinguiendo siempre las reglas del software de la configuración real de cada instancia.
+
+**Aceptación.** Las afirmaciones se contrastan con código, migraciones y ADR; no se inventan responsable, proveedores ni ubicación. La página aclara que no hay cifrado de extremo a extremo, que los plazos no acreditan el borrado de copias del proveedor y que los registros reales dependen de quien opera la instancia. No declara cumplimiento jurídico ni cierra T31-04.
+
+**Estado.** Implementada en PR pendiente de integración. `git diff --check` correcto; compilación y controles obligatorios pendientes en CI. No se ejecutó suite local.
+
+**Evidencia.** [Actualización T31-04a](../evidencia/t31/informe.md#actualizacion-t31-04a-primera-capa-de-privacidad).
+
 ### T31-06a · Hacer accesible la selección de destinatario
 
 **Entrada.** Hallazgo T31-06 de [accesibilidad](../evidencia/t31/informe.md#hallazgos). En el paso de selección de campos, cada destinatario cambia qué campos y vista previa se muestran.
