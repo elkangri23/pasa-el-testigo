@@ -98,13 +98,20 @@ export function RecipientVerification({ token: legacyPathToken }: { token?: stri
   }
 
   async function closeSession() {
+    if (busy) return;
     setBusy(true);
+    setError("");
+    setMessage("");
     try {
-      await fetch(`${apiBase}/invitation/session`, {
+      const response = await fetch(`${apiBase}/invitation/session`, {
         method: "DELETE", credentials: "include", cache: "no-store", referrerPolicy: "no-referrer"
       });
-    } finally {
+      if (!response.ok) throw new Error("No se ha podido cerrar la sesión de la invitación.");
       setSessionActive(false);
+      setMessage("La sesión de la invitación se ha cerrado.");
+    } catch (caught) {
+      setError(userFacingError(caught, "No se ha podido cerrar la sesión de la invitación."));
+    } finally {
       setBusy(false);
     }
   }
@@ -133,6 +140,8 @@ export function RecipientVerification({ token: legacyPathToken }: { token?: stri
           <h1 id="page-title">{sessionActive ? "Correo verificado" : "Abre tu invitación"}</h1>
           <p className="description">{sessionActive ? "Esta sesión está protegida y caduca tras siete días sin actividad. Ya puedes continuar con tu invitación." : "Para verificar el correo, vuelve a abrir el enlace original que recibiste."}</p>
           {sessionActive ? <button className="secondary-action" disabled={busy} onClick={() => void closeSession()} type="button">Cerrar esta sesión</button> : null}
+          {error ? <p className="form-error" role="alert">{error}</p> : null}
+          {message ? <p className="success-message" role="status">{message}</p> : null}
           <Link className="secondary-action" href="/">Volver al inicio</Link>
         </>}
       </section>

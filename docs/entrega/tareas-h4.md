@@ -568,6 +568,18 @@ El [backlog](backlog.md) mantiene el estado de cada tarea. Para trabajar en una,
 
 **Evidencia.** [Actualización T31-06ar](../evidencia/t31/informe.md#actualizacion-t31-06ar-resultado-del-cierre-de-sesion-destinataria) · [protocolo A09](../auditoria/accesibilidad.md).
 
+### T31-06as · Alinear cierre de sesión en el fallback de verificación
+
+**Entrada.** T31-06ar y `RecipientVerification`, usado por `/invitacion` y el enlace heredado `/invitacion/[token]`.
+
+**Entrega.** Asegurar que el camino de fallback que detecta una sesión activa solo la cierre tras una respuesta HTTP satisfactoria. Si la petición falla, conserva la sesión activa y permite reintentar; comunica los resultados con las regiones accesibles correspondientes.
+
+**Aceptación.** Las respuestas no exitosas y los errores de red no cambian el estado de sesión. El éxito muestra `role="status"`; el fallo, `role="alert"`. La tarea no se usa para declarar conformidad hablada: T31-06aq sigue pendiente de revisión con lector de pantalla.
+
+**Estado.** Hecha mediante la PR [#210](https://github.com/elkangri23/pasa-el-testigo/pull/210); cambio en el camino de fallback. Sin prueba manual de lector de pantalla.
+
+**Evidencia.** [Actualización T31-06as](../evidencia/t31/informe.md#actualizacion-t31-06as-cierre-seguro-del-fallback-de-verificacion).
+
 ### T31-07a · Refrescar avisos conocidos de dependencias
 
 **Entrada.** Hallazgo T31-07 de [auditoría de seguridad](../evidencia/t31/informe.md#hallazgos).
