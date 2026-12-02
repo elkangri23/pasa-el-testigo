@@ -702,6 +702,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07m](../evidencia/t31/informe.md#actualizacion-t31-07m-espera-para-reenvio-de-registro).
 
+### T31-07n · Conservar el límite si falla SMTP durante el registro
+
+**Entrada.** T31-07m y [ADR-009](../adr/009-registro-y-sesion.md). El bloque de error de SMTP eliminaba el desafío que acababa de guardar; eso también borraba `sent_at` y permitía solicitar otro mensaje sin esperar.
+
+**Entrega.** Conservar el desafío y su marca temporal cuando el transporte de correo falla. Alinear la spec de cuenta, el contrato de `POST /accounts` y [ADR-023](../adr/023-espera-reenvio-registro.md). El usuario mantiene el mensaje genérico y puede volver a solicitar el código después de 60 segundos.
+
+**Aceptación.** El manejo de error no elimina ni modifica `sent_at`; una solicitud durante la espera no envía correo ni reemplaza el desafío; la compilación y los checks obligatorios de CI pasan. Registrar que esto no verifica entrega SMTP ni añade límites por IP. No ejecutar pruebas contra proveedores reales.
+
+**Estado.** Implementada en PR pendiente de integración. No se ejecutó suite local; build y controles CI se revisan en la PR.
+
+**Evidencia.** [Actualización T31-07n](../evidencia/t31/informe.md#actualizacion-t31-07n-conservar-la-espera-ante-fallos-smtp).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).

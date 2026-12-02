@@ -649,6 +649,14 @@ Antes de una apertura pública deben cerrarse T31-04 a T31-07 con evidencia, com
 
 **Comprobación y estado.** Revisión manual del diff y de la migración existente: `sent_at` es `timestamptz NOT NULL DEFAULT now()` y el correo tiene índice único. PR [#185](https://github.com/elkangri23/pasa-el-testigo/pull/185), merge `80923d7`; la compilación, CodeQL y GitGuardian pasaron en CI. No se ejecutó suite local. Es una revisión estática interna asistida, no una auditoría independiente ni una declaración de conformidad ASVS. T31-07 sigue abierto para revisión independiente, validación dinámica y límites operativos.
 
+## Actualización T31-07n · conservar la espera ante fallos SMTP
+
+**Hallazgo y cambio.** La inspección del manejo de fallo de `sendMail` mostró que borraba `registration_challenges`, incluida la marca `sent_at` que impone el cooldown. Se retiró ese borrado: el fallo conserva la fila por hasta 10 minutos y una solicitud nueva no enviará otro mensaje durante los 60 segundos. Después de la espera, el desafío puede reemplazarse y el envío puede reintentarse. El error SMTP sigue registrándose sin incluir correo, código ni credenciales.
+
+**Decisión y contrato.** [ADR-023](../../adr/023-espera-reenvio-registro.md) registra el motivo, las alternativas y los límites; [S1 · Cuentas](../../specs/cuentas.md) y el [contrato API](../../specs/contratos-api.md) ya describen el estado vigente. ADR-009 mantiene su historial e indica que la política de reenvío fue sustituida. No se añade esquema ni se accede a proveedores reales.
+
+**Comprobación y límites.** Revisión manual del diff: el camino de excepción ya no borra el reto. `git diff --check` correcto. No se ejecutó suite local; build, CodeQL y GitGuardian deben pasar en CI de la PR. No se verifica recepción efectiva, no hay límites por IP y la revisión independiente T31-07 permanece abierta.
+
 ## Actualización T31-06ad · grupo de filtros de relevos
 
 **Hallazgo y cambio.** El contenedor de los filtros de `/relevos` tenía `aria-label="Filtrar relevos"`, pero no declaraba un rol que expusiera ese nombre como agrupación. Se añadió `role="group"`; las etiquetas visibles y el `aria-pressed` de cada botón no cambiaron.

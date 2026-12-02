@@ -166,9 +166,7 @@ export class AuthService {
         text: `Tu código es ${code}. Caduca en 10 minutos. Si no has iniciado este registro, puedes ignorar este correo.`
       });
     } catch {
-      await this.database.pool
-        .query("DELETE FROM registration_challenges WHERE id = $1", [challengeId])
-        .catch(() => {});
+      // Conservar sent_at para que un fallo de SMTP no permita saltarse la espera.
       process.stderr.write("Registration email delivery failed.\n");
     }
 

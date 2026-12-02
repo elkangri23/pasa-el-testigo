@@ -4,7 +4,7 @@
 
 | Flujo | Entrada y comportamiento | Salida o excepción |
 |---|---|---|
-| Registro | Correo, contraseña y PIN de registro de 8 dígitos. Validez 10 minutos, máximo 5 intentos. Reenvío invalida el anterior. | Verificar antes de continuar e iniciar sesión. Una solicitud repetida no revela si hay cuenta. |
+| Registro | Correo, contraseña y PIN de registro de 8 dígitos. Validez 10 minutos, máximo 5 intentos. Espera 60 segundos entre envíos a la misma dirección. Durante la espera, no se envía otro correo y se conserva el desafío vigente. | Verificar antes de continuar e iniciar sesión. La respuesta genérica no revela si hay cuenta ni si el correo está en espera. Si falla el transporte SMTP, se conserva la espera y se puede solicitar otro código al terminar. |
 | Contraseña | Al menos 15 caracteres, letras, número y carácter especial. Admitir espacios, Unicode, gestores y al menos 64 caracteres. Rechazar débiles conocidas o comprometidas. | Guardar hash Argon2id. Explicar qué regla necesita corregir quien introduce la contraseña. |
 | Acceso | Correo/contraseña, passkey o Google. Cumplir el segundo factor cuando esté activo en el flujo correspondiente. | Sesión revocable en servidor. Vincular credenciales exige demostrar control de la cuenta. |
 | Gestión de factores | Reautenticar con método configurado para operaciones sensibles. Al activar TOTP comprobar el código y entregar códigos de recuperación de un uso. | Avisar al correo verificado. Conservar al menos un método configurado. |
