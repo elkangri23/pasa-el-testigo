@@ -794,7 +794,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Aceptación.** Las especificaciones y ADR distinguen el rechazo de uso vencido/revocado del posible registro del token en el primer GET; no afirman que no existan enlaces antiguos ni que sus URL estén ausentes de logs reales. Se conserva la compatibilidad hasta una decisión respaldada por inventario/evidencia. La tarea no inspecciona bases de datos, correo, proxy ni APM reales y no cambia el comportamiento de ejecución.
 
-**Estado actual.** Cambio documental preparado desde `main`; pendiente revisión del diff y CI de la PR. La comprobación de código es estática y no sustituye la verificación de una instancia desplegada.
+**Estado.** Hecha; PR [#201](https://github.com/elkangri23/pasa-el-testigo/pull/201), merge `07fbd14`. Build, análisis de JavaScript/TypeScript, CodeQL y GitGuardian pasaron en CI. `git diff --check` fue correcto; no se ejecutó suite local. La comprobación de código es estática y no sustituye la verificación de una instancia desplegada.
 
 **Evidencia.** [Actualización T31-10a](../evidencia/t31/informe.md#actualizacion-t31-10a-vigencia-y-exposicion-de-enlaces-heredados).
 
