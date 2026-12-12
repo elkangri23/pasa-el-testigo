@@ -842,7 +842,7 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Aceptación.** `pnpm install --frozen-lockfile` completa; `pnpm why minimatch` muestra la versión corregida bajo Nest CLI; `pnpm audit` no informa vulnerabilidades conocidas; pasan la prueba existente `pnpm test:dependency-graph` y `pnpm build`. La evidencia identifica que la dependencia es de desarrollo y mantiene abierta la revisión independiente T31-07.
 
-**Estado actual.** PR [#217](https://github.com/elkangri23/pasa-el-testigo/pull/217) abierta con el candidato `19f97d8` en `fix/deps-minimatch-nest-cli`. Instalación congelada, audit, prueba de grafo, build y `git diff --check` completados localmente; pendientes los checks de CI.
+**Estado.** Hecha mediante la PR [#217](https://github.com/elkangri23/pasa-el-testigo/pull/217), merge `8f48286`. Instalación congelada, `pnpm audit`, prueba de grafo (7/7) y build pasaron localmente; compilación, análisis CodeQL, CodeQL y GitGuardian pasaron en CI.
 
 **Evidencia.** [Actualización T31-07v](../evidencia/t31/informe.md#actualizacion-t31-07v-corregir-aviso-transitivo-de-minimatch) · [aviso GHSA](https://github.com/advisories/GHSA-3924-r96c-gp9w).
 
