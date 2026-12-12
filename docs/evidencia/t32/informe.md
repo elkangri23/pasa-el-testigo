@@ -275,6 +275,14 @@ Scaleway muestra Dedibox VPS PRO-2-M con 4 vCPU, 8 GB RAM, 125 GB NVMe y 500 Mbi
 
 **Límites y siguiente acción.** Los precios y campañas pueden cambiar, los valores finales dependen de impuestos y pedido, y no se ha comprobado disponibilidad en consola. La [guía oficial de Scaleway](https://www.scaleway.com/en/docs/dedibox-vps/how-to/create-vps/) especifica que el pedido requiere una cuenta con sesión y método de pago, y que se seleccionan oferta y región dentro de ese flujo. La persona responsable debe confirmar proveedor, SKU, región, topología, límites del host y coste total en su propia cuenta, detenerse en el resumen sin confirmar el pedido, completar la [ficha de entorno representativo](plantilla-entorno-representativo.md) y repetir las mediciones. No se inició sesión, ni se incorporaron credenciales, datos de cuenta o archivos de configuración de producción.
 
+## Actualización T32-05a · refrescar tarifas vigentes
+
+**Fecha y alcance.** 2026-12-12. Se volvieron a consultar las páginas oficiales de [Scaleway Dedibox VPS](https://www.scaleway.com/en/pricing/dedibox-vps/) y [OVHcloud VPS España](https://www.ovhcloud.com/es-es/vps/vps-espana/), además de la [guía oficial de pedido de Scaleway](https://www.scaleway.com/en/docs/dedibox-vps/how-to/create-vps/). No se inició sesión, no se consultó una cuenta de cliente y no se realizó pedido.
+
+**Resultados.** Scaleway sigue publicando Dedibox VPS PRO-2-M con 4 vCPU, 8 GB RAM, 125 GB NVMe y 500 Mbit/s por 17,49 €/mes antes de impuestos. La promoción anterior de 13,99 €/mes terminó el 2026-12-07 y se retiró como precio vigente. Madrid aparece en la lista de ubicaciones, pero la web no confirma que el SKU PRO-2-M esté disponible allí. OVHcloud sigue mostrando VPS-2 con 4 vCores, 8 GB RAM, 75 GB NVMe, hasta 1 Gbit/s y backup diario por 7,21 €/mes + IVA o 8,72 €/mes con IVA; la página de España no especifica la ciudad de un pedido concreto.
+
+**Dictamen y límites.** La diferencia de precios publicados permanece, con bases fiscales distintas; no es una comparación de cotizaciones finales. La verificación pública no resuelve SKU/región disponibles, costes adicionales, cuotas efectivas ni la topología que se debe representar. T32 sigue bloqueada hasta que la persona responsable elija la instancia, confirme los datos del pedido sin contratarla y complete la [ficha de entorno](plantilla-entorno-representativo.md). La actualización no acredita capacidad ni autoriza gasto.
+
 ## Actualización T32-06 · subida autorizada de fotos en laboratorio local
 
 **Fecha y revisión.** 2026-12-01 · código de `main` `5823a91`, que contiene T32-04. Esta actualización aporta una muestra posterior a la eliminación de las consultas repetidas; no cambia el dictamen de capacidad de T32-02.
