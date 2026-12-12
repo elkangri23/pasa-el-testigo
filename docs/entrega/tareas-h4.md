@@ -834,6 +834,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07u](../evidencia/t31/informe.md#actualizacion-t31-07u-baseline-del-encargo-independiente) · [encargo](../auditoria/revision-independiente-seguridad.md) · [acta T33](../evidencia/t33/acta.md).
 
+### T31-07v · Corregir el aviso transitivo de minimatch
+
+**Entrada.** T31-07a, T31-07u, el `pnpm audit` de la rama `main` y el aviso [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w).
+
+**Entrega.** Sustituir solo la dependencia vulnerable `minimatch@11.0.9` que llega por `@nestjs/cli` por la versión corregida `11.0.10`, usando el mecanismo de override del workspace. Mantener el lockfile reproducible y evitar cambios no relacionados.
+
+**Aceptación.** `pnpm install --frozen-lockfile` completa; `pnpm why minimatch` muestra la versión corregida bajo Nest CLI; `pnpm audit` no informa vulnerabilidades conocidas; pasan la prueba existente `pnpm test:dependency-graph` y `pnpm build`. La evidencia identifica que la dependencia es de desarrollo y mantiene abierta la revisión independiente T31-07.
+
+**Estado actual.** Candidato `19f97d8` en la rama `fix/deps-minimatch-nest-cli`. Instalación congelada, audit, prueba de grafo, build y `git diff --check` completados localmente; pendiente revisión de PR y CI.
+
+**Evidencia.** [Actualización T31-07v](../evidencia/t31/informe.md#actualizacion-t31-07v-corregir-aviso-transitivo-de-minimatch) · [aviso GHSA](https://github.com/advisories/GHSA-3924-r96c-gp9w).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
