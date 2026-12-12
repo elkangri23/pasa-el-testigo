@@ -910,3 +910,13 @@ En los campos nativos `datetime-local`, Chromium puede enfocar subsegmentos inte
 **Comprobación.** `pnpm install --frozen-lockfile` instaló el lockfile actualizado. `pnpm why minimatch` muestra `11.0.10` bajo `@nestjs/cli`; `pnpm audit` informa que no hay vulnerabilidades conocidas. `pnpm test:dependency-graph` pasó 7/7 pruebas y `pnpm build` completó la compilación de contratos, web y API. `git diff --check` terminó correctamente.
 
 **Dictamen y límites.** Este aviso conocido queda corregido e integrado en `main`. Compilación, análisis CodeQL, CodeQL y GitGuardian pasaron en CI para la PR. El hallazgo original era de una herramienta de desarrollo, no de una dependencia de producción. La verificación no sustituye la revisión independiente de T31-07, que continúa abierta, ni acredita controles de producción.
+
+## Actualización T31-07w · escaneo de secretos y protección de push
+
+**Fecha y alcance.** 2026-12-12 · repositorio público `elkangri23/pasa-el-testigo` · estado confirmado mediante GitHub REST API.
+
+**Cambio.** Se activaron `secret_scanning` y `secret_scanning_push_protection` en la configuración administrativa del repositorio. El escaneo de patrones genéricos permanece desactivado; no se habilitaron productos ni opciones adicionales. GitHub documenta estas funciones para repositorios públicos gratuitos y permite configurarlas desde los ajustes del repositorio.
+
+**Comprobación.** La consulta de configuración devolvió ambos estados como `enabled`. Las consultas de alertas abiertas de Secret Scanning, CodeQL y Dependabot devolvieron listas vacías en el momento de la revisión. Secret Scanning no devolvió alertas abiertas; esta respuesta puntual no demuestra que haya terminado un escaneo integral del historial ni detecta secretos que no coincidan con patrones admitidos.
+
+**Dictamen y límites.** La protección de push queda activa para evitar que patrones de secretos compatibles entren en futuros commits, y Secret Scanning puede señalar credenciales admitidas en el repositorio. Se mantienen los requisitos de no almacenar secretos, usar `.env` local y rotar/revocar cualquier credencial real expuesta. Esto no sustituye GitGuardian, la revisión del historial ni los controles del entorno de producción.

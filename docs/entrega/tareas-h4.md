@@ -846,6 +846,18 @@ El workflow solo corre en `main`; genera/valida en un job de solo lectura y limi
 
 **Evidencia.** [Actualización T31-07v](../evidencia/t31/informe.md#actualizacion-t31-07v-corregir-aviso-transitivo-de-minimatch) · [aviso GHSA](https://github.com/advisories/GHSA-3924-r96c-gp9w).
 
+### T31-07w · Activar escaneo de secretos y protección de push
+
+**Entrada.** Repositorio público, regla prioritaria de credenciales de [AGENTS.md](../../AGENTS.md) y controles de seguridad T31-07.
+
+**Entrega.** Habilitar el escaneo de secretos de GitHub y push protection en el repositorio. Mantener el escaneo de patrones genéricos desactivado; no ampliar funciones que puedan requerir un producto o coste adicional.
+
+**Aceptación.** La configuración del repositorio informa `secret_scanning=enabled` y `secret_scanning_push_protection=enabled`. La consulta de alertas abiertas no devuelve hallazgos en el momento registrado. La evidencia distingue ese resultado puntual de una validación independiente de todo el historial; no se incluyen valores de secretos.
+
+**Estado.** Hecha el 2026-12-12 mediante la configuración administrativa del repositorio. La API confirma ambos controles activos; las consultas devolvieron cero alertas abiertas de secretos, CodeQL y Dependabot. La revisión de alertas es una observación puntual y no acredita que haya concluido un escaneo integral del historial.
+
+**Evidencia.** [Actualización T31-07w](../evidencia/t31/informe.md#actualizacion-t31-07w-escaneo-de-secretos-y-proteccion-de-push) · [configuración de seguridad de GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository).
+
 ### T31-10 · Auditar tokens de invitación y acceso a datos de salud
 
 **Entrada.** T31-07 y T31-05; [ADR-004](../adr/004-claves.md), [ADR-007](../adr/007-verificacion.md), [ADR-008](../adr/008-avisos.md), [ADR-022](../adr/022-token-invitacion-fragmento.md); flujo de publicación, verificación y consulta de [destinatario](../specs/destinatario.md).
