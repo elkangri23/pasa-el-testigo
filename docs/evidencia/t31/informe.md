@@ -901,7 +901,7 @@ En los campos nativos `datetime-local`, Chromium puede enfocar subsegmentos inte
 
 ## Actualización T31-07v · corregir aviso transitivo de minimatch
 
-**Fecha y revisión.** 2026-12-12 · baseline `main` `51bdae5` · candidato local `19f97d8` · pnpm `12.16.1`.
+**Fecha y revisión.** 2026-12-12 · candidato `19f97d8` integrado en `main` mediante PR [#217](https://github.com/elkangri23/pasa-el-testigo/pull/217), merge `8f48286` · pnpm `12.16.1`.
 
 **Hallazgo.** `pnpm audit` detectó `minimatch@11.0.9` a través de `@nestjs/cli@12.0.15`, que es una dependencia de desarrollo de `@relevame/api`. El aviso [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) afecta las versiones 11.0.6–11.0.9 y fija `11.0.10` como primera versión corregida. `pnpm why minimatch` confirmó que esa era la única versión y ruta afectadas; la consulta del registro mostró que `12.0.15` es la versión disponible de Nest CLI en la línea 12, por lo que no había una actualización de CLI que resolviera el aviso.
 
@@ -909,4 +909,4 @@ En los campos nativos `datetime-local`, Chromium puede enfocar subsegmentos inte
 
 **Comprobación.** `pnpm install --frozen-lockfile` instaló el lockfile actualizado. `pnpm why minimatch` muestra `11.0.10` bajo `@nestjs/cli`; `pnpm audit` informa que no hay vulnerabilidades conocidas. `pnpm test:dependency-graph` pasó 7/7 pruebas y `pnpm build` completó la compilación de contratos, web y API. `git diff --check` terminó correctamente.
 
-**Dictamen y límites.** Este aviso conocido queda corregido en el candidato. El hallazgo original era de una herramienta de desarrollo, no de una dependencia de producción. La verificación no sustituye la revisión independiente de T31-07, que continúa abierta, ni acredita controles de producción.
+**Dictamen y límites.** Este aviso conocido queda corregido e integrado en `main`. Compilación, análisis CodeQL, CodeQL y GitGuardian pasaron en CI para la PR. El hallazgo original era de una herramienta de desarrollo, no de una dependencia de producción. La verificación no sustituye la revisión independiente de T31-07, que continúa abierta, ni acredita controles de producción.
