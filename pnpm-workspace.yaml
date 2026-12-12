@@ -1,3 +1,6 @@
 packages:
   - apps/*
   - packages/*
+
+overrides:
+  "@nestjs/cli>minimatch": 11.0.10
